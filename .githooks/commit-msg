@@ -1,0 +1,13 @@
+#!/bin/sh
+PATTERN='^(feat|fix|docs|style|refactor|test|chore|ci)(\([a-z0-9-]+\))?: .+'
+FIRST_LINE=$(head -n1 "$1")
+
+case "$FIRST_LINE" in Merge*|Revert*) exit 0 ;; esac
+
+if ! echo "$FIRST_LINE" | grep -Eq "$PATTERN"; then
+  echo "[ERREUR] Message de commit non conforme : $FIRST_LINE"
+  echo "  Format attendu : type(scope): description"
+  echo "  Types : feat, fix, docs, style, refactor, test, chore, ci"
+  echo "  Exemple : feat(scan): lecture OCR de l'ordonnance"
+  exit 1
+fi
