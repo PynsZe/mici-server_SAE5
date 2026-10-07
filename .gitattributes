@@ -1,0 +1,3 @@
+# Les hooks et scripts shell doivent toujours être en LF (sinon ils plantent)
+.githooks/* text eol=lf
+*.sh text eol=lf
