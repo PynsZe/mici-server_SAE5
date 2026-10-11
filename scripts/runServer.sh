@@ -5,4 +5,4 @@ source .env
 set +a              # désactive
 
 docker compose up -d --wait
-./gradlew :server:run
+./gradlew run
