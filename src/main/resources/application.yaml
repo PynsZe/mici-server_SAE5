@@ -1,0 +1,15 @@
+ktor:
+  deployment:
+    port: 8080
+  application:
+    modules:
+      - fr.univ-nantes.iut.info.HttpKt.configureHttp
+      - fr.univ-nantes.iut.info.MonitoringKt.configureMonitoring
+      - fr.univ-nantes.iut.info.SerializationKt.configureSerialization
+      - fr.univ-nantes.iut.info.SecurityKt.configureSecurity
+      - fr.univ-nantes.iut.info.ExposedKt.configureExposed
+      - fr.univ-nantes.iut.info.PostgresKt.configurePostgres
+      - fr.univ-nantes.iut.info.ResourcesKt.configureResources
+      - fr.univ-nantes.iut.info.StatusPagesKt.configureStatusPages
+      - fr.univ-nantes.iut.info.RequestValidationKt.configureRequestValidation
+      - fr.univ-nantes.iut.info.RoutingKt.configureRouting

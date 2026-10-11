@@ -1,0 +1,28 @@
+# Gradle / Kotlin
+.gradle
+.kotlin/
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+build/
+
+# IDE
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+out/
+
+# Environnement
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs / divers
+*.log
+*.swp
