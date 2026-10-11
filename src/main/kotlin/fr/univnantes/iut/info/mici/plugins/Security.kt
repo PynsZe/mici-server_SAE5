@@ -1,4 +1,4 @@
-package fr.univnantes.iut.info
+package fr.univnantes.iut.info.mici.plugins
 
 import MySession
 import io.ktor.server.application.*

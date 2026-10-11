@@ -4,11 +4,11 @@ ktor:
     port: "$PORT"
   application:
     modules:
-      - fr.univnantes.iut.info.HttpKt.configureHttp
-      - fr.univnantes.iut.info.MonitoringKt.configureMonitoring
-      - fr.univnantes.iut.info.SerializationKt.configureSerialization
-      - fr.univnantes.iut.info.SecurityKt.configureSecurity
-      - fr.univnantes.iut.info.ResourcesKt.configureResources
-      - fr.univnantes.iut.info.StatusPagesKt.configureStatusPages
-      - fr.univnantes.iut.info.RequestValidationKt.configureRequestValidation
-      - fr.univnantes.iut.info.RoutingKt.configureRouting
+      - fr.univnantes.iut.info.mici.plugins.HttpKt.configureHttp
+      - fr.univnantes.iut.info.mici.plugins.MonitoringKt.configureMonitoring
+      - fr.univnantes.iut.info.mici.plugins.SerializationKt.configureSerialization
+      - fr.univnantes.iut.info.mici.plugins.SecurityKt.configureSecurity
+      - fr.univnantes.iut.info.mici.plugins.ResourcesKt.configureResources
+      - fr.univnantes.iut.info.mici.plugins.StatusPagesKt.configureStatusPages
+      - fr.univnantes.iut.info.mici.plugins.RequestValidationKt.configureRequestValidation
+      - fr.univnantes.iut.info.mici.plugins.RoutingKt.configureRouting
