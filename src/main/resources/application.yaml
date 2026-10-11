@@ -12,3 +12,8 @@ ktor:
       - fr.univnantes.iut.info.mici.plugins.StatusPagesKt.configureStatusPages
       - fr.univnantes.iut.info.mici.plugins.RequestValidationKt.configureRequestValidation
       - fr.univnantes.iut.info.mici.plugins.RoutingKt.configureRouting
+
+postgres:
+  url: "$DB_URL"
+  user: "$DB_USER"
+  password: "$DB_PASSWORD"
