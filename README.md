@@ -51,6 +51,7 @@ Pour arrêter la base : `docker compose down`.
 | `./gradlew build` | Compile le projet et lance les tests |
 | `./gradlew test` | Lance uniquement les tests |
 | `./gradlew run` | Lance le serveur (la base doit déjà tourner) |
+| `./gradlew pitest` | Tests de mutation (rapport dans `build/reports/pitest/index.html`) |
 
 ## Variables d'environnement
 
