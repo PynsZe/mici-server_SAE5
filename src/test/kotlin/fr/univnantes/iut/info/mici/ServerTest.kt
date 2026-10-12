@@ -1,18 +1,19 @@
-package fr.univ-nantes.iut.info
+package fr.univnantes.iut.info.mici
 
+import fr.univnantes.iut.info.mici.plugins.configureRouting
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class ServerTest {
 
     @Test
-    fun `test root endpoint`() = testApplication {
-        // loads default configuration
-        configure()
-        // verify server root returns 200
-        assertEquals(HttpStatusCode.OK, client.get("/").status)
+    fun `health endpoint returns 200`() = testApplication {
+        application {
+            configureRouting()
+        }
+        assertEquals(HttpStatusCode.OK, client.get("/_health").status)
     }
-
 }
