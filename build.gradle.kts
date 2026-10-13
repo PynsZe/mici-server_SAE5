@@ -3,6 +3,7 @@ plugins {
     alias(ktorLibs.plugins.ktor)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.pitest)
+    jacoco
 }
 
 group = "fr.univnantes.iut.info"
@@ -58,6 +59,18 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        // Read by GitLab to highlight covered lines in merge requests
+        xml.required = true
+        // Read by the CI to print the total coverage
+        csv.required = true
+        html.required = true
+    }
 }
 
 // Mutation testing: ./gradlew pitest
