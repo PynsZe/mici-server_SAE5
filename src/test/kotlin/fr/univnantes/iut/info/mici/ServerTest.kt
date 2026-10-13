@@ -16,4 +16,8 @@ class ServerTest {
         }
         assertEquals(HttpStatusCode.OK, client.get("/_health").status)
     }
+        @Test
+    fun ciMustFailOnBrokenTest() {
+        assertEquals(1, 2)
+    }
 }
