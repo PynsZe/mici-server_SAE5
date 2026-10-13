@@ -1,0 +1,108 @@
+# CI for mici_server: commit checks, build, tests with coverage and mutation tests.
+workflow:
+  rules:
+    # Merge request pipelines, dev and main after each merge
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"
+
+stages:
+  - check
+  - build
+  - test
+
+# Commit message check, shared by every project of the group
+include:
+  - project: but-info-etu/info3/e2627/sae5/eq1-2/gitlab-profile
+    file: ci/commit-lint.yml
+
+variables:
+  no_proxy: "gitlab.univ-nantes.fr"
+  NO_PROXY: "gitlab.univ-nantes.fr"
+  # Inside the project directory, so that the CI cache can keep it
+  GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+  # A daemon is useless in a job that runs Gradle only once
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  TEST_RESULTS_DIR: "build/test-results/test"
+  TEST_REPORT_DIR: "build/reports/tests/test"
+  JACOCO_REPORT_DIR: "build/reports/jacoco/test"
+  PITEST_REPORT_DIR: "build/reports/pitest"
+
+# Shared setup of the Gradle jobs
+.gradle-job:
+  image: eclipse-temurin:21-jdk
+  interruptible: true
+  # Gradle jobs only when the code or the build changes (not for a README-only merge request)
+  rules:
+    - changes:
+        - src/**/*
+        - "*.gradle.kts"
+        - gradle.properties
+        - gradle/**/*
+        - .gitlab-ci.yml
+  cache:
+    # A new cache only when the Gradle or dependency versions change
+    key:
+      files:
+        - gradle/wrapper/gradle-wrapper.properties
+        - gradle/libs.versions.toml
+    paths:
+      - .gradle/wrapper
+      - .gradle/caches
+  before_script:
+    - |
+      # Gradle ignores HTTP(S)_PROXY: pass the runner proxy to every JVM
+      if [ -n "$HTTPS_PROXY" ]; then
+        proxy="${HTTPS_PROXY#*://}"
+        proxy="${proxy%/}"
+        host="${proxy%:*}"
+        port="${proxy##*:}"
+        export JAVA_TOOL_OPTIONS="-Dhttp.proxyHost=$host -Dhttp.proxyPort=$port -Dhttps.proxyHost=$host -Dhttps.proxyPort=$port -Dhttp.nonProxyHosts=gitlab.univ-nantes.fr|localhost|127.0.0.1"
+      fi
+    - chmod +x gradlew
+
+# Stops the pipeline early when the code does not compile
+build:
+  extends: .gradle-job
+  stage: build
+  script:
+    - ./gradlew assemble testClasses
+
+# Unit tests, with their results and the code coverage shown in the merge request
+test:
+  extends: .gradle-job
+  stage: test
+  script:
+    - ./gradlew test
+    - |
+      # Total line coverage from the JaCoCo CSV (column 8: missed lines, column 9: covered lines)
+      awk -F, 'NR > 1 { missed += $8; covered += $9 }
+        END { total = missed + covered; printf "Line coverage: %.1f%%\n", total ? 100 * covered / total : 0 }' \
+        "$JACOCO_REPORT_DIR/jacocoTestReport.csv"
+  # Read by GitLab to show the coverage in the merge request
+  coverage: '/Line coverage: (\d+\.\d+)%/'
+  artifacts:
+    # Kept even when tests fail: that is when the reports matter most
+    when: always
+    expire_in: 1 week
+    reports:
+      junit: $TEST_RESULTS_DIR/TEST-*.xml
+      coverage_report:
+        coverage_format: jacoco
+        path: $JACOCO_REPORT_DIR/jacocoTestReport.xml
+    paths:
+      - $TEST_REPORT_DIR/
+      - $JACOCO_REPORT_DIR/html/
+
+# Mutation tests: checks that the tests detect changes in the code
+mutation:
+  extends: .gradle-job
+  stage: test
+  script:
+    - ./gradlew pitest
+  artifacts:
+    when: always
+    expire_in: 1 week
+    # Link shown in the merge request
+    expose_as: "Rapport PIT"
+    paths:
+      - $PITEST_REPORT_DIR/

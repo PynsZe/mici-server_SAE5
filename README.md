@@ -49,9 +49,28 @@ Pour arrêter la base : `docker compose down`.
 | Commande | Effet |
 |---|---|
 | `./gradlew build` | Compile le projet et lance les tests |
-| `./gradlew test` | Lance uniquement les tests |
+| `./gradlew test` | Lance les tests, puis le rapport de couverture (`build/reports/jacoco/test/html/index.html`) |
 | `./gradlew run` | Lance le serveur (la base doit déjà tourner) |
 | `./gradlew pitest` | Tests de mutation (rapport dans `build/reports/pitest/index.html`) |
+
+## Intégration continue
+
+Le pipeline GitLab (`.gitlab-ci.yml`) tourne sur chaque merge request, ainsi que sur `dev` et `main` après un merge. Une merge request ne peut être fusionnée que si son pipeline réussit.
+
+| Étape | Job | Ce qu'il vérifie |
+|---|---|---|
+| `check` | `commit-lint` | Le format des messages de commit (job partagé, défini dans `ci/commit-lint.yml` de gitlab-profile) |
+| `build` | `build` | Le projet et les tests compilent |
+| `test` | `test` | Les tests JUnit passent ; mesure aussi la couverture de code (JaCoCo) |
+| `test` | `mutation` | La qualité des tests, avec les tests de mutation (PIT) |
+
+Les jobs Gradle ne tournent pas quand une merge request ne modifie que la documentation. Pour obtenir les mêmes résultats en local, voir les commandes Gradle ci-dessus.
+
+### Lire les résultats dans une merge request
+
+- **Tests** : la synthèse indique les tests en échec, et ceux dont le résultat a changé par rapport à `dev`.
+- **Couverture** : le pourcentage de lignes couvertes par les tests est affiché sous le pipeline.
+- **Rapport PIT** : le lien « Rapport PIT », dans les artefacts exposés, ouvre le rapport des mutations.
 
 ## Variables d'environnement
 
@@ -101,6 +120,15 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | [Authentication OAuth](https://ktor.io/docs/server-oauth.html) | Connexion via un fournisseur externe (Google) |
 | [Sessions](https://ktor.io/docs/server-sessions.html) | Garde des informations entre deux requêtes (cookie) |
 | [CORS](https://ktor.io/docs/server-cors.html) | Autorise un navigateur web à appeler le serveur depuis un autre domaine |
+
+### Qualité
+
+| Outil | Rôle |
+|---|---|
+| [JUnit 5](https://junit.org/junit5/) | Tests unitaires |
+| [JaCoCo](https://www.jacoco.org/jacoco/) | Couverture de code : indique quelles lignes sont exécutées par les tests |
+| [PIT](https://pitest.org/) | Tests de mutation : vérifie que les tests détectent vraiment les erreurs |
+| GitLab CI | Lance toutes ces vérifications sur chaque merge request |
 
 ## Organisation du code
 
