@@ -1,4 +1,4 @@
-# CI for mici_server: commit checks, build, tests with coverage and mutation tests.
+# CI for mici_server: commit checks, build, tests with coverage and mutation tests, releases.
 workflow:
   rules:
     # Merge request pipelines, dev and main after each merge
@@ -9,11 +9,14 @@ stages:
   - check
   - build
   - test
+  - release
 
-# Commit message check, shared by every project of the group
 include:
+  # Commit message check, shared by every project of the group
   - project: but-info-etu/info3/e2627/sae5/eq1-2/gitlab-profile
     file: ci/commit-lint.yml
+  # Version, release notes and GitLab release on each merge into main
+  - local: ci/release.yml
 
 variables:
   no_proxy: "gitlab.univ-nantes.fr"
@@ -26,6 +29,10 @@ variables:
   TEST_REPORT_DIR: "build/reports/tests/test"
   JACOCO_REPORT_DIR: "build/reports/jacoco/test"
   PITEST_REPORT_DIR: "build/reports/pitest"
+  # Read by ci/release.yml; the package is the one of ./gradlew publish (rootProject.name, group as a path)
+  RELEASE_TITLE: "MICI Server"
+  RELEASE_PACKAGE_NAME: "mici-server"
+  RELEASE_PACKAGE_GROUP_PATH: "fr/univnantes/iut/info"
 
 # Shared setup of the Gradle jobs
 .gradle-job:
@@ -106,3 +113,17 @@ mutation:
     expose_as: "Rapport PIT"
     paths:
       - $PITEST_REPORT_DIR/
+
+# Publishes the fat jar of the release to the package registry, only once the tests pass
+publish:
+  extends: [.gradle-job, .release-rules]
+  stage: release
+  interruptible: false
+  needs:
+    - version
+    - job: test
+      artifacts: false
+      optional: true
+  script:
+    - ./gradlew publish -Pversion="$VERSION"
+    - echo "Published $RELEASE_PACKAGE_NAME $VERSION to the package registry"
