@@ -1,0 +1,84 @@
+# Release jobs, run on each merge into main (future CI/CD component shared with mici_client).
+# The including project provides the stages check, build and release, a "publish" job (needs: version)
+# and the variables RELEASE_TITLE, RELEASE_PACKAGE_NAME and RELEASE_PACKAGE_GROUP_PATH.
+
+.release-rules:
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+# Gitflow: only release and hotfix branches are merged into main, with the exact names GitVersion reads
+main-source-check:
+  stage: check
+  image: alpine:3.24
+  interruptible: true
+  rules:
+    - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME !~ /^(release-\d+\.\d+\.\d+|hotfix-\d+-[a-z0-9-]+)$/
+  script:
+    - echo "Branch $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME cannot be merged into main. Only release-X.Y.Z (e.g. release-0.2.0) and hotfix-<issue>-<name> (e.g. hotfix-25-crash-notif) branches can (Gitflow). Push the branch under a valid name and open a new merge request, or target dev for any other branch."
+    - exit 1
+
+# Version to release, computed by GitVersion from the branches and tags (GitVersion.yml)
+version:
+  extends: .release-rules
+  stage: check
+  image:
+    name: gittools/gitversion:6.8.2
+    entrypoint: [""]
+  variables:
+    GIT_DEPTH: 0
+  script:
+    - |
+      /tools/dotnet-gitversion -format "VERSION={SemVer}
+      SPRINT={Minor}" > version.env
+    - . ./version.env
+    - |
+      if git rev-parse --quiet --verify "refs/tags/v$VERSION" > /dev/null; then
+        echo "Version $VERSION is already released (tag v$VERSION), nothing to publish. If its release is missing, retry the release job of the pipeline that created the tag."
+        exit 1
+      fi
+    - echo "Version to release is $VERSION (Sprint $SPRINT)"
+  artifacts:
+    expire_in: 1 week
+    reports:
+      dotenv: version.env
+
+# Release notes: one line per merge request since the last release (cliff.toml)
+release-notes:
+  extends: .release-rules
+  stage: build
+  image:
+    name: orhunp/git-cliff:2.14.2
+    entrypoint: [""]
+  needs: [version]
+  variables:
+    GIT_DEPTH: 0
+  script:
+    - |
+      # GitLab CE cannot attach a group milestone to a release: link to the group milestones instead
+      milestones_url="$CI_SERVER_URL/groups/$CI_PROJECT_NAMESPACE/-/milestones?search_title=Sprint%20$SPRINT&state=all"
+      printf 'Jalon : [Sprint %s](%s)\n' "$SPRINT" "$milestones_url" > release-notes.md
+    - git-cliff --unreleased --tag "v$VERSION" >> release-notes.md
+    - echo "Release notes of v$VERSION written ($(grep -c '^- ' release-notes.md) merge request(s))"
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - release-notes.md
+
+# GitLab release: creates the tag v$VERSION on the merge commit, with the notes and a link to the published jar
+release:
+  extends: .release-rules
+  stage: release
+  image: registry.gitlab.com/gitlab-org/cli:v1.120.0
+  needs: [version, publish, release-notes]
+  script:
+    - echo "Creating release $RELEASE_TITLE $VERSION (tag v$VERSION)"
+  release:
+    tag_name: v$VERSION
+    ref: $CI_COMMIT_SHA
+    name: $RELEASE_TITLE $VERSION (Sprint $SPRINT)
+    description: release-notes.md
+    assets:
+      links:
+        - name: $RELEASE_PACKAGE_NAME-$VERSION.jar
+          url: $CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/maven/$RELEASE_PACKAGE_GROUP_PATH/$RELEASE_PACKAGE_NAME/$VERSION/$RELEASE_PACKAGE_NAME-$VERSION.jar
+          link_type: package
