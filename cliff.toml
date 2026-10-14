@@ -1,0 +1,33 @@
+# Release notes: one line per merge request, read from the merge commits written by GitLab:
+#   Merge branch 'feature-5-setup-ci-pipeline' into 'dev'
+#
+#   Set up CI pipeline
+#   ...
+#   See merge request but-info-etu/info3/e2627/sae5/eq1-2/mici_server!6
+
+[changelog]
+body = """
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group }}
+{% for commit in commits %}
+- {{ commit.message }}
+{%- endfor %}
+{% endfor %}
+"""
+trim = true
+
+[git]
+# Applied in order (no lookahead): release/hotfix back-merges into dev are ignored, other merges become "<kind>: <title> (!<n>)"
+commit_preprocessors = [
+  { pattern = '''(?s)^Merge branch '(release|hotfix)-[^']*' into 'dev'.*''', replace = "back-merge: ignored" },
+  { pattern = '''(?s)^Merge branch '[^']*' into 'dev'\n\n([^\n]*)\n.*See merge request \S+(![0-9]+).*''', replace = "evolution: $1 ($2)" },
+  { pattern = '''(?s)^Merge branch 'hotfix-[^']*' into 'main'\n\n([^\n]*)\n.*See merge request \S+(![0-9]+).*''', replace = "hotfix: $1 ($2)" },
+]
+conventional_commits = true
+filter_unconventional = false
+commit_parsers = [
+  { message = "^evolution:", group = "Évolutions" },
+  { message = "^hotfix:", group = "Correctifs urgents" },
+  # Everything else, skipped silently: back-merges, commits of the merge requests, release merges into main
+  { message = ".*", skip = true },
+]
