@@ -52,6 +52,7 @@ Pour arrêter la base : `docker compose down`.
 | `./gradlew test` | Lance les tests, puis le rapport de couverture (`build/reports/jacoco/test/html/index.html`) |
 | `./gradlew run` | Lance le serveur (la base doit déjà tourner) |
 | `./gradlew pitest` | Tests de mutation (rapport dans `build/reports/pitest/index.html`) |
+| `./gradlew buildFatJar` | Construit le jar autonome, avec toutes ses dépendances (`build/libs/mici-server-all.jar`) |
 
 ## Intégration continue
 
@@ -66,11 +67,40 @@ Le pipeline GitLab (`.gitlab-ci.yml`) tourne sur chaque merge request, ainsi que
 
 Les jobs Gradle ne tournent pas quand une merge request ne modifie que la documentation. Pour obtenir les mêmes résultats en local, voir les commandes Gradle ci-dessus.
 
+Sur une merge request vers `main`, le job `main-source-check` vérifie le nom exact de la branche source : `release-X.Y.Z` (ex : `release-0.2.0`) ou `hotfix-<n° ticket>-<nom>` en minuscules (ex : `hotfix-25-crash-notif`). Toute autre branche est refusée avant le merge : c'est de ce nom que GitVersion tire la version publiée.
+
 ### Lire les résultats dans une merge request
 
 - **Tests** : la synthèse indique les tests en échec, et ceux dont le résultat a changé par rapport à `dev`.
 - **Couverture** : le pourcentage de lignes couvertes par les tests est affiché sous le pipeline.
 - **Rapport PIT** : le lien « Rapport PIT », dans les artefacts exposés, ouvre le rapport des mutations.
+
+## Versions et releases
+
+La version n'est pas écrite dans le code : [GitVersion](https://gitversion.net/) la calcule à partir des branches et des tags (configuration : `GitVersion.yml`). En local, Gradle utilise la version par défaut de `gradle.properties` (`0.0.0-SNAPSHOT`).
+
+| Branche | Version calculée (exemple) |
+|---|---|
+| `dev` | `0.2.0-alpha.3` |
+| `feature-12-drugs` | `0.2.0-12-drugs.1` |
+| `release-0.2.0` | `0.2.0-beta.1` |
+| `hotfix-25-crash-notif` | `0.1.1-beta.1` |
+| `main` après le merge d'une release ou d'un hotfix | `0.2.0` |
+
+Chaque merge dans `main` publie une release, sans rien faire à la main :
+
+| Étape | Job | Ce qu'il fait |
+|---|---|---|
+| `check` | `version` | Calcule la version avec GitVersion. Échoue si elle est déjà publiée (tag existant) |
+| `build` | `release-notes` | Écrit les notes de version avec [git-cliff](https://git-cliff.org/) (`cliff.toml`) : une ligne par merge request depuis la release précédente |
+| `release` | `publish` | Publie le jar autonome dans le registre de paquets du projet, une fois les tests passés |
+| `release` | `release` | Crée le tag `vX.Y.Z` et la release « MICI Server X.Y.Z (Sprint Y) », avec les notes, le lien vers le jalon et le lien vers le jar |
+
+Le numéro du sprint est le chiffre du milieu de la version : la version `0.2.0` est livrée au sprint 2.
+
+Les jobs de release sont définis dans `ci/release.yml`, réutilisable par `mici_client` ; `.gitlab-ci.yml` fournit le job `publish` et les variables propres au serveur.
+
+Si un job de release échoue, relancer ce job (bouton « Réessayer ») : ceux qui ont réussi ne sont pas refaits. Relancer tout le pipeline sur un commit déjà publié fait échouer le job `version`, sans rien publier une seconde fois.
 
 ## Variables d'environnement
 

@@ -10,11 +10,11 @@ vX.Y.Z (Sprint N)
 - #
 
 ## Avant de merger
-- [ ] Numéro de version mis à jour dans build.gradle.kts
 - [ ] Tickets du sprint fermés, ou reportés au sprint suivant
 - [ ] Pipeline vert
 - [ ] Relue en équipe pendant la Sprint Review
 
 ## Après le merge
-- [ ] Créer le tag vX.Y.Z sur main
-- [ ] Repasser la version en -SNAPSHOT et ouvrir la MR release-X.Y.Z vers dev
+<!-- Le pipeline de main crée le tag vX.Y.Z, la release et publie le jar : rien à faire à la main. -->
+- [ ] Pipeline de main vert et release vX.Y.Z créée
+- [ ] MR release-X.Y.Z vers dev ouverte

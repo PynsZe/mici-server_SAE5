@@ -13,8 +13,8 @@ Closes #
 ## Avant de merger
 - [ ] La correction est minimale (pas d'autre changement)
 - [ ] Testé, pipeline vert
-- [ ] Version passée en X.Y.Z+1 (ex : 1.2.0 → 1.2.1)
 
 ## Après le merge
-- [ ] Tag vX.Y.Z+1 créé sur main
+<!-- Le pipeline de main crée le tag vX.Y.Z+1 (ex : v1.2.0 → v1.2.1), la release et publie le jar. -->
+- [ ] Pipeline de main vert et release vX.Y.Z+1 créée
 - [ ] MR hotfix vers dev ouverte, pour ne pas perdre la correction
