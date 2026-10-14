@@ -87,20 +87,69 @@ La version n'est pas écrite dans le code : [GitVersion](https://gitversion.net/
 | `hotfix-25-crash-notif` | `0.1.1-beta.1` |
 | `main` après le merge d'une release ou d'un hotfix | `0.2.0` |
 
-Chaque merge dans `main` publie une release, sans rien faire à la main :
+Le numéro du sprint est le chiffre du milieu de la version : la version `0.2.0` est livrée au sprint 2.
+
+### Démarrer une release
+
+En fin de sprint, sur le dernier pipeline de `dev` (Developers et Maintainers) : bouton `release:start`, puis confirmer. Le pipeline enfant `release:pipeline` (défini dans `ci/release-start.yml`) :
+
+1. calcule la version de la release avec GitVersion (ex : `0.2.0`) ;
+2. écrit le `CHANGELOG.md` complet avec [git-cliff](https://git-cliff.org/) (`cliff.toml`) : un titre par version, puis une ligne par merge request ;
+3. crée la branche `release-0.2.0` avec ce `CHANGELOG.md`, et ouvre la MR « Release v0.2.0 » vers `main` avec le modèle `Release`.
+
+La MR est assignée à la personne qui a cliqué, rattachée au jalon de groupe `Sprint 2` (s'il n'existe pas, elle est ouverte sans jalon, avec un avertissement dans le log du job) et porte le label `Triage skip` : le robot de suivi ne la relance pas.
+
+| Dans la MR de release | Qui |
+|---|---|
+| Version et sprint | Rempli automatiquement |
+| Merge requests livrées (la même liste que les notes de version) | Rempli automatiquement |
+| Tickets du jalon `Sprint 2` encore ouverts, dans tous les projets du groupe | Rempli automatiquement |
+| Fermer ou reporter ces tickets, relire la MR en Sprint Review, puis la merger | L'équipe |
+
+Le pipeline enfant refuse de démarrer, avec un message qui dit quoi faire, si le pipeline n'est pas sur le dernier commit de `dev`, si une branche `release-*` ou `hotfix-*` existe déjà, si la MR de retour de `main` vers `dev` n'est pas encore mergée, ou si aucune merge request n'a été mergée dans `dev` depuis la dernière release.
+
+### Démarrer un hotfix
+
+Pour corriger un bug en production, sur le dernier pipeline de `main` (réservé aux Maintainers) : ouvrir le job `hotfix:start`, renseigner les variables `HOTFIX_ISSUE` (numéro du ticket Bug, ex : `25`) et `HOTFIX_NAME` (nom court en minuscules, ex : `crash-notif`), puis lancer le job et confirmer. Il crée la branche `hotfix-25-crash-notif` depuis `main`, ouvre la MR vers `main` en brouillon, avec le modèle `Hotfix` et `Closes #25`, assignée à la personne qui a cliqué, et passe le ticket en `In progress` en le lui assignant. Il ne committe rien : la correction se fait ensuite sur cette branche, puis la MR est passée en « prête » (Marquer comme prête). Le brouillon empêche de merger par erreur une version sans correction.
+
+| Dans la MR de hotfix | Qui |
+|---|---|
+| `Closes #25` et la description du ticket (étapes pour reproduire), repliée en dessous | Rempli automatiquement |
+| Cause et correction, étapes de vérification en plus de celles du ticket | La personne qui corrige |
+| Passer la MR en « prête », la relire, puis la merger | L'équipe |
+
+Il refuse de démarrer si le nom de branche est invalide, si le ticket n'existe pas, est fermé ou n'a pas le label `Bug`, si le pipeline n'est pas sur le dernier commit de `main`, si ce commit n'est pas encore publié (tag absent) ou si une branche `hotfix-*` existe déjà. Un hotfix peut démarrer pendant une release en cours.
+
+### Publication et retour
+
+Chaque merge d'une release ou d'un hotfix dans `main` publie une release, sans rien faire à la main :
 
 | Étape | Job | Ce qu'il fait |
 |---|---|---|
 | `check` | `version` | Calcule la version avec GitVersion. Échoue si elle est déjà publiée (tag existant) |
-| `build` | `release-notes` | Écrit les notes de version avec [git-cliff](https://git-cliff.org/) (`cliff.toml`) : une ligne par merge request depuis la release précédente |
+| `build` | `release-notes` | Écrit les notes de version avec git-cliff : une ligne par merge request depuis la release précédente |
 | `release` | `publish` | Publie le jar autonome dans le registre de paquets du projet, une fois les tests passés |
 | `release` | `release` | Crée le tag `vX.Y.Z` et la release « MICI Server X.Y.Z (Sprint Y) », avec les notes, le lien vers le jalon et le lien vers le jar |
+| `release` | `back-merge` | Ouvre la MR de retour depuis `main` et active son merge automatique |
 
-Le numéro du sprint est le chiffre du milieu de la version : la version `0.2.0` est livrée au sprint 2.
+La MR de retour amène le commit tagué de `main` dans la branche `release-*` en cours après un hotfix, et dans `dev` sinon. Elle est obligatoire : sans elle, GitVersion ne voit pas le dernier tag depuis `dev` et peut recalculer une version déjà publiée. Elle porte le label `Triage skip` et se merge seule dès que son pipeline réussit. En cas de conflit, le job `back-merge` échoue en donnant le lien de la MR : régler le conflit dans GitLab, puis la merger.
 
-Les jobs de release sont définis dans `ci/release.yml`, réutilisable par `mici_client` ; `.gitlab-ci.yml` fournit le job `publish` et les variables propres au serveur.
+Le `CHANGELOG.md` n'est écrit qu'au démarrage d'une release. Un hotfix apparaît tout de suite dans les notes de sa release GitLab, et dans le `CHANGELOG.md` à la release suivante.
 
 Si un job de release échoue, relancer ce job (bouton « Réessayer ») : ceux qui ont réussi ne sont pas refaits. Relancer tout le pipeline sur un commit déjà publié fait échouer le job `version`, sans rien publier une seconde fois.
+
+Les jobs de release sont définis dans `ci/release.yml`, `ci/release-start.yml` et `ci/release-bot.yml`, réutilisables par `mici_client` ; `.gitlab-ci.yml` fournit le job `publish` et les variables propres au serveur.
+
+### Jeton release-bot
+
+Les boutons et la MR de retour créent des branches et des merge requests : le jeton `CI_JOB_TOKEN` ne le permet pas. Ils utilisent le jeton de groupe `release-bot` (groupe `eq1-2`, rôle Developer, scope `api`), stocké dans la variable CI/CD `RELEASE_BOT_TOKEN` (masquée, protégée) du groupe `eq1-2` : tous les projets du groupe la reçoivent, et elle se renouvelle à un seul endroit. Un jeton de groupe, et non de projet, car les pipelines des MR ouvertes par le robot doivent pouvoir lire `gitlab-profile` (job `commit-lint`).
+
+Le jeton expire le 14/10/2027. Avant cette date, il faut en créer un nouveau avec les mêmes réglages et mettre à jour la variable :
+
+1. Groupe `eq1-2` > Paramètres > Jetons d'accès > Ajouter un nouveau jeton : nom `release-bot`, rôle Developer, scope `api`, date d'expiration.
+2. Copier le jeton affiché (il n'est montré qu'une fois).
+3. Groupe `eq1-2` > Paramètres > CI/CD > Variables : modifier `RELEASE_BOT_TOKEN` avec le nouveau jeton (visibilité « Masquée et cachée », option « Protéger la variable » cochée, « Développer la référence de variable » décochée).
+4. Révoquer l'ancien jeton dans Groupe `eq1-2` > Paramètres > Jetons d'accès.
 
 ## Variables d'environnement
 
