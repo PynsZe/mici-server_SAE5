@@ -4,10 +4,10 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.pitest)
     jacoco
+    `maven-publish`
 }
 
 group = "fr.univnantes.iut.info"
-version = "1.0.0-SNAPSHOT"
 
 application {
     mainClass = "io.ktor.server.netty.EngineMain"
@@ -103,4 +103,30 @@ pitest {
 
     // Do not fail while there is no business logic to mutate yet
     failWhenNoMutations.set(false)
+}
+
+publishing {
+    publications {
+        create<MavenPublication>("fatJar") {
+            artifact(tasks.shadowJar) {
+                // Main artifact of the package, without the "-all" suffix of the fat jar
+                classifier = null
+            }
+        }
+    }
+    repositories {
+        // Only in GitLab CI: locally, there is no repository to publish to
+        System.getenv("CI_API_V4_URL")?.let { apiUrl ->
+            maven {
+                url = uri("$apiUrl/projects/${System.getenv("CI_PROJECT_ID")}/packages/maven")
+                credentials(HttpHeaderCredentials::class) {
+                    name = "Job-Token"
+                    value = System.getenv("CI_JOB_TOKEN")
+                }
+                authentication {
+                    create<HttpHeaderAuthentication>("header")
+                }
+            }
+        }
+    }
 }
