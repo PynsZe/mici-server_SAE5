@@ -1,6 +1,8 @@
-# Release jobs, run on each merge into main (future CI/CD component shared with mici_client).
-# The including project provides the stages check, build and release, a "publish" job (needs: version)
-# and the variables RELEASE_TITLE, RELEASE_PACKAGE_NAME and RELEASE_PACKAGE_GROUP_PATH.
+# Gitflow release jobs: release and hotfix buttons, release on each merge into main (future CI/CD component for mici_client).
+# The including project provides the stages check, build and release, a "publish" job (needs: version), the variables
+# RELEASE_TITLE, RELEASE_PACKAGE_NAME, RELEASE_PACKAGE_GROUP_PATH and RELEASE_BOT_TOKEN, and the Release and Hotfix MR templates.
+include:
+  - local: ci/release-bot.yml
 
 .release-rules:
   rules:
@@ -82,3 +84,123 @@ release:
         - name: $RELEASE_PACKAGE_NAME-$VERSION.jar
           url: $CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/maven/$RELEASE_PACKAGE_GROUP_PATH/$RELEASE_PACKAGE_NAME/$VERSION/$RELEASE_PACKAGE_NAME-$VERSION.jar
           link_type: package
+
+# Button on dev pipelines; separate from release:pipeline because trigger jobs cannot have manual_confirmation
+release:start:
+  stage: release
+  image: alpine:3.24
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev"
+      when: manual
+      allow_failure: true
+  manual_confirmation: "Start a release from this dev commit? It creates the release branch, its CHANGELOG.md and its merge request into main."
+  needs: []
+  script:
+    # GITLAB_USER_ID is the person who clicked only in this manual job: passed on to the child pipeline
+    - echo "RELEASE_ASSIGNEE_ID=$GITLAB_USER_ID" > release-start.env
+    - echo "Release confirmed by $GITLAB_USER_LOGIN, starting the release child pipeline"
+  artifacts:
+    expire_in: 1 week
+    reports:
+      dotenv: release-start.env
+
+# Child pipeline: version, CHANGELOG.md, release branch and merge request (ci/release-start.yml)
+release:pipeline:
+  stage: release
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev"
+  needs: [release:start]
+  variables:
+    RELEASE_ASSIGNEE_ID: $RELEASE_ASSIGNEE_ID
+  trigger:
+    include: ci/release-start.yml
+    strategy: mirror
+
+# Button on main pipelines, with the job variables HOTFIX_ISSUE and HOTFIX_NAME: hotfix branch and merge request into main
+hotfix:start:
+  extends: .release-bot
+  stage: release
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+      allow_failure: true
+  manual_confirmation: "Start a hotfix from this main commit? Set HOTFIX_ISSUE (Bug issue number) and HOTFIX_NAME (e.g. crash-notif) in the job variables first."
+  needs: []
+  script:
+    - branch="hotfix-${HOTFIX_ISSUE:-}-${HOTFIX_NAME:-}"
+    - |
+      # Same name rule as main-source-check
+      if ! echo "$branch" | grep -Eq '^hotfix-[0-9]+-[a-z0-9-]+$'; then
+        echo "Invalid hotfix branch $branch. Set the job variables HOTFIX_ISSUE (Bug issue number, e.g. 25) and HOTFIX_NAME (lowercase letters, digits and dashes, e.g. crash-notif)."
+        exit 1
+      fi
+      if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$CI_COMMIT_SHA" ]; then
+        echo "This pipeline is not on the latest main commit. Run hotfix:start from the latest main pipeline."
+        exit 1
+      fi
+      if [ "$(git ls-remote --tags origin | grep -c "^$CI_COMMIT_SHA[[:space:]]refs/tags/v")" = 0 ]; then
+        echo "The latest main commit is not released yet (no v* tag). Wait for the release job of this pipeline, then run hotfix:start again."
+        exit 1
+      fi
+      hotfixes=$(git ls-remote --heads origin 'hotfix-*' | sed 's|.*refs/heads/||')
+      if [ -n "$hotfixes" ]; then
+        echo "A hotfix is already in progress ($hotfixes). Merge or delete its branch before starting another one."
+        exit 1
+      fi
+    - |
+      if ! issue=$(glab api "projects/$CI_PROJECT_ID/issues/$HOTFIX_ISSUE"); then
+        echo "Issue #$HOTFIX_ISSUE not found in this project. Check HOTFIX_ISSUE."
+        exit 1
+      fi
+      if [ "$(echo "$issue" | jq '.state == "opened" and (.labels | index("Bug") != null)')" != true ]; then
+        echo "Issue #$HOTFIX_ISSUE must be open and have the Bug label (state $(echo "$issue" | jq -r .state), labels $(echo "$issue" | jq -c .labels)). Check HOTFIX_ISSUE."
+        exit 1
+      fi
+    - git push --quiet "$RELEASE_BOT_PUSH_URL" "HEAD:refs/heads/$branch"
+    - |
+      # The issue description (steps to reproduce) under Closes, folded, to check the fix without leaving the MR
+      {
+        printf '\n<details><summary>Ticket #%s : %s</summary>\n\n' "$HOTFIX_ISSUE" "$(echo "$issue" | jq -r .title)"
+        echo "$issue" | jq -r '.description // ""'
+        printf '\n</details>\n'
+      } > issue.md
+      sed -e "s/^Closes #$/Closes #$HOTFIX_ISSUE/" -e "/^Closes #/r issue.md" .gitlab/merge_request_templates/Hotfix.md > description.md
+    - |
+      mr=$(glab api --method POST "projects/$CI_PROJECT_ID/merge_requests" -f source_branch="$branch" -f target_branch=main -f title="Draft: $(echo "$issue" | jq -r .title)" -f description="$(cat description.md)" -f remove_source_branch=true -f assignee_id="$GITLAB_USER_ID")
+    - glab api --method PUT "projects/$CI_PROJECT_ID/issues/$HOTFIX_ISSUE?add_labels=In%20progress&assignee_ids%5B%5D=$GITLAB_USER_ID" > /dev/null
+    - |
+      echo "Opened the draft merge request of $branch into main $(echo "$mr" | jq -r .web_url), issue #$HOTFIX_ISSUE in progress"
+
+# Brings the tagged commit back into the release in progress after a hotfix, otherwise into dev, so that GitVersion sees the tag
+back-merge:
+  extends: [.release-bot, .release-rules]
+  stage: release
+  needs: [version, release]
+  script:
+    - target=dev
+    - |
+      case "$CI_COMMIT_MESSAGE" in
+        "Merge branch 'hotfix-"*)
+          release_branch=$(git ls-remote --heads origin 'release-*' | sed -n '1s|.*refs/heads/||p')
+          target=${release_branch:-dev}
+          ;;
+      esac
+    - mrs="projects/$CI_PROJECT_ID/merge_requests"
+    - iid=$(glab api "$mrs?state=opened&source_branch=main&target_branch=$target" | jq -r '.[0].iid // empty')
+    - |
+      if [ -z "$iid" ]; then
+        mr=$(glab api --method POST "$mrs" -f source_branch=main -f target_branch="$target" -f title="Merge main into $target after v$VERSION" -f description="MR automatique : ramène la release v$VERSION dans $target. Elle se merge seule quand son pipeline réussit." -f labels="Triage skip")
+        iid=$(echo "$mr" | jq -r .iid)
+      fi
+    - |
+      # GitLab checks the conflicts asynchronously after the creation
+      for attempt in $(seq 30); do
+        status=$(glab api "$mrs/$iid" | jq -r .detailed_merge_status)
+        case "$status" in unchecked|checking|preparing) sleep 2 ;; *) break ;; esac
+      done
+      if [ "$status" = conflict ]; then
+        echo "Merge request !$iid (main into $target) has conflicts: resolve them in GitLab, then merge it ($CI_PROJECT_URL/-/merge_requests/$iid)."
+        exit 1
+      fi
+    - glab api --method PUT "$mrs/$iid/merge" -f auto_merge=true > /dev/null
+    - echo "Merge request !$iid (main into $target) will be merged automatically once its pipeline passes"
