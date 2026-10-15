@@ -23,7 +23,7 @@ trim = true
 [git]
 # Applied in order (no lookahead): back-merges into dev are ignored, other merges become "<kind>: <title> (!<n>)"
 commit_preprocessors = [
-  { pattern = '''(?s)^Merge branch '(main|release-[^']*|hotfix-[^']*)' into 'dev'.*''', replace = "back-merge: ignored" },
+  { pattern = '''(?s)^Merge branch '(main|release-[^']*|hotfix-[^']*|back-merge-[^']*)' into 'dev'.*''', replace = "back-merge: ignored" },
   { pattern = '''(?s)^Merge branch '[^']*' into 'dev'\n\n([^\n]*)\n.*See merge request \S+(![0-9]+).*''', replace = "evolution: $1 ($2)" },
   { pattern = '''(?s)^Merge branch 'hotfix-[^']*' into 'main'\n\n([^\n]*)\n.*See merge request \S+(![0-9]+).*''', replace = "hotfix: $1 ($2)" },
 ]
