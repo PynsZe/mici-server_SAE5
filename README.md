@@ -122,6 +122,8 @@ Pour corriger un bug en production, sur le dernier pipeline de `main` (réservé
 
 Il refuse de démarrer si le nom de branche est invalide, si le ticket n'existe pas, est fermé ou n'a pas le label `Bug`, si le pipeline n'est pas sur le dernier commit de `main`, si ce commit n'est pas encore publié (tag absent) ou si une branche `hotfix-*` existe déjà. Un hotfix peut démarrer pendant une release en cours.
 
+GitLab ne ferme pas le ticket au merge, car la MR vise `main` et non la branche par défaut `dev`. Une fois la version publiée, le job `hotfix:close-issue` du pipeline de `main` le ferme, retire `In progress` et indique la version du correctif en commentaire. Il lit le numéro du ticket dans le nom de la branche, ne fait rien si le ticket est déjà fermé, et ne dépend pas de la MR de retour.
+
 ### Publication et retour
 
 Chaque merge d'une release ou d'un hotfix dans `main` publie une release, sans rien faire à la main :
@@ -133,6 +135,7 @@ Chaque merge d'une release ou d'un hotfix dans `main` publie une release, sans r
 | `release` | `publish` | Publie le jar autonome dans le registre de paquets du projet, une fois les tests passés |
 | `release` | `release` | Crée le tag `vX.Y.Z` et la release « MICI Server X.Y.Z (Sprint Y) », avec les notes, le lien vers le jalon et le lien vers le jar |
 | `release` | `back-merge` | Ouvre la MR de retour depuis `main` et active son merge automatique |
+| `release` | `hotfix:close-issue` | Après un hotfix uniquement : ferme son ticket, avec la version du correctif en commentaire |
 
 La MR de retour amène le commit tagué de `main` dans la branche `release-*` en cours après un hotfix, et dans `dev` sinon. Elle est obligatoire : sans elle, GitVersion ne voit pas le dernier tag depuis `dev` et peut recalculer une version déjà publiée. Elle porte le label `Triage skip` et se merge seule dès que son pipeline réussit. En cas de conflit, le job `back-merge` échoue en donnant le lien de la MR. Ne pas régler le conflit dans GitLab, qui committerait sur `main` : créer depuis la cible (`dev` ou `release-*`) une branche `back-merge-vX.Y.Z`, y lancer `git merge origin/main`, résoudre le conflit, committer et pousser, puis ouvrir une MR de cette branche vers la cible, la merger et fermer la MR automatique devenue inutile. Ne pas relancer ensuite le job `back-merge` : il ne trouverait plus de MR ouverte et en créerait une nouvelle, vide.
 
@@ -147,6 +150,8 @@ Les jobs de release sont définis dans `ci/release.yml`, `ci/release-start.yml` 
 ### Jeton release-bot
 
 Les boutons et la MR de retour créent des branches et des merge requests : le jeton `CI_JOB_TOKEN` ne le permet pas. Ils utilisent le jeton de groupe `release-bot` (groupe `eq1-2`, rôle Developer, scope `api`), stocké dans la variable CI/CD `RELEASE_BOT_TOKEN` (masquée, protégée) du groupe `eq1-2` : tous les projets du groupe la reçoivent, et elle se renouvelle à un seul endroit. Un jeton de groupe, et non de projet, car les pipelines des MR ouvertes par le robot doivent pouvoir lire `gitlab-profile` (job `commit-lint`).
+
+Le robot a le rôle Developer : la branche protégée `dev` doit autoriser « Développeurs et chargés de maintenance » à fusionner (Paramètres > Dépôt > Branches protégées), sinon le job `back-merge` échoue avec `401 Unauthorized` en activant le merge automatique.
 
 Le jeton expire le 14/10/2027. Avant cette date, il faut en créer un nouveau avec les mêmes réglages et mettre à jour la variable :
 
