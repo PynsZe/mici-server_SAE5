@@ -1,20 +1,19 @@
 <!--
-Pour la MR de fin de sprint : release-X.Y.Z vers main (Gitflow).
-Titre : "Release vX.Y.Z".
+MR de fin de sprint : release-X.Y.Z vers main (Gitflow).
+Ouverte et remplie par le bouton release:start d'un pipeline de dev.
+À la main : remplacer X.Y.Z et N, lister les MR mergées dans dev depuis la dernière release
+et les tickets encore ouverts du jalon Sprint N.
+Après le merge, tout est automatique : tag, release, jar et MR de retour vers dev.
 -->
 
 ## Version
 vX.Y.Z (Sprint N)
 
-## Tickets inclus
-- #
+## Merge requests livrées
+
+## Tickets du jalon encore ouverts
+<!-- Pour la Sprint Review : les fermer, ou les reporter au sprint suivant. -->
 
 ## Avant de merger
-- [ ] Tickets du sprint fermés, ou reportés au sprint suivant
-- [ ] Pipeline vert
+- [ ] Tickets du jalon fermés, ou reportés au sprint suivant
 - [ ] Relue en équipe pendant la Sprint Review
-
-## Après le merge
-<!-- Le pipeline de main crée le tag vX.Y.Z, la release et publie le jar : rien à faire à la main. -->
-- [ ] Pipeline de main vert et release vX.Y.Z créée
-- [ ] MR release-X.Y.Z vers dev ouverte

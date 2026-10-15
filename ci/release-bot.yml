@@ -1,0 +1,16 @@
+# Jobs that push branches and open merge requests as the release-bot group access token (see README)
+.release-bot:
+  image: registry.gitlab.com/gitlab-org/cli:v1.120.0
+  variables:
+    GITLAB_HOST: $CI_SERVER_URL
+    GITLAB_TOKEN: $RELEASE_BOT_TOKEN
+    GLAB_CHECK_UPDATE: "false"
+    GLAB_SHOW_WHATS_NEW: "false"
+    RELEASE_BOT_PUSH_URL: $CI_SERVER_PROTOCOL://release-bot:$RELEASE_BOT_TOKEN@$CI_SERVER_HOST:$CI_SERVER_PORT/$CI_PROJECT_PATH.git
+  before_script:
+    - |
+      # Protected variable: only set in pipelines of protected branches (dev, main)
+      if [ -z "${RELEASE_BOT_TOKEN:-}" ]; then
+        echo "RELEASE_BOT_TOKEN is not set. Create the release-bot token and its CI/CD variable (README, section Versions et releases), then retry the job."
+        exit 1
+      fi

@@ -21,9 +21,10 @@ include:
 variables:
   no_proxy: "gitlab.univ-nantes.fr"
   NO_PROXY: "gitlab.univ-nantes.fr"
+  GET_SOURCES_ATTEMPTS: 3
+  ARTIFACT_DOWNLOAD_ATTEMPTS: 3
   # Inside the project directory, so that the CI cache can keep it
   GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
-  # A daemon is useless in a job that runs Gradle only once
   GRADLE_OPTS: "-Dorg.gradle.daemon=false"
   TEST_RESULTS_DIR: "build/test-results/test"
   TEST_REPORT_DIR: "build/reports/tests/test"
