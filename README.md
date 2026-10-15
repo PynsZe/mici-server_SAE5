@@ -91,6 +91,8 @@ Le numéro du sprint est le chiffre du milieu de la version : la version `0.2.0`
 
 ### Démarrer une release
 
+Une seule release par sprint, à la Sprint Review, et entre deux releases uniquement des hotfix. Le numéro du sprint est déduit de la version : après la `0.2.0` livrée au Sprint 2, une deuxième release prendrait la version `0.3.0` et serait annoncée comme celle du Sprint 3.
+
 En fin de sprint, sur le dernier pipeline de `dev` (Developers et Maintainers) : bouton `release:start`, puis confirmer. Le pipeline enfant `release:pipeline` (défini dans `ci/release-start.yml`) :
 
 1. calcule la version de la release avec GitVersion (ex : `0.2.0`) ;
@@ -103,7 +105,7 @@ La MR est assignée à la personne qui a cliqué, rattachée au jalon de groupe 
 |---|---|
 | Version et sprint | Rempli automatiquement |
 | Merge requests livrées (la même liste que les notes de version) | Rempli automatiquement |
-| Tickets du jalon `Sprint 2` encore ouverts, dans tous les projets du groupe | Rempli automatiquement |
+| Tickets du jalon `Sprint 2` encore ouverts, dans ce projet | Rempli automatiquement |
 | Fermer ou reporter ces tickets, relire la MR en Sprint Review, puis la merger | L'équipe |
 
 Le pipeline enfant refuse de démarrer, avec un message qui dit quoi faire, si le pipeline n'est pas sur le dernier commit de `dev`, si une branche `release-*` ou `hotfix-*` existe déjà, si la MR de retour de `main` vers `dev` n'est pas encore mergée, ou si aucune merge request n'a été mergée dans `dev` depuis la dernière release.
@@ -132,7 +134,9 @@ Chaque merge d'une release ou d'un hotfix dans `main` publie une release, sans r
 | `release` | `release` | Crée le tag `vX.Y.Z` et la release « MICI Server X.Y.Z (Sprint Y) », avec les notes, le lien vers le jalon et le lien vers le jar |
 | `release` | `back-merge` | Ouvre la MR de retour depuis `main` et active son merge automatique |
 
-La MR de retour amène le commit tagué de `main` dans la branche `release-*` en cours après un hotfix, et dans `dev` sinon. Elle est obligatoire : sans elle, GitVersion ne voit pas le dernier tag depuis `dev` et peut recalculer une version déjà publiée. Elle porte le label `Triage skip` et se merge seule dès que son pipeline réussit. En cas de conflit, le job `back-merge` échoue en donnant le lien de la MR : régler le conflit dans GitLab, puis la merger.
+La MR de retour amène le commit tagué de `main` dans la branche `release-*` en cours après un hotfix, et dans `dev` sinon. Elle est obligatoire : sans elle, GitVersion ne voit pas le dernier tag depuis `dev` et peut recalculer une version déjà publiée. Elle porte le label `Triage skip` et se merge seule dès que son pipeline réussit. En cas de conflit, le job `back-merge` échoue en donnant le lien de la MR. Ne pas régler le conflit dans GitLab, qui committerait sur `main` : créer depuis la cible (`dev` ou `release-*`) une branche `back-merge-vX.Y.Z`, y lancer `git merge origin/main`, résoudre le conflit, committer et pousser, puis ouvrir une MR de cette branche vers la cible, la merger et fermer la MR automatique devenue inutile. Ne pas relancer ensuite le job `back-merge` : il ne trouverait plus de MR ouverte et en créerait une nouvelle, vide.
+
+Si le job `back-merge` échoue pour une autre raison, la MR de retour reste bloquée, car elle attend le pipeline de `main` dont ce job fait partie : corriger la cause, puis relancer le job `back-merge` de ce pipeline, qui réutilise la MR déjà ouverte.
 
 Le `CHANGELOG.md` n'est écrit qu'au démarrage d'une release. Un hotfix apparaît tout de suite dans les notes de sa release GitLab, et dans le `CHANGELOG.md` à la release suivante.
 
