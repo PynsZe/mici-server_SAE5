@@ -205,3 +205,31 @@ back-merge:
       fi
     - glab api --method PUT "$mrs/$iid/merge" -f auto_merge=true -f sha="$(echo "$mr" | jq -r .sha)" > /dev/null
     - echo "Merge request !$iid (main into $target) will be merged automatically once its pipeline passes"
+
+# Closes the issue of a hotfix once released: GitLab does not, since its merge request targets main, not the default branch
+hotfix:close-issue:
+  extends: .release-bot
+  stage: release
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" && $CI_COMMIT_MESSAGE =~ /^Merge branch 'hotfix-/
+  needs: [version, release]
+  script:
+    - issue_iid=$(echo "$CI_COMMIT_MESSAGE" | sed -n "1s/^Merge branch 'hotfix-\([0-9][0-9]*\)-.*/\1/p")
+    - |
+      if [ -z "$issue_iid" ]; then
+        echo "No issue number in the merge commit message ($(echo "$CI_COMMIT_MESSAGE" | head -n 1)). Close the issue of this hotfix by hand."
+        exit 1
+      fi
+      issue_path="projects/$CI_PROJECT_ID/issues/$issue_iid"
+      if ! issue=$(glab api "$issue_path"); then
+        echo "Issue #$issue_iid not found in this project. Close the issue of this hotfix by hand."
+        exit 1
+      fi
+    - |
+      if [ "$(echo "$issue" | jq -r .state)" != opened ]; then
+        echo "Issue #$issue_iid is already closed, nothing to do"
+      else
+        glab api --method PUT "$issue_path?state_event=close&remove_labels=In%20progress" > /dev/null
+        glab api --method POST "$issue_path/notes" -f body="Corrigé dans la version $VERSION." > /dev/null
+        echo "Closed issue #$issue_iid, fixed in v$VERSION"
+      fi
