@@ -195,12 +195,13 @@ back-merge:
     - |
       # GitLab checks the conflicts asynchronously after the creation
       for attempt in $(seq 30); do
-        status=$(glab api "$mrs/$iid" | jq -r .detailed_merge_status)
+        mr=$(glab api "$mrs/$iid")
+        status=$(echo "$mr" | jq -r .detailed_merge_status)
         case "$status" in unchecked|checking|preparing) sleep 2 ;; *) break ;; esac
       done
       if [ "$status" = conflict ]; then
-        echo "Merge request !$iid (main into $target) has conflicts: resolve them in GitLab, then merge it ($CI_PROJECT_URL/-/merge_requests/$iid)."
+        echo "Merge request !$iid (main into $target) has conflicts ($CI_PROJECT_URL/-/merge_requests/$iid): do not resolve them in GitLab, follow the README, section Publication et retour."
         exit 1
       fi
-    - glab api --method PUT "$mrs/$iid/merge" -f auto_merge=true > /dev/null
+    - glab api --method PUT "$mrs/$iid/merge" -f auto_merge=true -f sha="$(echo "$mr" | jq -r .sha)" > /dev/null
     - echo "Merge request !$iid (main into $target) will be merged automatically once its pipeline passes"
