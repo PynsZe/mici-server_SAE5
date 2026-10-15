@@ -79,9 +79,9 @@ open:
     - git push --quiet "$RELEASE_BOT_PUSH_URL" "release-$VERSION"
     - milestone_id=$(glab api "groups/$CI_PROJECT_NAMESPACE_ID/milestones?title=Sprint%20$SPRINT" | jq -r '.[0].id // empty')
     - |
-      # Open issues of the milestone in the group, without the sprint issue (triage bot pattern), with [ ] escaped
+      # Open issues of the milestone in this project, without the sprint issue (triage bot pattern), with [ ] escaped
       if [ -n "$milestone_id" ]; then
-        glab api "groups/$CI_PROJECT_NAMESPACE_ID/issues?milestone=Sprint%20$SPRINT&state=opened&per_page=100" \
+        glab api "projects/$CI_PROJECT_ID/issues?milestone=Sprint%20$SPRINT&state=opened&per_page=100" \
           | jq -r '[.[] | select(.title | test("^Sprint [0-9]+$") | not)]
               | if length == 0 then "Aucun ticket ouvert." else .[] | "- [\(.title | gsub("(?<c>[][])"; "\\\(.c)"))](\(.web_url))" end' > open-issues.md
       else
