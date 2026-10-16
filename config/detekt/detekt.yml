@@ -1,0 +1,47 @@
+# Only the exceptions to the default config with every rule active (allRules in build.gradle.kts)
+
+config:
+  validation: true
+
+comments:
+  # No license header in this project
+  AbsentOrWrongFileLicense:
+    active: false
+  # Application code, not a library: no KDoc required on public declarations
+  UndocumentedPublicClass:
+    active: false
+  UndocumentedPublicFunction:
+    active: false
+  UndocumentedPublicProperty:
+    active: false
+
+naming:
+  # Test names are sentences in backticks
+  FunctionNameMaxLength:
+    excludes: ['**/test/**']
+
+style:
+  # Already checked by ktlint: no duplicate findings
+  MaxLineLength:
+    active: false
+  NewLineAtEndOfFile:
+    active: false
+  NoTabs:
+    active: false
+  SpacingAfterPackageAndImports:
+    active: false
+  TrailingWhitespace:
+    active: false
+  UnusedImport:
+    active: false
+  WildcardImport:
+    active: false
+  # Matters of taste
+  DataClassContainsFunctions:
+    active: false
+  UseIfInsteadOfWhen:
+    active: false
+  UseLet:
+    active: false
+  ReturnCount:
+    excludeGuardClauses: true

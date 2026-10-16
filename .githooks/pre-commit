@@ -1,0 +1,44 @@
+#!/bin/sh
+# Formats the fully staged Kotlin files with ktlint, then checks every staged Kotlin file with ktlint and detekt
+FILES=$(git diff --cached --name-only --diff-filter=ACMR -- '*.kt' '*.kts')
+[ -z "$FILES" ] && exit 0
+
+# Files with unstaged changes too: never formatted, as staging them again would commit those changes
+PARTIAL=$(git -c core.safecrlf=false diff --name-only -- '*.kt' '*.kts' | grep -Fx -e "$FILES")
+if [ -n "$PARTIAL" ]; then
+  echo "[ATTENTION] Fichiers en partie indexés, non reformatés : la version vérifiée inclut aussi les modifications non indexées"
+  echo "$PARTIAL" | sed 's/^/  /'
+  FULL=$(echo "$FILES" | grep -Fxv -e "$PARTIAL")
+else
+  FULL=$FILES
+fi
+
+TMP=build/tmp/pre-commit
+mkdir -p "$TMP"
+echo "$FILES" > "$TMP/lint-files"
+echo "$FULL" > "$TMP/format-files"
+[ -n "$FULL" ] && echo "$FULL" | git hash-object --stdin-paths > "$TMP/before"
+
+./gradlew --warn --continue ktlintFormat ktlintCheck detekt detektScripts \
+  -PlintFiles="$TMP/lint-files" -PformatFiles="$TMP/format-files"
+STATUS=$?
+
+if [ -n "$FULL" ]; then
+  echo "$FULL" | git hash-object --stdin-paths > "$TMP/after"
+  REFORMATTED=$(echo "$FULL" | paste - "$TMP/before" "$TMP/after" | awk -F'\t' '$2 != $3 { print $1 }')
+  if [ -n "$REFORMATTED" ]; then
+    echo "$REFORMATTED" | git -c core.safecrlf=false add --pathspec-from-file=-
+    echo "[INFO] Fichiers reformatés par ktlint et réindexés :"
+    echo "$REFORMATTED" | sed 's/^/  /'
+  fi
+fi
+
+if [ "$STATUS" -ne 0 ]; then
+  echo
+  echo "[ERREUR] Le code ne respecte pas les règles de ktlint ou de detekt (détail ci-dessus : fichier:ligne:colonne, message, règle)"
+  if [ -n "$PARTIAL" ]; then
+    echo "  Formatage (ktlint) des fichiers en partie indexés : ./gradlew ktlintFormat, puis git add <fichiers>"
+  fi
+  echo "  Erreurs non corrigeables automatiquement : à corriger à la main (règles detekt : https://detekt.dev/docs/rules/)"
+  exit 1
+fi

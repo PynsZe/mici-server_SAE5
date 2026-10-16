@@ -1,0 +1,31 @@
+# Shared formatting rules, also read by ktlint and IntelliJ
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{yml,yaml,json}]
+indent_size = 2
+
+# Two trailing spaces are a line break in Markdown
+[*.md]
+trim_trailing_whitespace = false
+
+# cmd.exe can misread batch scripts with LF line endings
+[*.bat]
+end_of_line = crlf
+
+[*.{kt,kts}]
+# Compatible with the IntelliJ formatter, unlike the default ktlint_official style
+ktlint_code_style = intellij_idea
+max_line_length = 120
+# IntelliJ settings recommended by ktlint to avoid formatting conflicts
+ij_kotlin_code_style_defaults = KOTLIN_OFFICIAL
+ij_kotlin_name_count_to_use_star_import = 2147483647
+ij_kotlin_name_count_to_use_star_import_for_members = 2147483647
+ij_kotlin_packages_to_use_import_on_demand = unset

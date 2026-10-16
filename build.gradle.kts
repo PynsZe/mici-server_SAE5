@@ -1,8 +1,15 @@
+import dev.detekt.gradle.Detekt
+import dev.detekt.gradle.extensions.FailOnSeverity
+import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
+import org.jlleitschuh.gradle.ktlint.tasks.KtLintFormatTask
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(ktorLibs.plugins.ktor)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.pitest)
+    alias(libs.plugins.ktlint)
+    alias(libs.plugins.detekt)
     jacoco
     `maven-publish`
 }
@@ -103,6 +110,71 @@ pitest {
 
     // Do not fail while there is no business logic to mutate yet
     failWhenNoMutations.set(false)
+}
+
+// Code style, rules in .editorconfig: ./gradlew ktlintCheck, fixed by ./gradlew ktlintFormat
+ktlint {
+    version = libs.versions.ktlint.asProvider()
+    // Shows the rule of each finding
+    verbose = true
+}
+
+// Static analysis: ./gradlew detekt (fast, without types) or detektMain and detektTest (with types)
+detekt {
+    config.setFrom("config/detekt/detekt.yml")
+    buildUponDefaultConfig = true
+    allRules = true
+    failOnSeverity = FailOnSeverity.Info
+}
+
+val detektScripts by tasks.registering(Detekt::class) {
+    description = "Runs detekt analysis on the Gradle build scripts"
+    config.setFrom(detekt.config)
+    buildUponDefaultConfig = detekt.buildUponDefaultConfig
+    allRules = detekt.allRules
+    failOnSeverity = detekt.failOnSeverity
+    setSource(fileTree(layout.projectDirectory) { include("*.gradle.kts") })
+}
+
+val kotlinLint by tasks.registering {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Runs ktlint and detekt with types on all the Kotlin code, as the CI lint job"
+    dependsOn(tasks.ktlintCheck, tasks.named("detektMain"), tasks.named("detektTest"), detektScripts)
+}
+
+tasks.check {
+    dependsOn(kotlinLint)
+}
+
+tasks.withType<Detekt>().configureEach {
+    mustRunAfter(tasks.withType<KtLintFormatTask>())
+}
+
+// Set by the pre-commit hook: files listing the staged files to check (lintFiles) and, among them, the ones to format
+fun stagedFiles(property: String): Set<File>? = providers.gradleProperty(property).orNull?.let { listFile ->
+    file(listFile).readLines().filter(String::isNotBlank).map { file(it).canonicalFile }.toSet()
+}
+
+fun onlyFiles(type: Class<out Task>, files: Set<File>) {
+    tasks.withType(type).configureEach {
+        (this as PatternFilterable).exclude { !it.isDirectory && it.file.canonicalFile !in files }
+    }
+}
+
+stagedFiles("lintFiles")?.let { lintFiles ->
+    val formatFiles = stagedFiles("formatFiles").orEmpty()
+    onlyFiles(KtLintFormatTask::class.java, formatFiles)
+    onlyFiles(KtLintCheckTask::class.java, lintFiles - formatFiles)
+    onlyFiles(Detekt::class.java, lintFiles)
+    // The hook only needs the console output
+    tasks.withType<Detekt>().configureEach {
+        reports {
+            checkstyle.required = false
+            html.required = false
+            markdown.required = false
+            sarif.required = false
+        }
+    }
 }
 
 publishing {
