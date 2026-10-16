@@ -19,7 +19,7 @@ echo "$FILES" > "$TMP/lint-files"
 echo "$FULL" > "$TMP/format-files"
 [ -n "$FULL" ] && echo "$FULL" | git hash-object --stdin-paths > "$TMP/before"
 
-./gradlew --warn --continue ktlintFormat ktlintCheck detekt detektScripts \
+./gradlew --console=plain --warn --continue ktlintFormat ktlintCheck detekt detektScripts \
   -PlintFiles="$TMP/lint-files" -PformatFiles="$TMP/format-files"
 STATUS=$?
 
