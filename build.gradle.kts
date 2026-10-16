@@ -22,6 +22,9 @@ application {
 
 kotlin {
     jvmToolchain(21)
+    compilerOptions {
+        allWarningsAsErrors = true
+    }
 }
 
 dependencies {
@@ -42,7 +45,7 @@ dependencies {
 
     // Ktor client (used by OAuth)
     implementation(ktorLibs.client.core)
-    implementation(ktorLibs.client.apache)
+    implementation(ktorLibs.client.apache5)
 
     // Logging
     implementation(libs.logback.classic)

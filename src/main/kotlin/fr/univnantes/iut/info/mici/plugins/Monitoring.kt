@@ -1,9 +1,9 @@
 package fr.univnantes.iut.info.mici.plugins
 
-import io.ktor.server.application.*
-import io.ktor.http.*
-import io.ktor.server.plugins.callid.*
-import io.ktor.server.response.*
+import io.ktor.http.HttpHeaders
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.plugins.callid.CallId
 
 fun Application.configureMonitoring() {
     install(CallId) {
