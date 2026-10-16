@@ -169,7 +169,12 @@ stagedFiles("lintFiles")?.let { lintFiles ->
     onlyFiles(KtLintFormatTask::class.java, formatFiles)
     onlyFiles(KtLintCheckTask::class.java, lintFiles - formatFiles)
     onlyFiles(Detekt::class.java, lintFiles)
-    // The hook only needs the console output
+}
+
+if (providers.gradleProperty("lintFiles").isPresent ||
+    providers.gradleProperty("noLintReports").isPresent ||
+    providers.environmentVariable("CI").isPresent
+) {
     tasks.withType<Detekt>().configureEach {
         reports {
             checkstyle.required = false
