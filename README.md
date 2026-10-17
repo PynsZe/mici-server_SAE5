@@ -6,7 +6,7 @@ Le serveur fournit le catalogue des médicaments à l'application. Les données 
 
 ## Prérequis
 
-- JDK 21
+- JDK 21, avec `JAVA_HOME` qui pointe vers un JDK (les hooks Git lancent Gradle)
 - Docker avec Compose v2 (commande `docker compose`, pas `docker-compose`)
 
 ## Installation
@@ -14,12 +14,11 @@ Le serveur fournit le catalogue des médicaments à l'application. Les données 
 À faire une seule fois après avoir cloné le dépôt :
 
 ```bash
-# Hook qui vérifie le format des commits
-git config core.hooksPath .githooks
-
 # Variables d'environnement (à adapter si besoin)
 cp .env.example .env
 ```
+
+Les hooks Git s'installent seuls au premier lancement de Gradle (voir [Qualité du code](#qualité-du-code)).
 
 ## Lancer le serveur
 
@@ -48,11 +47,63 @@ Pour arrêter la base : `docker compose down`.
 
 | Commande | Effet |
 |---|---|
-| `./gradlew build` | Compile le projet et lance les tests |
+| `./gradlew build` | Compile le projet, lance les tests et la vérification complète du code (`kotlinLint`) |
 | `./gradlew test` | Lance les tests, puis le rapport de couverture (`build/reports/jacoco/test/html/index.html`) |
 | `./gradlew run` | Lance le serveur (la base doit déjà tourner) |
 | `./gradlew pitest` | Tests de mutation (rapport dans `build/reports/pitest/index.html`) |
 | `./gradlew buildFatJar` | Construit le jar autonome, avec toutes ses dépendances (`build/libs/mici-server-all.jar`) |
+
+## Qualité du code
+
+Le code Kotlin est formaté par [ktlint](https://pinterest.github.io/ktlint/) et analysé par [detekt](https://detekt.dev/). Aucun problème n'est toléré : le moindre écart bloque le commit, le push ou le pipeline.
+
+### Règles
+
+| Fichier | Contenu |
+|---|---|
+| `.editorconfig` | Règles de tous les fichiers (UTF-8, fins de ligne LF, indentation, espaces en fin de ligne, saut de ligne final) ; pour Kotlin, style `intellij_idea` de ktlint et lignes de 120 caractères au plus |
+| `config/detekt/detekt.yml` | Toutes les règles detekt sont actives, sauf les exceptions listées avec leur raison |
+| `.gitattributes` | Fins de ligne LF dans le dépôt, quel que soit le réglage `core.autocrlf` de chacun |
+| `build.gradle.kts` | Un avertissement du compilateur Kotlin fait échouer le build |
+
+Les versions des outils sont fixées dans `gradle/libs.versions.toml`.
+
+### Trois niveaux de contrôle
+
+| Quand | Ce qui est vérifié | Durée |
+|---|---|---|
+| `git commit` (hook `pre-commit`) | Les fichiers Kotlin du commit : ktlint les reformate et les réindexe, puis detekt les analyse sans résolution de types | 2 à 3 s, 8 à 12 s si Gradle n'a pas encore tourné |
+| `git push` (hook `pre-push`) | Tout le code, avec `./gradlew kotlinLint`, si les commits poussés modifient du Kotlin, `.editorconfig` ou `config/` | 1 à 2 s si rien n'a changé depuis la dernière vérification, jusqu'à 12 s sinon |
+| Pipeline (job `lint`) | Tout le code, avec `./gradlew kotlinLint` | Quelques minutes, selon la charge du runner |
+
+- Le commit n'est bloqué que par ce qui ne se corrige pas automatiquement. Les fichiers reformatés sont listés.
+- Un fichier indexé en partie (`git add -p`) n'est jamais reformaté : le hook le signale et donne la commande à lancer.
+- Le pre-push lance detekt avec résolution de types, qui trouve des problèmes que le pre-commit ne voit pas (par exemple un `println`).
+- En dernier recours : `git commit --no-verify` ou `git push --no-verify`. Le pipeline refait la vérification.
+
+Les hooks (`pre-commit`, `pre-push`, et `commit-msg` pour le format des messages) sont dans `.githooks/`. Ils s'installent seuls au premier lancement de Gradle, y compris à l'import du projet dans IntelliJ : `settings.gradle.kts` règle `core.hooksPath`. Jamais en CI.
+
+### Lire et corriger une erreur
+
+Chaque problème est affiché avec le fichier, la ligne, la colonne, le message et la règle : entre parenthèses pour ktlint, entre crochets pour detekt.
+
+| Commande | Effet |
+|---|---|
+| `./gradlew ktlintFormat` | Corrige le formatage (ce que ktlint ne sait pas corriger reste affiché) |
+| `./gradlew ktlintCheck` | Vérifie le formatage sans rien modifier |
+| `./gradlew detekt` | Analyse rapide, sans résolution de types (celle du pre-commit) |
+| `./gradlew kotlinLint` | Vérification complète, identique à la CI ; rapports detekt dans `build/reports/detekt/` |
+
+Les problèmes detekt se corrigent à la main ; chaque règle est expliquée dans la [documentation detekt](https://detekt.dev/docs/rules/).
+
+### IntelliJ
+
+- **Settings > Tools > Actions on Save** : cocher **Reformat code** (et **Optimize imports**). IntelliJ lit `.editorconfig` : son formatage suit les mêmes règles que ktlint.
+- Plugins optionnels : **Ktlint** (erreurs ktlint affichées et corrigées pendant la saisie) et **Detekt** (problèmes detekt dans l'éditeur, avec le fichier `config/detekt/detekt.yml`). Ils embarquent leur propre version des outils : en cas de différence, `./gradlew kotlinLint` fait foi.
+
+### Problème connu : erreur ktlint d'un fichier supprimé
+
+Si la seule modification depuis la dernière vérification est la suppression d'un fichier qui avait des erreurs, ktlint continue de les signaler (défaut du plugin ktlint-gradle 14.2.0). Pour repartir de zéro : `./gradlew ktlintCheck --rerun-tasks`. La CI n'est pas concernée.
 
 ## Intégration continue
 
@@ -61,6 +112,7 @@ Le pipeline GitLab (`.gitlab-ci.yml`) tourne sur chaque merge request, ainsi que
 | Étape | Job | Ce qu'il vérifie |
 |---|---|---|
 | `check` | `commit-lint` | Le format des messages de commit (job partagé, défini dans `ci/commit-lint.yml` de gitlab-profile) |
+| `check` | `lint` | Le formatage et l'analyse statique du code Kotlin (ktlint, detekt), voir [Qualité du code](#qualité-du-code) |
 | `build` | `build` | Le projet et les tests compilent |
 | `test` | `test` | Les tests JUnit passent ; mesure aussi la couverture de code (JaCoCo) |
 | `test` | `mutation` | La qualité des tests, avec les tests de mutation (PIT) |
@@ -71,6 +123,7 @@ Sur une merge request vers `main`, le job `main-source-check` vérifie le nom ex
 
 ### Lire les résultats dans une merge request
 
+- **Lint** : le log du job `lint` donne chaque problème (fichier, ligne, règle) et la commande pour corriger.
 - **Tests** : la synthèse indique les tests en échec, et ceux dont le résultat a changé par rapport à `dev`.
 - **Couverture** : le pourcentage de lignes couvertes par les tests est affiché sous le pipeline.
 - **Rapport PIT** : le lien « Rapport PIT », dans les artefacts exposés, ouvre le rapport des mutations.
@@ -216,6 +269,8 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | [JUnit 5](https://junit.org/junit5/) | Tests unitaires |
 | [JaCoCo](https://www.jacoco.org/jacoco/) | Couverture de code : indique quelles lignes sont exécutées par les tests |
 | [PIT](https://pitest.org/) | Tests de mutation : vérifie que les tests détectent vraiment les erreurs |
+| [ktlint](https://pinterest.github.io/ktlint/) | Formatage du code Kotlin |
+| [detekt](https://detekt.dev/) | Analyse statique du code Kotlin : bugs potentiels, complexité, style |
 | GitLab CI | Lance toutes ces vérifications sur chaque merge request |
 
 ## Organisation du code
