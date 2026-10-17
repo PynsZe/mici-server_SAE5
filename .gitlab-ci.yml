@@ -1,4 +1,4 @@
-# CI for mici_server: commit checks, build, tests with coverage and mutation tests, releases.
+# CI for mici_server: commit checks, lint, build, tests with coverage and mutation tests, releases.
 workflow:
   rules:
     # Merge request pipelines, dev and main after each merge
@@ -17,6 +17,7 @@ include:
     file: ci/commit-lint.yml
   # Version, release notes and GitLab release on each merge into main
   - local: ci/release.yml
+  - local: ci/lint.yml
 
 variables:
   no_proxy: "gitlab.univ-nantes.fr"
@@ -47,6 +48,9 @@ variables:
         - gradle.properties
         - gradle/**/*
         - .gitlab-ci.yml
+        - ci/lint.yml
+        - .editorconfig
+        - config/**/*
   cache:
     # A new cache only when the Gradle or dependency versions change
     key:

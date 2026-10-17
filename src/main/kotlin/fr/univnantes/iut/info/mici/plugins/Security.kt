@@ -1,12 +1,16 @@
 package fr.univnantes.iut.info.mici.plugins
 
-import MySession
-import io.ktor.server.application.*
-import io.ktor.client.*
-import io.ktor.client.engine.apache.*
-import io.ktor.http.*
-import io.ktor.server.auth.*
-import io.ktor.server.sessions.*
+import fr.univnantes.iut.info.mici.auth.MySession
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.apache5.Apache5
+import io.ktor.http.HttpMethod
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.auth.OAuthServerSettings
+import io.ktor.server.auth.authentication
+import io.ktor.server.auth.oauth
+import io.ktor.server.sessions.Sessions
+import io.ktor.server.sessions.cookie
 
 fun Application.configureSecurity() {
     authentication {
@@ -20,10 +24,12 @@ fun Application.configureSecurity() {
                     requestMethod = HttpMethod.Post,
                     clientId = System.getenv("GOOGLE_CLIENT_ID"),
                     clientSecret = System.getenv("GOOGLE_CLIENT_SECRET"),
-                    defaultScopes = listOf("https://www.googleapis.com/auth/userinfo.profile")
+                    defaultScopes = listOf("https://www.googleapis.com/auth/userinfo.profile"),
                 )
             }
-            client = HttpClient(Apache)
+            // Shared by every OAuth call for the whole life of the application, so never closed by use
+            @Suppress("MissingUseCall")
+            client = HttpClient(Apache5)
         }
     }
     install(Sessions) {

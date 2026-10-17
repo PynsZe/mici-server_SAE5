@@ -14,6 +14,6 @@ class ServerTest {
         application {
             configureRouting()
         }
-        assertEquals(HttpStatusCode.OK, client.get("/_health").status)
+        assertEquals(expected = HttpStatusCode.OK, actual = client.get("/_health").status)
     }
 }

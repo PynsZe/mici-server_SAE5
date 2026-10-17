@@ -1,13 +1,9 @@
 package fr.univnantes.iut.info.mici.plugins
 
-import MySession
-import io.ktor.server.application.*
-import io.ktor.server.response.*
-import io.ktor.server.routing.*
-import io.ktor.resources.*
-import io.ktor.server.resources.*
-import io.ktor.server.auth.*
-import io.ktor.server.sessions.*
+import io.ktor.server.application.Application
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
 
 fun Application.configureRouting() {
     routing {
