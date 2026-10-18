@@ -1,6 +1,5 @@
 package fr.univnantes.iut.info.mici.plugins
 
-import fr.univnantes.iut.info.mici.auth.MySession
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.apache5.Apache5
 import io.ktor.http.HttpMethod
