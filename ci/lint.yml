@@ -7,9 +7,10 @@ lint:
     - |
       # --continue: the findings of both tools in a single run
       if ! ./gradlew --console=plain --continue kotlinLint; then
-        echo "Lint failed: each finding above gives the file, line, column, message and rule (ktlint in parentheses, detekt in brackets)."
+        echo "Lint failed: each finding above gives the file, line, column, message and rule (ktlint in parentheses, detekt in brackets, Konsist in a failed test)."
         echo "Formatting findings (ktlint): run ./gradlew ktlintFormat, then commit the result."
         echo "Analysis findings (detekt): fix them by hand, rule documentation at https://detekt.dev/docs/rules/"
+        echo "Architecture findings (Konsist): each one gives the broken rule, the files and how to fix them; run ./gradlew konsistTest"
         echo "To check locally as this job does: ./gradlew kotlinLint"
         exit 1
       fi
