@@ -104,6 +104,11 @@ testing {
                     testLogging {
                         events("failed")
                         exceptionFormat = TestExceptionFormat.FULL
+                        // The pre-push hook runs Gradle with --warn, which hides the lifecycle level above
+                        warn {
+                            events("failed")
+                            exceptionFormat = TestExceptionFormat.FULL
+                        }
                     }
                 }
             }
