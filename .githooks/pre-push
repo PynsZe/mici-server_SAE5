@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs the check of the CI lint job (ktlint, detekt with types) when the pushed commits change Kotlin code or lint rules
+# Runs the check of the CI lint job (ktlint, detekt with types, architecture rules) when the pushed commits change Kotlin code or lint rules
 CHANGED=""
 while read -r LOCAL_REF LOCAL_SHA REMOTE_REF REMOTE_SHA; do
   # Deleted branch: nothing to check
@@ -22,9 +22,10 @@ fi
 
 if ! ./gradlew --console=plain --warn --continue kotlinLint -PnoLintReports; then
   echo
-  echo "[ERREUR] La vérification complète (ktlint, detekt avec types) a échoué (détail ci-dessus : fichier:ligne:colonne, message, règle)"
+  echo "[ERREUR] La vérification complète (ktlint, detekt avec types, règles d'architecture) a échoué (détail ci-dessus : fichier:ligne:colonne, message, règle)"
   echo "  Formatage (ktlint), corrigé automatiquement : ./gradlew ktlintFormat, puis commiter le résultat"
   echo "  Analyse (detekt), à corriger à la main : https://detekt.dev/docs/rules/"
+  echo "  Architecture (Konsist), à corriger à la main : voir le message de la règle et la section Architecture du README"
   echo "  Vérifier de nouveau : ./gradlew kotlinLint"
   echo "  En dernier recours : git push --no-verify"
   exit 1

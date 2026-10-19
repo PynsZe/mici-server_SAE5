@@ -1,14 +1,25 @@
 package fr.univnantes.iut.info.mici.plugins
 
+import fr.univnantes.iut.info.mici.treatment.api.treatmentRoutes
+import fr.univnantes.iut.info.mici.treatment.application.CreateTreatment
+import fr.univnantes.iut.info.mici.treatment.application.ListTreatments
+import fr.univnantes.iut.info.mici.treatment.infrastructure.InMemoryTreatmentRepository
 import io.ktor.server.application.Application
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 
+// Composition root: the only place where the slices get their repositories and use cases
 fun Application.configureRouting() {
     routing {
         get("/_health") {
             call.respondText("Hello, World!")
         }
+
+        val treatmentRepository = InMemoryTreatmentRepository()
+        treatmentRoutes(
+            createTreatment = CreateTreatment(treatmentRepository),
+            listTreatments = ListTreatments(treatmentRepository),
+        )
     }
 }

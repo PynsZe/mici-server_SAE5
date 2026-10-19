@@ -1,0 +1,23 @@
+package fr.univnantes.iut.info.mici.treatment.api
+
+import fr.univnantes.iut.info.mici.treatment.application.CreateTreatment
+import fr.univnantes.iut.info.mici.treatment.application.ListTreatments
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.route
+
+fun Route.treatmentRoutes(createTreatment: CreateTreatment, listTreatments: ListTreatments) {
+    route("/treatments") {
+        get {
+            call.respond(listTreatments().map { it.toResponse() })
+        }
+        post {
+            val request = call.receive<TreatmentRequest>()
+            call.respond(HttpStatusCode.Created, createTreatment(request.name).toResponse())
+        }
+    }
+}

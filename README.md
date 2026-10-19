@@ -50,12 +50,13 @@ Pour arrêter la base : `docker compose down`.
 | `./gradlew build` | Compile le projet, lance les tests et la vérification complète du code (`kotlinLint`) |
 | `./gradlew test` | Lance les tests, puis le rapport de couverture (`build/reports/jacoco/test/html/index.html`) |
 | `./gradlew run` | Lance le serveur (la base doit déjà tourner) |
+| `./gradlew konsistTest` | Vérifie les règles d'architecture (voir [Architecture](#architecture)) |
 | `./gradlew pitest` | Tests de mutation (rapport dans `build/reports/pitest/index.html`) |
 | `./gradlew buildFatJar` | Construit le jar autonome, avec toutes ses dépendances (`build/libs/mici-server-all.jar`) |
 
 ## Qualité du code
 
-Le code Kotlin est formaté par [ktlint](https://pinterest.github.io/ktlint/) et analysé par [detekt](https://detekt.dev/). Aucun problème n'est toléré : le moindre écart bloque le commit, le push ou le pipeline.
+Le code Kotlin est formaté par [ktlint](https://pinterest.github.io/ktlint/) et analysé par [detekt](https://detekt.dev/). Son architecture est vérifiée par [Konsist](https://docs.konsist.lemonappdev.com/) (voir [Architecture](#architecture)). Aucun problème n'est toléré : le moindre écart bloque le commit, le push ou le pipeline.
 
 ### Règles
 
@@ -73,7 +74,7 @@ Les versions des outils sont fixées dans `gradle/libs.versions.toml`.
 | Quand | Ce qui est vérifié | Durée |
 |---|---|---|
 | `git commit` (hook `pre-commit`) | Les fichiers Kotlin du commit : ktlint les reformate et les réindexe, puis detekt les analyse sans résolution de types | 2 à 3 s, 8 à 12 s si Gradle n'a pas encore tourné |
-| `git push` (hook `pre-push`) | Tout le code, avec `./gradlew kotlinLint`, si les commits poussés modifient du Kotlin, `.editorconfig` ou `config/` | 1 à 2 s si rien n'a changé depuis la dernière vérification, jusqu'à 12 s sinon |
+| `git push` (hook `pre-push`) | Tout le code, avec `./gradlew kotlinLint` (ktlint, detekt et règles d'architecture), si les commits poussés modifient du Kotlin, `.editorconfig` ou `config/` | 1 à 2 s si rien n'a changé depuis la dernière vérification, jusqu'à 12 s sinon |
 | Pipeline (job `lint`) | Tout le code, avec `./gradlew kotlinLint` | Quelques minutes, selon la charge du runner |
 
 - Le commit n'est bloqué que par ce qui ne se corrige pas automatiquement. Les fichiers reformatés sont listés.
@@ -92,6 +93,7 @@ Chaque problème est affiché avec le fichier, la ligne, la colonne, le message 
 | `./gradlew ktlintFormat` | Corrige le formatage (ce que ktlint ne sait pas corriger reste affiché) |
 | `./gradlew ktlintCheck` | Vérifie le formatage sans rien modifier |
 | `./gradlew detekt` | Analyse rapide, sans résolution de types (celle du pre-commit) |
+| `./gradlew konsistTest` | Règles d'architecture seules (le message d'échec donne la règle, les fichiers et la correction) |
 | `./gradlew kotlinLint` | Vérification complète, identique à la CI ; rapports detekt dans `build/reports/detekt/` |
 
 Les problèmes detekt se corrigent à la main ; chaque règle est expliquée dans la [documentation detekt](https://detekt.dev/docs/rules/).
@@ -112,7 +114,7 @@ Le pipeline GitLab (`.gitlab-ci.yml`) tourne sur chaque merge request, ainsi que
 | Étape | Job | Ce qu'il vérifie |
 |---|---|---|
 | `check` | `commit-lint` | Le format des messages de commit (job partagé, défini dans `ci/commit-lint.yml` de gitlab-profile) |
-| `check` | `lint` | Le formatage et l'analyse statique du code Kotlin (ktlint, detekt), voir [Qualité du code](#qualité-du-code) |
+| `check` | `lint` | Le formatage, l'analyse statique et l'architecture du code Kotlin (ktlint, detekt, Konsist), voir [Qualité du code](#qualité-du-code) |
 | `build` | `build` | Le projet et les tests compilent |
 | `test` | `test` | Les tests JUnit passent ; mesure aussi la couverture de code (JaCoCo) |
 | `test` | `mutation` | La qualité des tests, avec les tests de mutation (PIT) |
@@ -271,20 +273,188 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | [PIT](https://pitest.org/) | Tests de mutation : vérifie que les tests détectent vraiment les erreurs |
 | [ktlint](https://pinterest.github.io/ktlint/) | Formatage du code Kotlin |
 | [detekt](https://detekt.dev/) | Analyse statique du code Kotlin : bugs potentiels, complexité, style |
+| [Konsist](https://docs.konsist.lemonappdev.com/) | Règles d'architecture : tranches, couches, conventions de nommage (voir [Architecture](#architecture)) |
 | GitLab CI | Lance toutes ces vérifications sur chaque merge request |
 
-## Organisation du code
+## Architecture
+
+Le code est découpé en **tranches verticales** : une tranche par fonctionnalité métier, qui contient tout ce dont la fonctionnalité a besoin, de la route HTTP au stockage. Dans chaque tranche, le code est rangé en quatre couches, selon les principes du DDD (Domain-Driven Design). La tranche `treatment` sert de modèle.
 
 ```
 src/main/kotlin/fr/univnantes/iut/info/mici/
-├── plugins/          configuration de Ktor (un fichier par plugin)
-├── auth/             sessions
-└── catalog/          catalogue des médicaments
-    ├── Drug.kt           modèle d'un médicament
-    ├── CatalogRoutes.kt  routes HTTP du catalogue
-    ├── persistance/      accès à la base (repository, service)
-    └── ingest/           import des données publiques
+├── Application.kt                 point d'entrée : module de application.yaml, installe les plugins
+├── plugins/                       configuration Ktor et racine de composition
+│   ├── Routing.kt                     crée repositories et cas d'usage, monte les routes des tranches
+│   ├── RequestValidation.kt           branche la validation des requêtes de chaque tranche
+│   └── Http.kt, Security.kt, StatusPages.kt, MySession.kt...
+├── shared/                        (pas encore créé) code commun à plusieurs tranches, dans les mêmes couches
+└── treatment/                     une tranche
+    ├── api/                           TreatmentRoutes.kt, TreatmentRequest.kt, TreatmentResponse.kt, TreatmentValidation.kt
+    ├── application/                   CreateTreatment.kt, ListTreatments.kt
+    ├── domain/                        Treatment.kt, TreatmentId.kt, TreatmentRepository.kt
+    └── infrastructure/                InMemoryTreatmentRepository.kt
 ```
+
+Sens des dépendances, à l'intérieur d'une tranche comme entre tranches :
+
+```
+api ──> application ──> domain <── infrastructure
+```
+
+`plugins/` dépend de toutes les tranches, et rien ne dépend de lui.
+
+### Rôle des couches
+
+| Couche | Contenu | Dépend de |
+|---|---|---|
+| `api` | Routes Ktor (`Route.xxxRoutes(...)`), classes `@Serializable` `XxxRequest` et `XxxResponse`, conversion vers et depuis le domaine, validation des requêtes | `application`, `domain` |
+| `application` | Cas d'usage : une classe par action, nommée par l'action (`CreateTreatment`), avec une seule fonction publique `operator fun invoke` | `domain` |
+| `domain` | Entités, objets valeur, identifiants en `value class`, interfaces `XxxRepository`, en Kotlin pur (ni Ktor, ni Exposed, ni sérialisation) | rien |
+| `infrastructure` | Implémentations des `XxxRepository` (base de données, services externes) | `domain` |
+
+Hors tranches, il n'y a que le point d'entrée (`Application.kt`) et le dossier `plugins/`.
+
+**Le dossier `plugins/`** contient les réglages de Ktor : CORS, sessions, sérialisation JSON, gestion des erreurs, routage. Ce code ne correspond à aucune fonctionnalité métier, donc il n'a pas sa place dans une tranche : c'est pourquoi les règles des tranches et des couches ne s'appliquent pas à lui. C'est aussi lui qui assemble l'application : `plugins/Routing.kt` crée, pour chaque tranche, son repository et ses cas d'usage, puis branche ses routes. Ajouter une tranche, c'est donc écrire la tranche, puis ajouter son bloc de quelques lignes dans `Routing.kt` (voir [Ajouter une tranche](#ajouter-une-tranche)). Dans l'autre sens, aucune tranche n'importe `plugins/` (règle 16).
+
+Le repository de `treatment` est en mémoire, de façon **temporaire** : les données sont perdues à chaque redémarrage. Il sera remplacé par une implémentation Exposed quand la base sera branchée (ticket séparé). Seul `InMemoryTreatmentRepository` changera : le domaine, les cas d'usage et l'api resteront tels quels.
+
+### Règles vérifiées
+
+Les règles sont des tests [Konsist](https://docs.konsist.lemonappdev.com/), dans `src/konsistTest/` :
+
+```bash
+./gradlew konsistTest
+```
+
+Elles tournent aussi dans `./gradlew kotlinLint`, donc au `git push` (hook `pre-push`) et dans le job `lint` du pipeline. En cas d'échec, le message donne la règle non respectée, les fichiers ou déclarations en cause, la correction et un lien vers cette section.
+
+| # | Règle | Raison |
+|---|---|---|
+| 1 | Tout fichier est dans une couche d'une tranche ou de `shared/`, sauf le point d'entrée et la configuration Ktor | Chaque fichier a une place unique et prévisible |
+| 2 | Une tranche n'importe d'une autre tranche que son `domain` | Les tranches restent indépendantes : modifier l'api ou l'infrastructure de l'une ne casse pas l'autre |
+| 3 | `shared/` n'importe aucune tranche | Le code commun ne dépend d'aucune fonctionnalité, sinon il n'est plus commun |
+| 4 | `api` ne dépend que d'`application` et de `domain` | Une route passe par un cas d'usage, jamais directement par la base |
+| 5 | `application` ne dépend que de `domain`, et n'importe ni `io.ktor` ni `org.jetbrains.exposed` | Les cas d'usage se testent sans serveur ni base, et survivent à un changement de framework |
+| 6 | `infrastructure` ne dépend que de `domain` | Le stockage implémente ce que le domaine demande, sans connaître les cas d'usage ni HTTP |
+| 7 | `domain` ne dépend d'aucune autre couche, et n'importe ni `io.ktor`, ni `org.jetbrains.exposed`, ni `kotlinx.serialization` | Le métier est en Kotlin pur : le format JSON ou le schéma de la base peuvent changer sans le toucher |
+| 8 | Les propriétés du `domain` sont des `val` | Un objet du domaine ne change pas dans le dos de ceux qui le lisent ; une modification crée une copie |
+| 9 | Aucune propriété du `domain` n'a un type modifiable (`MutableList`, `ArrayList`, `HashMap`, tableaux...) | Même raison : une `val` qui contient une liste modifiable reste modifiable |
+| 10 | Les classes `XxxId` sont des `value class` ; les propriétés `id` et `xxxId` du `domain` ne sont pas de type `String`, `Int`, `Long` ou `UUID` | Le compilateur refuse de passer un `TreatmentId` là où un autre identifiant est attendu |
+| 11 | Les interfaces `XxxRepository` sont dans `domain`, leurs implémentations dans `infrastructure` | Le domaine décide de ce qu'il lui faut, l'infrastructure de la façon de le faire |
+| 12 | Chaque classe du `domain` a une classe `XxxTest` dans le même package de `src/test` | Les règles métier sont le code le plus important à tester |
+| 13 | Les fichiers qui importent `io.ktor.server.routing` sont dans `api` (ou dans `plugins/`) | Les routes de chaque tranche se trouvent au même endroit |
+| 14 | Les classes `@Serializable` sont dans `api` et se terminent par `Request` ou `Response` | Le format JSON échangé avec le client est séparé du modèle métier |
+| 15 | Les classes d'`application` ont exactement une fonction publique, `operator fun invoke` | Un cas d'usage fait une seule chose, et son nom dit laquelle |
+| 16 | Aucune tranche et aucun fichier de `shared/` n'importe `plugins/` | `plugins/` assemble les tranches : s'il était importé, les dépendances deviendraient circulaires |
+
+### Exceptions
+
+Les exceptions sont toutes dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/architecture/Allowlist.kt`, chacune avec sa raison :
+
+- `Application.kt` et le package `plugins` sont hors tranches (règle 1) ;
+- `plugins` déclare le plugin de routage et la route `/_health` (règle 13) ;
+- `plugins.MySession`, classe de session du plugin Sessions, est `@Serializable` hors `api` (règle 14).
+
+Pour ajouter une exception : ajouter l'élément dans la liste de la règle concernée, avec un commentaire d'une ligne qui donne la raison, et le justifier dans la merge request. Avant cela, vérifier qu'aucune réorganisation du code ne suffit.
+
+### Ajouter une règle
+
+Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/architecture/`, un fichier par famille :
+
+| Fichier | Famille |
+|---|---|
+| `SliceRulesTest.kt` | Règles entre tranches |
+| `LayerRulesTest.kt` | Règles entre couches |
+| `DomainRulesTest.kt` | Règles du domaine |
+| `ConventionRulesTest.kt` | Conventions de nommage et de placement |
+
+`Architecture.kt` contient le vocabulaire commun : `ROOT_PACKAGE`, les noms des couches, `layerOf`, `sliceOf`, `productionScope` (le code de `src/main`) et `ruleMessage`. `Allowlist.kt` contient les exceptions.
+
+1. Ajouter un test dans le fichier de la famille concernée. Son nom, entre backticks, énonce la règle.
+2. L'écrire en trois temps : prendre des éléments de `productionScope` (`files`, `classes()`, `properties()`...), filtrer ceux qui sont concernés, puis vérifier avec `assertTrue` ou `assertFalse`. Toujours passer un `additionalMessage` construit avec `ruleMessage(rule = ..., fix = ...)` :
+
+   ```kotlin
+   @Test
+   fun `use cases are not named Service`() {
+       productionScope.classes(includeNested = false, includeLocal = false)
+           .filter { it.layer == APPLICATION }
+           .assertFalse(
+               additionalMessage = ruleMessage(
+                   rule = "a class of $APPLICATION is not named XxxService",
+                   fix = "name the use case after its action, for example CreateTreatment",
+               ),
+           ) { it.name.endsWith("Service") }
+   }
+   ```
+
+3. Utiliser les constantes (`ROOT_PACKAGE`, `API`, `DOMAIN`...) plutôt que des noms écrits en dur, pour que la règle reste reprenable dans mici_client.
+4. Vérifier que la règle détecte bien une violation : créer un fichier fautif temporaire dans `src/main`, lancer `./gradlew konsistTest`, constater l'échec et son message, puis supprimer le fichier.
+5. Ajouter la règle et sa raison au tableau [Règles vérifiées](#règles-vérifiées), puis lancer `./gradlew kotlinLint`.
+
+### Ajouter une tranche
+
+Exemple pour une tranche `appointment`, sur le modèle de `treatment` :
+
+1. Créer les packages `appointment/api`, `appointment/application`, `appointment/domain` et `appointment/infrastructure`, ainsi que les mêmes packages dans `src/test/kotlin`.
+2. **domain** : l'entité (`Appointment`, en `data class` avec des `val`), son identifiant (`@JvmInline value class AppointmentId(val value: UUID)`) et l'interface `AppointmentRepository`. Les invariants sont vérifiés dans le bloc `init` de l'entité (`require(...)`).
+3. **infrastructure** : `InMemoryAppointmentRepository : AppointmentRepository`, en attendant la base.
+4. **application** : une classe par action (`CreateAppointment`, `ListAppointments`), qui reçoit le repository dans son constructeur et expose une seule fonction publique, `operator fun invoke(...)`.
+5. **api** :
+   - `AppointmentRequest` et `AppointmentResponse` (`@Serializable`), et la conversion `fun Appointment.toResponse()` ;
+   - `fun RequestValidationConfig.appointmentValidation()`, qui refuse les requêtes invalides (réponse 400) ;
+   - `fun Route.appointmentRoutes(createAppointment: CreateAppointment, listAppointments: ListAppointments)`.
+6. **Branchement** :
+   - dans `plugins/RequestValidation.kt`, appeler `appointmentValidation()` ;
+   - dans `plugins/Routing.kt`, ajouter un bloc identique à celui de `treatment` :
+
+     ```kotlin
+     val appointmentRepository = InMemoryAppointmentRepository()
+     appointmentRoutes(
+         createAppointment = CreateAppointment(appointmentRepository),
+         listAppointments = ListAppointments(appointmentRepository),
+     )
+     ```
+
+7. **Tests** :
+   - une classe `XxxTest` par classe du domaine (règle 12), sans Ktor ;
+   - un test par cas d'usage, sans Ktor, avec le repository en mémoire ;
+   - un test du repository ;
+   - un test des routes, sur le modèle de `TreatmentRoutesTest`.
+8. Lancer `./gradlew kotlinLint test`.
+
+### Ajouter un cas d'usage
+
+Dans `application/` de la tranche, créer une classe nommée par l'action (`DeleteTreatment`). Elle reçoit le repository dans son constructeur et n'a qu'une fonction publique, `operator fun invoke(...)` ; les autres fonctions sont privées. Si le cas d'usage a besoin d'une nouvelle opération de stockage, l'ajouter à l'interface `XxxRepository` du domaine, puis à son implémentation. Le créer dans le bloc de la tranche dans `plugins/Routing.kt`, le passer à la fonction de routes, puis l'appeler depuis la route : `deleteTreatment(id)`.
+
+### Tester une route
+
+Les tests de route utilisent `testApplication` de Ktor. Ils installent les plugins dont les routes ont besoin (`configureSerialization`, `configureStatusPages`, `configureRequestValidation`), montent la tranche comme `plugins/Routing.kt`, et créent un client JSON :
+
+```kotlin
+testApplication {
+    application {
+        configureSerialization()
+        configureStatusPages()
+        configureRequestValidation()
+        routing {
+            val repository = InMemoryTreatmentRepository()
+            treatmentRoutes(
+                createTreatment = CreateTreatment(repository),
+                listTreatments = ListTreatments(repository),
+            )
+        }
+    }
+    createClient { install(ContentNegotiation) { json() } }.use { client ->
+        val response = client.post("/treatments") {
+            contentType(ContentType.Application.Json)
+            setBody(TreatmentRequest(name = "Pentasa"))
+        }
+        assertEquals(expected = HttpStatusCode.Created, actual = response.status)
+    }
+}
+```
+
+Voir `src/test/kotlin/fr/univnantes/iut/info/mici/treatment/api/TreatmentRoutesTest.kt`.
 
 ## Contribuer
 

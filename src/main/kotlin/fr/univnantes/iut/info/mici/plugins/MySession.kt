@@ -1,4 +1,4 @@
-package fr.univnantes.iut.info.mici.auth
+package fr.univnantes.iut.info.mici.plugins
 
 import kotlinx.serialization.Serializable
 

@@ -1,5 +1,6 @@
 import dev.detekt.gradle.Detekt
 import dev.detekt.gradle.extensions.FailOnSeverity
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
 import org.jlleitschuh.gradle.ktlint.tasks.KtLintFormatTask
 
@@ -62,6 +63,7 @@ dependencies {
     // Tests (JUnit 5)
     testImplementation(kotlin("test"))
     testImplementation(ktorLibs.server.testHost)
+    testImplementation(ktorLibs.client.contentNegotiation)
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
@@ -70,6 +72,48 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     finalizedBy(tasks.jacocoTestReport)
+}
+
+testing {
+    suites {
+        register<JvmTestSuite>("konsistTest") {
+            useJUnitJupiter(libs.versions.junit)
+            dependencies {
+                implementation(libs.konsist)
+            }
+            // Konsist pulls a newer kotlin-stdlib, unreadable by the IntelliJ Kotlin plugin of the project version
+            listOf(
+                sources.compileClasspathConfigurationName,
+                sources.runtimeClasspathConfigurationName,
+            ).forEach { classpath ->
+                configurations.named(classpath) {
+                    resolutionStrategy.eachDependency {
+                        if (requested.group == "org.jetbrains.kotlin" &&
+                            (requested.name.startsWith("kotlin-stdlib") || requested.name == "kotlin-reflect")
+                        ) {
+                            useVersion(libs.versions.kotlin.get())
+                        }
+                    }
+                }
+            }
+            targets.configureEach {
+                testTask.configure {
+                    // Konsist reads the sources, not the compiled classes
+                    inputs.dir("src/main/kotlin").withPropertyName("productionSources")
+                    inputs.dir("src/test/kotlin").withPropertyName("testSources")
+                    testLogging {
+                        events("failed")
+                        exceptionFormat = TestExceptionFormat.FULL
+                        // The pre-push hook runs Gradle with --warn, which hides the lifecycle level above
+                        warn {
+                            events("failed")
+                            exceptionFormat = TestExceptionFormat.FULL
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 tasks.jacocoTestReport {
@@ -128,6 +172,8 @@ detekt {
     buildUponDefaultConfig = true
     allRules = true
     failOnSeverity = FailOnSeverity.Info
+    // Also checked by the pre-commit hook, which runs detekt without types
+    source.from("src/konsistTest/kotlin")
 }
 
 val detektScripts by tasks.registering(Detekt::class) {
@@ -141,8 +187,15 @@ val detektScripts by tasks.registering(Detekt::class) {
 
 val kotlinLint by tasks.registering {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
-    description = "Runs ktlint and detekt with types on all the Kotlin code, as the CI lint job"
-    dependsOn(tasks.ktlintCheck, tasks.named("detektMain"), tasks.named("detektTest"), detektScripts)
+    description = "Runs ktlint, detekt with types and the architecture rules on all the Kotlin code, as the CI lint job"
+    dependsOn(
+        tasks.ktlintCheck,
+        tasks.named("detektMain"),
+        tasks.named("detektTest"),
+        tasks.named("detektKonsistTest"),
+        detektScripts,
+        tasks.named("konsistTest"),
+    )
 }
 
 tasks.check {
