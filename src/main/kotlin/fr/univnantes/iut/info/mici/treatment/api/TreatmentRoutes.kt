@@ -12,9 +12,17 @@ import io.ktor.server.routing.route
 
 fun Route.treatmentRoutes(createTreatment: CreateTreatment, listTreatments: ListTreatments) {
     route("/treatments") {
+        // Lists the treatments.
+        // OperationId: listTreatments
+        // Tag: treatments
         get {
             call.respond(listTreatments().map { it.toResponse() })
         }
+
+        // Creates a treatment.
+        // OperationId: createTreatment
+        // Tag: treatments
+        // Response: 400 text/plain The name is blank.
         post {
             val request = call.receive<TreatmentRequest>()
             call.respond(HttpStatusCode.Created, createTreatment(request.name).toResponse())

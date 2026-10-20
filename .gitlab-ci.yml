@@ -31,6 +31,7 @@ variables:
   TEST_REPORT_DIR: "build/reports/tests/test"
   JACOCO_REPORT_DIR: "build/reports/jacoco/test"
   PITEST_REPORT_DIR: "build/reports/pitest"
+  OPENAPI_SPEC_FILE: "build/openapi/openapi.json"
   # Read by ci/release.yml; the package is the one of ./gradlew publish (rootProject.name, group as a path)
   RELEASE_TITLE: "MICI Server"
   RELEASE_PACKAGE_NAME: "mici-server"
@@ -104,6 +105,7 @@ test:
     paths:
       - $TEST_REPORT_DIR/
       - $JACOCO_REPORT_DIR/html/
+      - $OPENAPI_SPEC_FILE
 
 # Mutation tests: checks that the tests detect changes in the code
 mutation:
