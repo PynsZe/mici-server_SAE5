@@ -21,6 +21,13 @@ application {
     mainClass = "io.ktor.server.netty.EngineMain"
 }
 
+// OpenAPI specification inferred from the routes at compile time, completed by the comments above each route
+ktor {
+    openApi {
+        enabled = true
+    }
+}
+
 kotlin {
     jvmToolchain(21)
     compilerOptions {
@@ -42,6 +49,8 @@ dependencies {
     implementation(ktorLibs.server.resources)
     implementation(ktorLibs.server.sessions)
     implementation(ktorLibs.server.statusPages)
+    implementation(ktorLibs.server.routingOpenapi)
+    implementation(ktorLibs.server.swagger)
     implementation(ktorLibs.serialization.kotlinx.json)
 
     // Ktor client (used by OAuth)
@@ -67,6 +76,17 @@ dependencies {
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+// Title and version of the API documentation: the version is the one GitVersion passes in CI (-Pversion)
+val buildInfo by tasks.registering(WriteProperties::class) {
+    destinationFile = layout.buildDirectory.file("generated/build-info/build-info.properties")
+    property("name", rootProject.name)
+    property("version", project.version)
+}
+
+tasks.processResources {
+    from(buildInfo)
 }
 
 tasks.test {

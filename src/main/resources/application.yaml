@@ -6,6 +6,9 @@ ktor:
     modules:
       - fr.univnantes.iut.info.mici.ApplicationKt.module
 
+apiDocs:
+  enabled: "$API_DOCS_ENABLED:true"
+
 postgres:
   url: "$DB_URL"
   user: "$DB_USER"

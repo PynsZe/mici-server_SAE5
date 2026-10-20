@@ -1,5 +1,6 @@
 package fr.univnantes.iut.info.mici
 
+import fr.univnantes.iut.info.mici.plugins.configureApiDocs
 import fr.univnantes.iut.info.mici.plugins.configureHttp
 import fr.univnantes.iut.info.mici.plugins.configureMonitoring
 import fr.univnantes.iut.info.mici.plugins.configureRequestValidation
@@ -19,4 +20,5 @@ fun Application.module() {
     configureStatusPages()
     configureRequestValidation()
     configureRouting()
+    configureApiDocs()
 }
