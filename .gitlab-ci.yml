@@ -113,11 +113,11 @@ integration-test:
   stage: test
   services:
     - name: postgres:18.6-alpine
-      alias: postgres
   variables:
     POSTGRES_DB: mici_test
     POSTGRES_USER: mici_test
     POSTGRES_PASSWORD: mici_test
+    # GitLab names the service after its image: postgres
     TEST_DB_URL: "jdbc:postgresql://postgres:5432/mici_test"
   script:
     - ./gradlew integrationTest
