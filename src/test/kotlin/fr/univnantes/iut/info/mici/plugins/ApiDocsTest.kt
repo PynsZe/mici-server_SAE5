@@ -1,6 +1,6 @@
 package fr.univnantes.iut.info.mici.plugins
 
-import fr.univnantes.iut.info.mici.module
+import fr.univnantes.iut.info.mici.testing.unreachableDatabase
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
@@ -31,7 +31,7 @@ class ApiDocsTest {
             environment { config = MapApplicationConfig(*settings) }
             lateinit var application: Application
             application {
-                module()
+                configureServer(unreachableDatabase())
                 application = this
             }
             startApplication()
