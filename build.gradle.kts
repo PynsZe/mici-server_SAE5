@@ -28,6 +28,19 @@ ktor {
     }
 }
 
+// ./gradlew run reads .env like scripts/runServer.sh, on every system; a variable already set in the shell wins
+tasks.named<JavaExec>("run") {
+    val dotEnv = layout.projectDirectory.file(".env").asFile
+    if (dotEnv.exists()) {
+        dotEnv.readLines()
+            .map(String::trim)
+            .filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
+            .map { it.substringBefore('=').trim() to it.substringAfter('=').trim().removeSurrounding("\"") }
+            .filter { (name, _) -> System.getenv(name) == null }
+            .forEach { (name, value) -> environment(name, value) }
+    }
+}
+
 kotlin {
     jvmToolchain(21)
     compilerOptions {
