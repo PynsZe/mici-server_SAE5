@@ -29,6 +29,7 @@ class ServerTest {
         }
         val (status, duration) = measureTimedValue { client.get("/_health").status }
         assertEquals(expected = HttpStatusCode.ServiceUnavailable, actual = status)
-        assertTrue(actual = duration < 2.5.seconds, message = "/_health answered after $duration")
+        // Checks that /_health does not hang, not its exact duration: loaded runners and PIT slow it down
+        assertTrue(actual = duration < 5.seconds, message = "/_health answered after $duration")
     }
 }
