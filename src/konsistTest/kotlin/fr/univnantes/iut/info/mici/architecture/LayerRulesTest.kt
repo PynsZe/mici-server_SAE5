@@ -3,6 +3,7 @@ package fr.univnantes.iut.info.mici.architecture
 import com.lemonappdev.konsist.api.architecture.KoArchitectureCreator.assertArchitecture
 import com.lemonappdev.konsist.api.architecture.Layer
 import com.lemonappdev.konsist.api.verify.assertFalse
+import com.lemonappdev.konsist.api.verify.assertTrue
 import org.junit.jupiter.api.Test
 
 class LayerRulesTest {
@@ -40,6 +41,21 @@ class LayerRulesTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `only infrastructure and the Ktor configuration import Exposed`() {
+        productionScope.files
+            .filter { file -> file.imports.any { it.name.isInPackage(EXPOSED_PACKAGE) } }
+            .filterNot { file ->
+                Allowlist.packagesWithDatabaseOutsideInfrastructure.any(file.packageName::isInPackage)
+            }
+            .assertTrue(
+                additionalMessage = ruleMessage(
+                    rule = "a file that imports $EXPOSED_PACKAGE is in $INFRASTRUCTURE (of a slice or of $SHARED)",
+                    fix = "move the database code to a XxxRepository implementation in $INFRASTRUCTURE",
+                ),
+            ) { layerOf(it.packageName) == INFRASTRUCTURE }
     }
 
     @Test

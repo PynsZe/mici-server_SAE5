@@ -10,6 +10,9 @@ object Allowlist {
     // The Ktor configuration installs the routing plugin and the health route
     val packagesWithRoutingOutsideApi = setOf(CONFIG_PACKAGE)
 
+    // The Ktor configuration opens the connection pool and runs the migrations
+    val packagesWithDatabaseOutsideInfrastructure = setOf(CONFIG_PACKAGE)
+
     // Session cookie of the Sessions plugin, not an HTTP body
     val serializableClassesOutsideApi = setOf("$CONFIG_PACKAGE.MySession")
 }
