@@ -148,6 +148,26 @@ testing {
                 }
             }
         }
+        register<JvmTestSuite>("integrationTest") {
+            useJUnitJupiter(libs.versions.junit)
+            dependencies {
+                implementation(project())
+                implementation(libs.kotlin.test.junit5)
+                implementation(ktorLibs.server.testHost)
+                implementation(libs.exposed.jdbc)
+                implementation(libs.flyway.core)
+            }
+            targets.configureEach {
+                testTask.configure {
+                    shouldRunAfter(tasks.test)
+                    // Depends on an external database, which Gradle cannot see: never consider the result up to date
+                    outputs.upToDateWhen { false }
+                    testLogging {
+                        exceptionFormat = TestExceptionFormat.FULL
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -208,7 +228,7 @@ detekt {
     allRules = true
     failOnSeverity = FailOnSeverity.Info
     // Also checked by the pre-commit hook, which runs detekt without types
-    source.from("src/konsistTest/kotlin")
+    source.from("src/konsistTest/kotlin", "src/integrationTest/kotlin")
 }
 
 val detektScripts by tasks.registering(Detekt::class) {
@@ -228,6 +248,7 @@ val kotlinLint by tasks.registering {
         tasks.named("detektMain"),
         tasks.named("detektTest"),
         tasks.named("detektKonsistTest"),
+        tasks.named("detektIntegrationTest"),
         detektScripts,
         tasks.named("konsistTest"),
     )

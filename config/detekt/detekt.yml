@@ -18,9 +18,9 @@ comments:
 naming:
   # Test names are sentences in backticks
   FunctionNameMaxLength:
-    excludes: ['**/test/**', '**/konsistTest/**']
+    excludes: ['**/test/**', '**/konsistTest/**', '**/integrationTest/**']
   FunctionNaming:
-    excludes: ['**/test/**', '**/konsistTest/**']
+    excludes: ['**/test/**', '**/konsistTest/**', '**/integrationTest/**']
 
 style:
   # Already checked by ktlint: no duplicate findings
