@@ -28,6 +28,19 @@ ktor {
     }
 }
 
+// ./gradlew run reads .env like scripts/runServer.sh, on every system; a variable already set in the shell wins
+tasks.named<JavaExec>("run") {
+    val dotEnv = layout.projectDirectory.file(".env").asFile
+    if (dotEnv.exists()) {
+        dotEnv.readLines()
+            .map(String::trim)
+            .filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
+            .map { it.substringBefore('=').trim() to it.substringAfter('=').trim().removeSurrounding("\"") }
+            .filter { (name, _) -> System.getenv(name) == null }
+            .forEach { (name, value) -> environment(name, value) }
+    }
+}
+
 kotlin {
     jvmToolchain(21)
     compilerOptions {
@@ -64,7 +77,6 @@ dependencies {
     implementation(libs.postgresql)
     implementation(libs.exposed.core)
     implementation(libs.exposed.jdbc)
-    implementation(libs.exposed.java.time)
     implementation(libs.hikari)
     implementation(libs.flyway.core)
     implementation(libs.flyway.postgresql)
@@ -136,6 +148,26 @@ testing {
                 }
             }
         }
+        register<JvmTestSuite>("integrationTest") {
+            useJUnitJupiter(libs.versions.junit)
+            dependencies {
+                implementation(project())
+                implementation(libs.kotlin.test.junit5)
+                implementation(ktorLibs.server.testHost)
+                implementation(libs.exposed.jdbc)
+                implementation(libs.flyway.core)
+            }
+            targets.configureEach {
+                testTask.configure {
+                    shouldRunAfter(tasks.test)
+                    // Depends on an external database, which Gradle cannot see: never consider the result up to date
+                    outputs.upToDateWhen { false }
+                    testLogging {
+                        exceptionFormat = TestExceptionFormat.FULL
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -196,7 +228,7 @@ detekt {
     allRules = true
     failOnSeverity = FailOnSeverity.Info
     // Also checked by the pre-commit hook, which runs detekt without types
-    source.from("src/konsistTest/kotlin")
+    source.from("src/konsistTest/kotlin", "src/integrationTest/kotlin")
 }
 
 val detektScripts by tasks.registering(Detekt::class) {
@@ -216,6 +248,7 @@ val kotlinLint by tasks.registering {
         tasks.named("detektMain"),
         tasks.named("detektTest"),
         tasks.named("detektKonsistTest"),
+        tasks.named("detektIntegrationTest"),
         detektScripts,
         tasks.named("konsistTest"),
     )

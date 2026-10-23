@@ -35,6 +35,19 @@ class ConventionRulesTest {
     }
 
     @Test
+    fun `transactions are opened only by the query function of Transactions`() {
+        productionScope.files
+            .filter { file -> file.imports.any { it.name.isInPackage(EXPOSED_TRANSACTIONS_PACKAGE) } }
+            .assertTrue(
+                additionalMessage = ruleMessage(
+                    rule = "only $TRANSACTIONS_FILE imports $EXPOSED_TRANSACTIONS_PACKAGE",
+                    fix = "call database.query { ... } instead of transaction { ... }: it runs outside the threads " +
+                        "of Ktor",
+                ),
+            ) { "${it.packageName}.${it.name}" == TRANSACTIONS_FILE }
+    }
+
+    @Test
     fun `use cases have a single public function, operator fun invoke`() {
         productionScope.classes(includeNested = false, includeLocal = false)
             .filter { it.layer == APPLICATION }

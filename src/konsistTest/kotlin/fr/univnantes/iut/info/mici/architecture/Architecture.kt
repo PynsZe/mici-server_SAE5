@@ -9,6 +9,9 @@ import com.lemonappdev.konsist.api.provider.KoPackageProvider
 // The only project-specific values: the rules are reused as is in mici_client
 const val ROOT_PACKAGE = "fr.univnantes.iut.info.mici"
 const val CONFIG_PACKAGE = "$ROOT_PACKAGE.plugins"
+const val EXPOSED_PACKAGE = "org.jetbrains.exposed"
+const val EXPOSED_TRANSACTIONS_PACKAGE = "org.jetbrains.exposed.v1.jdbc.transactions"
+const val TRANSACTIONS_FILE = "$ROOT_PACKAGE.shared.infrastructure.Transactions"
 const val ARCHITECTURE_DOC =
     "https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/blob/dev/README.md#architecture"
 

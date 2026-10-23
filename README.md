@@ -7,16 +7,19 @@ Le serveur fournit le catalogue des médicaments à l'application. Les données 
 ## Prérequis
 
 - JDK 21, avec `JAVA_HOME` qui pointe vers un JDK (les hooks Git lancent Gradle)
-- Docker avec Compose v2 (commande `docker compose`, pas `docker-compose`)
+- Docker Desktop (ou Docker Engine) avec Compose v2, **lancé** avant toute commande `docker compose` (commande `docker compose`, pas `docker-compose`)
 
 ## Installation
 
-À faire une seule fois après avoir cloné le dépôt :
+À faire une seule fois après avoir cloné le dépôt, Docker étant lancé :
 
 ```bash
-# Variables d'environnement (à adapter si besoin)
-cp .env.example .env
+cp .env.example .env      # variables d'environnement (à adapter si besoin), lues par docker compose et ./gradlew run
+docker compose up -d      # démarre PostgreSQL (voir Base de données)
+./gradlew run             # lance le serveur ; il lit .env tout seul
 ```
+
+Sans fichier `.env`, `docker compose` ne peut pas créer la base, et le serveur refuse de démarrer (`Required environment variable "HOST" not found`).
 
 Les hooks Git s'installent seuls au premier lancement de Gradle (voir [Qualité du code](#qualité-du-code)).
 
@@ -26,13 +29,15 @@ Les hooks Git s'installent seuls au premier lancement de Gradle (voir [Qualité 
 ./scripts/runServer.sh
 ```
 
-Le script charge le fichier `.env`, démarre PostgreSQL avec Docker, puis lance le serveur.
+Le script démarre PostgreSQL avec Docker, attend qu'il soit prêt, puis lance le serveur. Si la base tourne déjà, `./gradlew run` suffit : il lit `.env` tout seul. Sans base joignable, le serveur refuse de démarrer (voir [Base de données](#base-de-données)).
 
 Pour vérifier qu'il tourne :
 
 ```bash
 curl http://localhost:8080/_health
 ```
+
+La réponse est `OK` (200) si la base répond, sinon `Database unreachable` (503) en 2 secondes au plus.
 
 Si tout va bien, les logs affichent :
 
@@ -51,7 +56,8 @@ Pour arrêter la base : `docker compose down`.
 |---|---|
 | `./gradlew build` | Compile le projet, lance les tests et la vérification complète du code (`kotlinLint`) |
 | `./gradlew test` | Lance les tests, puis le rapport de couverture (`build/reports/jacoco/test/html/index.html`) |
-| `./gradlew run` | Lance le serveur (la base doit déjà tourner) ; documentation de l'API sur `http://localhost:8080/swagger` |
+| `./gradlew run` | Lance le serveur avec les variables de `.env` (la base doit déjà tourner) ; documentation de l'API sur `http://localhost:8080/swagger` |
+| `./gradlew integrationTest` | Tests d'intégration, sur la base `postgres-test` (voir [Base de données](#base-de-données)) |
 | `./gradlew konsistTest` | Vérifie les règles d'architecture (voir [Architecture](#architecture)) |
 | `./gradlew pitest` | Tests de mutation (rapport dans `build/reports/pitest/index.html`) |
 | `./gradlew buildFatJar` | Construit le jar autonome, avec toutes ses dépendances (`build/libs/mici-server-all.jar`) |
@@ -119,6 +125,7 @@ Le pipeline GitLab (`.gitlab-ci.yml`) tourne sur chaque merge request, ainsi que
 | `check` | `lint` | Le formatage, l'analyse statique et l'architecture du code Kotlin (ktlint, detekt, Konsist), voir [Qualité du code](#qualité-du-code) |
 | `build` | `build` | Le projet et les tests compilent |
 | `test` | `test` | Les tests JUnit passent ; mesure aussi la couverture de code (JaCoCo) |
+| `test` | `integration-test` | Les tests d'intégration passent, sur un PostgreSQL démarré comme service du job |
 | `test` | `mutation` | La qualité des tests, avec les tests de mutation (PIT) |
 
 Les jobs Gradle ne tournent pas quand une merge request ne modifie que la documentation. Pour obtenir les mêmes résultats en local, voir les commandes Gradle ci-dessus.
@@ -228,6 +235,7 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | `DB_NAME` | Nom de la base PostgreSQL |
 | `DB_USER` / `DB_PASSWORD` | Identifiants de la base |
 | `DB_URL` | Adresse JDBC de la base |
+| `TEST_DB_URL` / `TEST_DB_USER` / `TEST_DB_PASSWORD` | Base des tests d'intégration : à définir seulement en CI ; en local, les valeurs par défaut visent `postgres-test` |
 | `API_DOCS_ENABLED` | `false` désactive la page Swagger et la spécification OpenAPI (activées par défaut) |
 
 ## Stack technique
@@ -281,6 +289,83 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | [detekt](https://detekt.dev/) | Analyse statique du code Kotlin : bugs potentiels, complexité, style |
 | [Konsist](https://docs.konsist.lemonappdev.com/) | Règles d'architecture : tranches, couches, conventions de nommage (voir [Architecture](#architecture)) |
 | GitLab CI | Lance toutes ces vérifications sur chaque merge request |
+
+## Base de données
+
+Le serveur utilise PostgreSQL 18.6, avec Exposed en JDBC, un pool HikariCP et des migrations Flyway. La connexion et les migrations sont configurées dans `plugins/Database.kt`.
+
+### Lancer la base et le serveur
+
+```bash
+docker compose up -d       # PostgreSQL, données conservées entre deux lancements (volume postgres-data)
+docker compose ps          # STATUS : healthy
+./gradlew run              # lit .env ; ou ./scripts/runServer.sh, qui lance la base et le serveur
+```
+
+- Le serveur lit `DB_URL`, `DB_USER` et `DB_PASSWORD` dans l'environnement (voir [Variables d'environnement](#variables-denvironnement)). Aucun identifiant n'est écrit dans le code.
+- Au démarrage, il ouvre le pool de connexions et applique les migrations. Si la base est injoignable, il s'arrête avec un message clair : `Cannot reach PostgreSQL at <url> (...). Is it started? docker compose up -d`.
+- Pendant le fonctionnement, `/_health` répond `200 OK` si la base répond, et `503` sinon (base éteinte ou figée), en 2 secondes au plus : il ouvre sa propre connexion courte, sans passer par le pool.
+
+**Passage à PostgreSQL 18** : si vous aviez déjà lancé la base en version 16, ses données sont incompatibles. À faire une seule fois, ce qui supprime les données locales :
+
+```bash
+docker compose down -v
+docker compose up -d
+```
+
+**Port 5432 déjà pris** : si PostgreSQL est aussi installé directement sur le PC, il occupe le port 5432. `docker compose up -d` échoue alors (`port is already allocated`), ou le serveur se connecte au mauvais PostgreSQL (`password authentication failed for user "user"`). Pour voir qui tient le port :
+
+```bash
+netstat -ano | findstr :5432          # Windows : la dernière colonne est le PID, puis tasklist /FI "PID eq <PID>"
+lsof -i :5432                         # Linux, macOS
+```
+
+Arrêter ce PostgreSQL local, puis relancer `docker compose up -d` :
+
+```bash
+# Windows, PowerShell administrateur (nom du service : Get-Service *postgres*)
+Stop-Service postgresql-x64-18
+Set-Service postgresql-x64-18 -StartupType Manual    # ne redémarre plus avec Windows
+# Linux
+sudo systemctl stop postgresql && sudo systemctl disable postgresql
+# macOS (Homebrew)
+brew services stop postgresql
+```
+
+### Ajouter une migration
+
+Les migrations sont des scripts SQL dans `src/main/resources/db/migration`, appliqués au démarrage dans l'ordre de leur numéro. Il n'y en a pas encore : la première vraie table sera `V1`. Tant qu'il n'y en a aucune, Flyway affiche « No migrations found », ce qui est normal.
+
+- Nom : `V<numéro>__<description>.sql`, avec deux tirets bas, par exemple `V1__create_drug.sql`, puis `V2__add_drug_atc_code.sql`.
+- Un numéro de plus que la dernière migration de `dev`. Si deux merge requests prennent le même numéro, la seconde renumérote la sienne avant le merge.
+
+**Règles, pour des mises à jour sans coupure :**
+
+- **Un fichier mergé n'est jamais modifié.** Flyway garde l'empreinte de chaque migration appliquée et refuse de démarrer si un fichier a changé. Pour corriger, on ajoute une nouvelle migration.
+- **On ajoute avant de supprimer.** Pendant une mise à jour, l'ancienne et la nouvelle version du serveur tournent sur la même base. Pour renommer ou supprimer une colonne : une migration ajoute la nouvelle colonne, le code utilise la nouvelle colonne, puis une migration d'une version suivante supprime l'ancienne.
+- **Flyway ne peut jamais effacer la base** : `cleanDisabled(true)` dans `plugins/Database.kt`. Seuls les tests d'intégration effacent leur propre base.
+
+### Accéder aux données
+
+- L'interface `XxxRepository` est dans `domain`. Son implémentation Exposed (DSL : `selectAll`, `insert`...) et la table sont dans le package `infrastructure` de la tranche (voir [Ajouter une tranche](#ajouter-une-tranche)).
+- Le repository reçoit `database.exposed`, le `Database` d'Exposed, depuis `plugins/Routing.kt`. Il ne reçoit jamais `AppDatabase`, qui est dans `plugins/` (règle 16).
+- Un repository ouvre ses transactions uniquement avec `database.query { ... }` (`shared/infrastructure/Transactions.kt`) : JDBC bloque son thread, et `query` l'exécute hors des threads de Ktor. Il ne faut jamais appeler `transaction { ... }` directement.
+- Deux règles d'architecture le vérifient (règles 17 et 18, voir [Règles vérifiées](#règles-vérifiées)).
+
+### Lancer les tests d'intégration
+
+Les tests d'intégration (`src/integrationTest`) tournent sur une vraie base, séparée de celle de développement : `postgres-test`, sur le port 5433, en mémoire, vidée avant chaque test.
+
+```bash
+docker compose up -d postgres-test
+./gradlew integrationTest
+```
+
+- Ils ne sont lancés ni par `./gradlew test` ou `build`, ni par les hooks : tout le reste fonctionne sans base. Les tests unitaires reçoivent une base injoignable (`unreachableDatabase()`), qu'ils ne contactent jamais, sauf pour vérifier le `503` de `/_health`.
+- Ils vérifient que les migrations s'appliquent et se valident sur une base vide, que le serveur démarre avec sa base (`/_health` répond 200), et que `query` s'exécute hors du thread appelant.
+- Dans le pipeline, le job `integration-test` les lance avec un PostgreSQL démarré comme service du job.
+- `TEST_DB_URL`, `TEST_DB_USER` et `TEST_DB_PASSWORD` sont à définir seulement en CI ; en local, les valeurs par défaut visent `postgres-test`. Ne jamais les faire pointer vers la base de développement : chaque test l'effacerait.
+- Si `postgres-test` est éteint, les tests échouent avec `Cannot reach the test database at ... Is postgres-test started? docker compose up -d postgres-test`. Pour l'arrêter : `docker compose --profile test down` (un simple `docker compose down` ne l'arrête pas).
 
 ## Documentation de l'API
 
@@ -375,12 +460,15 @@ Le code est découpé en **tranches verticales** : une tranche par fonctionnalit
 
 ```
 src/main/kotlin/fr/univnantes/iut/info/mici/
-├── Application.kt                 point d'entrée : module de application.yaml, installe les plugins
+├── Application.kt                 point d'entrée : module de application.yaml, ouvre la base puis configure le serveur
 ├── plugins/                       configuration Ktor et racine de composition
 │   ├── Routing.kt                     crée repositories et cas d'usage, monte les routes des tranches
 │   ├── RequestValidation.kt           branche la validation des requêtes de chaque tranche
+│   ├── Server.kt                      liste des plugins et des tranches, partagée par la production et les tests
+│   ├── Database.kt                    AppDatabase : pool de connexions, migrations Flyway, vérification de /_health
 │   └── Http.kt, Security.kt, StatusPages.kt, MySession.kt...
-├── shared/                        (pas encore créé) code commun à plusieurs tranches, dans les mêmes couches
+├── shared/                        code commun à plusieurs tranches, dans les mêmes couches
+│   └── infrastructure/Transactions.kt  database.query { }, seul point d'ouverture des transactions
 └── treatment/                     une tranche
     ├── api/                           TreatmentRoutes.kt, TreatmentRequest.kt, TreatmentResponse.kt, TreatmentValidation.kt
     ├── application/                   CreateTreatment.kt, ListTreatments.kt
@@ -439,6 +527,8 @@ Elles tournent aussi dans `./gradlew kotlinLint`, donc au `git push` (hook `pre-
 | 14 | Les classes `@Serializable` sont dans `api` et se terminent par `Request` ou `Response` | Le format JSON échangé avec le client est séparé du modèle métier |
 | 15 | Les classes d'`application` ont exactement une fonction publique, `operator fun invoke` | Un cas d'usage fait une seule chose, et son nom dit laquelle |
 | 16 | Aucune tranche et aucun fichier de `shared/` n'importe `plugins/` | `plugins/` assemble les tranches : s'il était importé, les dépendances deviendraient circulaires |
+| 17 | Seules les couches `infrastructure` et `plugins/` importent Exposed (`org.jetbrains.exposed`) | Le stockage reste un détail remplaçable, caché derrière les interfaces du domaine |
+| 18 | Seul `shared/infrastructure/Transactions.kt` importe les transactions d'Exposed | Un seul point d'entrée, `database.query { }`, garantit que JDBC ne bloque jamais les threads de Ktor |
 
 ### Exceptions
 
@@ -446,7 +536,8 @@ Les exceptions sont toutes dans `src/konsistTest/kotlin/fr/univnantes/iut/info/m
 
 - `Application.kt` et le package `plugins` sont hors tranches (règle 1) ;
 - `plugins` déclare le plugin de routage et la route `/_health` (règle 13) ;
-- `plugins.MySession`, classe de session du plugin Sessions, est `@Serializable` hors `api` (règle 14).
+- `plugins.MySession`, classe de session du plugin Sessions, est `@Serializable` hors `api` (règle 14) ;
+- `plugins` ouvre le pool de connexions et applique les migrations (règle 17).
 
 Pour ajouter une exception : ajouter l'élément dans la liste de la règle concernée, avec un commentaire d'une ligne qui donne la raison, et le justifier dans la merge request. Avant cela, vérifier qu'aucune réorganisation du code ne suffit.
 
@@ -486,37 +577,41 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/archit
 
 ### Ajouter une tranche
 
-Exemple pour une tranche `appointment`, sur le modèle de `treatment` :
+Exemple pour une tranche `catalog` (le référentiel des médicaments), sur le modèle de `treatment`. Le serveur ne stocke aucune donnée patient : une tranche serveur ne porte que des données publiques.
 
-1. Créer les packages `appointment/api`, `appointment/application`, `appointment/domain` et `appointment/infrastructure`, ainsi que les mêmes packages dans `src/test/kotlin`.
-2. **domain** : l'entité (`Appointment`, en `data class` avec des `val`), son identifiant (`@JvmInline value class AppointmentId(val value: UUID)`) et l'interface `AppointmentRepository`. Les invariants sont vérifiés dans le bloc `init` de l'entité (`require(...)`).
-3. **infrastructure** : `InMemoryAppointmentRepository : AppointmentRepository`, en attendant la base.
-4. **application** : une classe par action (`CreateAppointment`, `ListAppointments`), qui reçoit le repository dans son constructeur et expose une seule fonction publique, `operator fun invoke(...)`.
+1. Créer les packages `catalog/api`, `catalog/application`, `catalog/domain` et `catalog/infrastructure`, ainsi que les mêmes packages dans `src/test/kotlin`.
+2. **domain** : l'entité (`Drug`, en `data class` avec des `val`), son identifiant (`@JvmInline value class DrugId(val value: String)`, le code CIS de la BDPM) et l'interface `DrugRepository`, avec des fonctions `suspend` (l'implémentation passe par `database.query`). Les invariants sont vérifiés dans le bloc `init` de l'entité (`require(...)`).
+3. **infrastructure** :
+   - la migration qui crée la table, `src/main/resources/db/migration/V<n>__create_drug.sql` (voir [Ajouter une migration](#ajouter-une-migration)) ;
+   - la table Exposed, `object DrugTable : Table("drug")`, dans `catalog/infrastructure` ;
+   - `ExposedDrugRepository(database: Database) : DrugRepository`, dans le même package : il reçoit le `Database` d'Exposed et écrit ses requêtes avec le DSL d'Exposed dans `database.query { ... }` ;
+   - ses tests dans `src/integrationTest`, sur le même package.
+4. **application** : une classe par action (`ListDrugs`, `FindDrug`), qui reçoit le repository dans son constructeur et expose une seule fonction publique, `operator fun invoke(...)`.
 5. **api** :
-   - `AppointmentRequest` et `AppointmentResponse` (`@Serializable`), et la conversion `fun Appointment.toResponse()` ;
-   - `fun RequestValidationConfig.appointmentValidation()`, qui refuse les requêtes invalides (réponse 400) ;
-   - `fun Route.appointmentRoutes(createAppointment: CreateAppointment, listAppointments: ListAppointments)`.
-6. **Documenter les routes** : au-dessus de chaque route, un résumé, `OperationId:` (le nom du cas d'usage), `Tag: appointments` et une ligne `Response:` par code d'erreur (voir [Documenter une route](#documenter-une-route)).
+   - `DrugResponse` (`@Serializable`), et la conversion `fun Drug.toResponse()` ;
+   - si une route reçoit un corps : `XxxRequest` (`@Serializable`) et `fun RequestValidationConfig.catalogValidation()`, qui refuse les requêtes invalides (réponse 400) ;
+   - `fun Route.catalogRoutes(listDrugs: ListDrugs, findDrug: FindDrug)`.
+6. **Documenter les routes** : au-dessus de chaque route, un résumé, `OperationId:` (le nom du cas d'usage), `Tag: catalog` et une ligne `Response:` par code d'erreur (voir [Documenter une route](#documenter-une-route)).
 7. **Branchement** :
-   - dans `plugins/RequestValidation.kt`, appeler `appointmentValidation()` ;
-   - dans `plugins/Routing.kt`, ajouter un bloc identique à celui de `treatment` :
+   - si la tranche valide des requêtes, dans `plugins/RequestValidation.kt`, appeler `catalogValidation()` ;
+   - dans `plugins/Routing.kt`, ajouter un bloc sur le modèle de celui de `treatment`. `configureRouting(database)` reçoit un `AppDatabase`, le repository seulement `database.exposed` :
 
      ```kotlin
-     val appointmentRepository = InMemoryAppointmentRepository()
-     appointmentRoutes(
-         createAppointment = CreateAppointment(appointmentRepository),
-         listAppointments = ListAppointments(appointmentRepository),
+     val drugRepository = ExposedDrugRepository(database.exposed)
+     catalogRoutes(
+         listDrugs = ListDrugs(drugRepository),
+         findDrug = FindDrug(drugRepository),
      )
      ```
 
 8. **Tests** :
    - une classe `XxxTest` par classe du domaine (règle 12), sans Ktor ;
-   - un test par cas d'usage, sans Ktor, avec le repository en mémoire ;
-   - un test du repository ;
+   - un test par cas d'usage, sans Ktor ni base, avec un faux repository en mémoire écrit dans le test ;
+   - un test du repository dans `src/integrationTest`, sur la base `postgres-test` ;
    - un test des routes, sur le modèle de `TreatmentRoutesTest`.
 
    La documentation des routes est vérifiée par `ApiDocsTest`, sans test à ajouter.
-9. Lancer `./gradlew kotlinLint test`.
+9. Lancer `./gradlew kotlinLint test`, puis `./gradlew integrationTest` avec `docker compose up -d postgres-test`.
 
 ### Ajouter un cas d'usage
 
