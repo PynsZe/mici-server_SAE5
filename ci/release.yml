@@ -1,4 +1,4 @@
-# Gitflow release jobs: release and hotfix buttons, release on each merge into main (future CI/CD component for mici_client).
+# Gitflow release jobs: release and hotfix buttons, release on each merge into main (to become a mici_ci component with the client releases).
 # The including project provides the stages check, build and release, a "publish" job (needs: version), the variables
 # RELEASE_TITLE, RELEASE_PACKAGE_NAME, RELEASE_PACKAGE_GROUP_PATH and RELEASE_BOT_TOKEN, and the Release and Hotfix MR templates.
 include:
