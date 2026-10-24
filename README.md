@@ -119,9 +119,11 @@ Si la seule modification depuis la dernière vérification est la suppression d'
 
 Le pipeline GitLab (`.gitlab-ci.yml`) tourne sur chaque merge request, ainsi que sur `dev` et `main` après un merge. Une merge request ne peut être fusionnée que si son pipeline réussit.
 
+Les jobs `commit-lint` et `lint`, et le modèle `.mici-gradle` des jobs Gradle, viennent des composants partagés de [mici_ci](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci), inclus en version `1.0.0` dans `.gitlab-ci.yml`.
+
 | Étape | Job | Ce qu'il vérifie |
 |---|---|---|
-| `check` | `commit-lint` | Le format des messages de commit (job partagé, défini dans `ci/commit-lint.yml` de gitlab-profile) |
+| `check` | `commit-lint` | Le format des messages de commit (composant `commit-lint` de mici_ci) |
 | `check` | `lint` | Le formatage, l'analyse statique et l'architecture du code Kotlin (ktlint, detekt, Konsist), voir [Qualité du code](#qualité-du-code) |
 | `build` | `build` | Le projet et les tests compilent |
 | `test` | `test` | Les tests JUnit passent ; mesure aussi la couverture de code (JaCoCo) |
@@ -210,11 +212,11 @@ Le `CHANGELOG.md` n'est écrit qu'au démarrage d'une release. Un hotfix appara�
 
 Si un job de release échoue, relancer ce job (bouton « Réessayer ») : ceux qui ont réussi ne sont pas refaits. Relancer tout le pipeline sur un commit déjà publié fait échouer le job `version`, sans rien publier une seconde fois.
 
-Les jobs de release sont définis dans `ci/release.yml`, `ci/release-start.yml` et `ci/release-bot.yml`, réutilisables par `mici_client` ; `.gitlab-ci.yml` fournit le job `publish` et les variables propres au serveur.
+Les jobs de release sont définis dans `ci/release.yml`, `ci/release-start.yml` et `ci/release-bot.yml`, qui deviendront un composant de mici_ci avec les releases du client ; `.gitlab-ci.yml` fournit le job `publish` et les variables propres au serveur.
 
 ### Jeton release-bot
 
-Les boutons et la MR de retour créent des branches et des merge requests : le jeton `CI_JOB_TOKEN` ne le permet pas. Ils utilisent le jeton de groupe `release-bot` (groupe `eq1-2`, rôle Developer, scope `api`), stocké dans la variable CI/CD `RELEASE_BOT_TOKEN` (masquée, protégée) du groupe `eq1-2` : tous les projets du groupe la reçoivent, et elle se renouvelle à un seul endroit. Un jeton de groupe, et non de projet, car les pipelines des MR ouvertes par le robot doivent pouvoir lire `gitlab-profile` (job `commit-lint`).
+Les boutons et la MR de retour créent des branches et des merge requests : le jeton `CI_JOB_TOKEN` ne le permet pas. Ils utilisent le jeton de groupe `release-bot` (groupe `eq1-2`, rôle Developer, scope `api`), stocké dans la variable CI/CD `RELEASE_BOT_TOKEN` (masquée, protégée) du groupe `eq1-2` : tous les projets du groupe la reçoivent, et elle se renouvelle à un seul endroit. Un jeton de groupe, et non de projet, car les pipelines des MR ouvertes par le robot doivent pouvoir lire les composants CI de `mici_ci`.
 
 Le robot a le rôle Developer : la branche protégée `dev` doit autoriser « Développeurs et chargés de maintenance » à fusionner (Paramètres > Dépôt > Branches protégées), sinon le job `back-merge` échoue avec `401 Unauthorized` en activant le merge automatique.
 
