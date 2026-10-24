@@ -12,12 +12,13 @@ stages:
   - release
 
 include:
-  # Commit message check, shared by every project of the group
-  - project: but-info-etu/info3/e2627/sae5/eq1-2/gitlab-profile
-    file: ci/commit-lint.yml
+  # Shared CI components (mici_ci), exact version
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/commit-lint@1.0.0
   # Version, release notes and GitLab release on each merge into main
   - local: ci/release.yml
-  - local: ci/lint.yml
+  # .mici-gradle template of the Gradle jobs, lint job
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/gradle@1.0.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/kotlin-lint@1.0.0
 
 variables:
   no_proxy: "gitlab.univ-nantes.fr"
@@ -37,52 +38,16 @@ variables:
   RELEASE_PACKAGE_NAME: "mici-server"
   RELEASE_PACKAGE_GROUP_PATH: "fr/univnantes/iut/info"
 
-# Shared setup of the Gradle jobs
-.gradle-job:
-  image: eclipse-temurin:21-jdk
-  interruptible: true
-  # Gradle jobs only when the code or the build changes (not for a README-only merge request)
-  rules:
-    - changes:
-        - src/**/*
-        - "*.gradle.kts"
-        - gradle.properties
-        - gradle/**/*
-        - .gitlab-ci.yml
-        - ci/lint.yml
-        - .editorconfig
-        - config/**/*
-  cache:
-    # A new cache only when the Gradle or dependency versions change
-    key:
-      files:
-        - gradle/wrapper/gradle-wrapper.properties
-        - gradle/libs.versions.toml
-    paths:
-      - .gradle/wrapper
-      - .gradle/caches
-  before_script:
-    - |
-      # Gradle ignores HTTP(S)_PROXY: pass the runner proxy to every JVM
-      if [ -n "$HTTPS_PROXY" ]; then
-        proxy="${HTTPS_PROXY#*://}"
-        proxy="${proxy%/}"
-        host="${proxy%:*}"
-        port="${proxy##*:}"
-        export JAVA_TOOL_OPTIONS="-Dhttp.proxyHost=$host -Dhttp.proxyPort=$port -Dhttps.proxyHost=$host -Dhttps.proxyPort=$port -Dhttp.nonProxyHosts=gitlab.univ-nantes.fr|localhost|127.0.0.1"
-      fi
-    - chmod +x gradlew
-
 # Stops the pipeline early when the code does not compile
 build:
-  extends: .gradle-job
+  extends: .mici-gradle
   stage: build
   script:
     - ./gradlew assemble testClasses integrationTestClasses
 
 # Unit tests, with their results and the code coverage shown in the merge request
 test:
-  extends: .gradle-job
+  extends: .mici-gradle
   stage: test
   script:
     - ./gradlew test
@@ -109,7 +74,7 @@ test:
 
 # Integration tests against a real PostgreSQL, started next to the job as a service
 integration-test:
-  extends: .gradle-job
+  extends: .mici-gradle
   stage: test
   services:
     - name: postgres:18.6-alpine
@@ -129,7 +94,7 @@ integration-test:
 
 # Mutation tests: checks that the tests detect changes in the code
 mutation:
-  extends: .gradle-job
+  extends: .mici-gradle
   stage: test
   script:
     - ./gradlew pitest
@@ -143,7 +108,7 @@ mutation:
 
 # Publishes the fat jar of the release to the package registry, only once the tests pass
 publish:
-  extends: [.gradle-job, .release-rules]
+  extends: [.mici-gradle, .release-rules]
   stage: release
   interruptible: false
   needs:
