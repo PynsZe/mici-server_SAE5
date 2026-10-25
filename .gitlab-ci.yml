@@ -119,3 +119,5 @@ publish:
   script:
     - ./gradlew publish -Pversion="$VERSION"
     - echo "Published $RELEASE_PACKAGE_NAME $VERSION to the package registry"
+
+# runner-test
