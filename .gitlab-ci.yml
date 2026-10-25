@@ -12,7 +12,7 @@ stages:
   - release
 
 default:
-  tags: [mici]
+  tags: [mici-server]
 
 include:
   # Shared CI components (mici_ci), exact version
