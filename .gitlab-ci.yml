@@ -50,12 +50,15 @@ build:
 
 # Unit tests, with their results and the code coverage shown in the merge request
 test:
+  extends: .mici-gradle
+  stage: test
   script:
-    - env | grep -i proxy || echo "no proxy"
-    - cat /etc/resolv.conf
-    - getent ahosts services.gradle.org
-    - curl -sI -m 10 https://services.gradle.org/distributions/ | head -1
     - ./gradlew test
+    - |
+      # Total line coverage from the JaCoCo CSV (column 8: missed lines, column 9: covered lines)
+      awk -F, 'NR > 1 { missed += $8; covered += $9 }
+        END { total = missed + covered; printf "Line coverage: %.1f%%\n", total ? 100 * covered / total : 0 }' \
+        "$JACOCO_REPORT_DIR/jacocoTestReport.csv"
   # Read by GitLab to show the coverage in the merge request
   coverage: '/Line coverage: (\d+\.\d+)%/'
   artifacts:
