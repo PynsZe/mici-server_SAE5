@@ -27,7 +27,7 @@ variables:
   ARTIFACT_DOWNLOAD_ATTEMPTS: 3
   # Inside the project directory, so that the CI cache can keep it
   GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
-  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2 -Xmx1536m"
   TEST_RESULTS_DIR: "build/test-results/test"
   TEST_REPORT_DIR: "build/reports/tests/test"
   JACOCO_REPORT_DIR: "build/reports/jacoco/test"
@@ -119,5 +119,3 @@ publish:
   script:
     - ./gradlew publish -Pversion="$VERSION"
     - echo "Published $RELEASE_PACKAGE_NAME $VERSION to the package registry"
-
-# runner-test
