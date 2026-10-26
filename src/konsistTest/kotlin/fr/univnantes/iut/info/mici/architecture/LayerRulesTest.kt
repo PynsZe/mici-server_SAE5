@@ -8,23 +8,16 @@ import org.junit.jupiter.api.Test
 
 class LayerRulesTest {
 
-    private fun assertNoImport(testName: String, layer: String, forbiddenPackages: List<String>, message: String) {
-        productionScope.files
-            .filter { layerOf(it.packageName) == layer }
-            .assertFalse(additionalMessage = message, testName = testName) { file ->
-                file.imports.any { import -> forbiddenPackages.any(import.name::isInPackage) }
-            }
-    }
-
     @Test
     fun `api depends on application and domain, application and infrastructure on domain, domain on nothing`() {
         // Konsist fails on a layer without files
         val layers = LAYERS
-            .filter { layer -> productionScope.files.any { layerOf(it.packageName) == layer } }
+            .filter { filesInLayer(it).isNotEmpty() }
             .associateWith { Layer(name = it, rootPackage = "$ROOT_PACKAGE..$it..") }
         if (layers.isEmpty()) return
         productionScope.assertArchitecture(
             additionalMessage = ruleMessage(
+                number = "4 to 7",
                 rule = "dependencies go api -> application -> domain <- infrastructure",
                 fix = "move the code to the right layer, or declare an interface in the domain " +
                     "and implement it in infrastructure",
@@ -44,44 +37,56 @@ class LayerRulesTest {
     }
 
     @Test
-    fun `only infrastructure and the Ktor configuration import Exposed`() {
-        productionScope.files
-            .filter { file -> file.imports.any { it.name.isInPackage(EXPOSED_PACKAGE) } }
-            .filterNot { file ->
-                Allowlist.packagesWithDatabaseOutsideInfrastructure.any(file.packageName::isInPackage)
-            }
-            .assertTrue(
-                additionalMessage = ruleMessage(
-                    rule = "a file that imports $EXPOSED_PACKAGE is in $INFRASTRUCTURE (of a slice or of $SHARED)",
-                    fix = "move the database code to a XxxRepository implementation in $INFRASTRUCTURE",
-                ),
-            ) { layerOf(it.packageName) == INFRASTRUCTURE }
-    }
-
-    @Test
-    fun `application imports neither Ktor nor Exposed`() {
+    fun `application imports neither HTTP nor the database`() {
         assertNoImport(
-            testName = "application imports neither Ktor nor Exposed",
-            layer = APPLICATION,
-            forbiddenPackages = listOf("io.ktor", "org.jetbrains.exposed"),
+            testName = "application imports neither HTTP nor the database",
+            files = filesInLayer(APPLICATION),
+            forbiddenPackages = APPLICATION_FORBIDDEN_LIBRARIES,
             message = ruleMessage(
-                rule = "$APPLICATION imports neither io.ktor nor org.jetbrains.exposed",
-                fix = "handle HTTP in $API and the database in $INFRASTRUCTURE, behind a domain interface",
+                number = "5",
+                rule = "$APPLICATION imports none of $APPLICATION_FORBIDDEN_LIBRARIES",
+                fix = "handle HTTP in $API and use the database in $INFRASTRUCTURE, behind a domain interface",
             ),
         )
     }
 
     @Test
-    fun `domain imports neither Ktor, nor Exposed, nor kotlinx serialization`() {
+    fun `domain is plain Kotlin`() {
         assertNoImport(
-            testName = "domain imports neither Ktor, nor Exposed, nor kotlinx serialization",
-            layer = DOMAIN,
-            forbiddenPackages = listOf("io.ktor", "org.jetbrains.exposed", "kotlinx.serialization"),
+            testName = "domain is plain Kotlin",
+            files = filesInLayer(DOMAIN),
+            forbiddenPackages = DOMAIN_FORBIDDEN_LIBRARIES,
             message = ruleMessage(
-                rule = "$DOMAIN is plain Kotlin: no io.ktor, org.jetbrains.exposed or kotlinx.serialization",
+                number = "7",
+                rule = "$DOMAIN is plain Kotlin: none of $DOMAIN_FORBIDDEN_LIBRARIES",
                 fix = "put @Serializable classes in $API and database code in $INFRASTRUCTURE, " +
                     "then convert from and to the domain there",
             ),
         )
+    }
+
+    @Test
+    fun `only infrastructure and the Ktor configuration import Exposed`() {
+        productionScope.files
+            .filter { it.importsAny(listOf(EXPOSED_PACKAGE)) }
+            .filterNot { file -> file.packageName.isInAnyPackage(Allowlist.packagesWithDatabaseOutsideInfrastructure) }
+            .assertTrue(
+                additionalMessage = ruleMessage(
+                    number = "17",
+                    rule = "a file that imports $EXPOSED_PACKAGE is in $INFRASTRUCTURE (of a slice or of $SHARED)",
+                    fix = "move the database code to a XxxRepository implementation in $INFRASTRUCTURE",
+                ),
+            ) { it.layer == INFRASTRUCTURE }
+    }
+
+    @Test
+    fun `api uses no repository`() {
+        filesInLayer(API).assertFalse(
+            additionalMessage = ruleMessage(
+                number = "19",
+                rule = "a file of $API uses no XxxRepository",
+                fix = "call a use case of $APPLICATION, which uses the repository",
+            ),
+        ) { file -> file.imports.any { it.name.substringAfterLast('.').endsWith(REPOSITORY) } }
     }
 }
