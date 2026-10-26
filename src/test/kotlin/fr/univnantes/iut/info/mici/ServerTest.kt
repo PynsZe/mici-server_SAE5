@@ -1,7 +1,9 @@
 package fr.univnantes.iut.info.mici
 
+import fr.univnantes.iut.info.mici.plugins.AppDatabase
 import fr.univnantes.iut.info.mici.plugins.configureRouting
-import fr.univnantes.iut.info.mici.testing.frozenDatabase
+import fr.univnantes.iut.info.mici.testing.BusyDispatcher
+import fr.univnantes.iut.info.mici.testing.FrozenDatabase
 import fr.univnantes.iut.info.mici.testing.unreachableDatabase
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
@@ -9,27 +11,48 @@ import io.ktor.server.testing.testApplication
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTimedValue
 
 class ServerTest {
 
     @Test
-    fun `health endpoint returns 503 when the database is unreachable`() = testApplication {
-        application {
-            configureRouting(unreachableDatabase())
+    fun `health endpoint returns 503 when the database is unreachable`() =
+        healthCheck(unreachableDatabase()) { status, _ ->
+            assertEquals(expected = HttpStatusCode.ServiceUnavailable, actual = status)
         }
-        assertEquals(expected = HttpStatusCode.ServiceUnavailable, actual = client.get("/_health").status)
+
+    @Test
+    fun `health endpoint returns 503 within 2 seconds when the database is frozen`() = FrozenDatabase().use { frozen ->
+        healthCheck(frozen.database()) { status, duration ->
+            assertEquals(expected = HttpStatusCode.ServiceUnavailable, actual = status)
+            assertTrue(actual = frozen.acceptedConnections > 0, message = "The health check never reached the database")
+            assertTrue(actual = duration < 2.seconds, message = "/_health answered after $duration")
+        }
     }
 
     @Test
-    fun `health endpoint returns 503 within 2 seconds when the database is frozen`() = testApplication {
-        application {
-            configureRouting(frozenDatabase())
+    fun `health endpoint returns 503 within 2 seconds when no thread is free for the check`() =
+        BusyDispatcher().use { busy ->
+            healthCheck(unreachableDatabase(busy.dispatcher)) { status, duration ->
+                assertEquals(expected = HttpStatusCode.ServiceUnavailable, actual = status)
+                assertTrue(actual = duration < 2.seconds, message = "/_health answered after $duration")
+            }
         }
-        val (status, duration) = measureTimedValue { client.get("/_health").status }
-        assertEquals(expected = HttpStatusCode.ServiceUnavailable, actual = status)
-        // Checks that /_health does not hang, not its exact duration: loaded runners and PIT slow it down
-        assertTrue(actual = duration < 5.seconds, message = "/_health answered after $duration")
+
+    // Only /_health is measured: the application is started and its classes loaded beforehand
+    private fun healthCheck(database: AppDatabase, check: (status: HttpStatusCode, duration: Duration) -> Unit) {
+        try {
+            testApplication {
+                application { configureRouting(database) }
+                startApplication()
+                client.get("/warm-up")
+                val (status, duration) = measureTimedValue { client.get("/_health").status }
+                check(status, duration)
+            }
+        } finally {
+            database.close()
+        }
     }
 }
