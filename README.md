@@ -509,28 +509,34 @@ Les règles sont des tests [Konsist](https://docs.konsist.lemonappdev.com/), dan
 ./gradlew konsistTest
 ```
 
-Elles tournent aussi dans `./gradlew kotlinLint`, donc au `git push` (hook `pre-push`) et dans le job `lint` du pipeline. En cas d'échec, le message donne la règle non respectée, les fichiers ou déclarations en cause, la correction et un lien vers cette section.
+Elles tournent aussi dans `./gradlew kotlinLint`, donc au `git push` (hook `pre-push`) et dans le job `lint` du pipeline. Chaque échec donne le numéro de la règle, les fichiers ou déclarations en cause, la correction et un lien vers cette section.
 
-| # | Règle | Raison |
-|---|---|---|
-| 1 | Tout fichier est dans une couche d'une tranche ou de `shared/`, sauf le point d'entrée et la configuration Ktor | Chaque fichier a une place unique et prévisible |
-| 2 | Une tranche n'importe d'une autre tranche que son `domain` | Les tranches restent indépendantes : modifier l'api ou l'infrastructure de l'une ne casse pas l'autre |
-| 3 | `shared/` n'importe aucune tranche | Le code commun ne dépend d'aucune fonctionnalité, sinon il n'est plus commun |
-| 4 | `api` ne dépend que d'`application` et de `domain` | Une route passe par un cas d'usage, jamais directement par la base |
-| 5 | `application` ne dépend que de `domain`, et n'importe ni `io.ktor` ni `org.jetbrains.exposed` | Les cas d'usage se testent sans serveur ni base, et survivent à un changement de framework |
-| 6 | `infrastructure` ne dépend que de `domain` | Le stockage implémente ce que le domaine demande, sans connaître les cas d'usage ni HTTP |
-| 7 | `domain` ne dépend d'aucune autre couche, et n'importe ni `io.ktor`, ni `org.jetbrains.exposed`, ni `kotlinx.serialization` | Le métier est en Kotlin pur : le format JSON ou le schéma de la base peuvent changer sans le toucher |
-| 8 | Les propriétés du `domain` sont des `val` | Un objet du domaine ne change pas dans le dos de ceux qui le lisent ; une modification crée une copie |
-| 9 | Aucune propriété du `domain` n'a un type modifiable (`MutableList`, `ArrayList`, `HashMap`, tableaux...) | Même raison : une `val` qui contient une liste modifiable reste modifiable |
-| 10 | Les classes `XxxId` sont des `value class` ; les propriétés `id` et `xxxId` du `domain` ne sont pas de type `String`, `Int`, `Long` ou `UUID` | Le compilateur refuse de passer un `TreatmentId` là où un autre identifiant est attendu |
-| 11 | Les interfaces `XxxRepository` sont dans `domain`, leurs implémentations dans `infrastructure` | Le domaine décide de ce qu'il lui faut, l'infrastructure de la façon de le faire |
-| 12 | Chaque classe du `domain` a une classe `XxxTest` dans le même package de `src/test` | Les règles métier sont le code le plus important à tester |
-| 13 | Les fichiers qui importent `io.ktor.server.routing` sont dans `api` (ou dans `plugins/`) | Les routes de chaque tranche se trouvent au même endroit |
-| 14 | Les classes `@Serializable` sont dans `api` et se terminent par `Request` ou `Response` | Le format JSON échangé avec le client est séparé du modèle métier |
-| 15 | Les classes d'`application` ont exactement une fonction publique, `operator fun invoke` | Un cas d'usage fait une seule chose, et son nom dit laquelle |
-| 16 | Aucune tranche et aucun fichier de `shared/` n'importe `plugins/` | `plugins/` assemble les tranches : s'il était importé, les dépendances deviendraient circulaires |
-| 17 | Seules les couches `infrastructure` et `plugins/` importent Exposed (`org.jetbrains.exposed`) | Le stockage reste un détail remplaçable, caché derrière les interfaces du domaine |
-| 18 | Seul `shared/infrastructure/Transactions.kt` importe les transactions d'Exposed | Un seul point d'entrée, `database.query { }`, garantit que JDBC ne bloque jamais les threads de Ktor |
+Les numéros sont communs avec [mici_client](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_client/-/blob/dev/README.md#architecture) : une même règle porte le même numéro et le même message, seuls les noms de couches et de bibliothèques changent.
+
+| # | Règle | Client | Serveur |
+|---|---|---|---|
+| 1 | Tout fichier est dans une couche d'une tranche ou du code commun | `feature.<tranche>.<couche>` ou `core.<couche>`, hors points d'entrée et `core.di` | `<tranche>.<couche>` ou `shared.<couche>`, hors `Application.kt` et `plugins` |
+| 2 | Une tranche n'importe d'une autre tranche que son `domain` | identique | identique |
+| 3 | Le code commun n'importe aucune tranche | `core` | `shared` |
+| 4 | La présentation ne dépend que d'`application` et de `domain` | `ui` | `api` |
+| 5 | `application` ne dépend que de `domain`, sans framework | ni `io.ktor`, ni `app.cash.sqldelight`, ni `androidx`, ni `org.jetbrains.compose` | ni `io.ktor`, ni `org.jetbrains.exposed` |
+| 6 | `infrastructure` ne dépend que de `domain` | identique | identique |
+| 7 | `domain` est en Kotlin pur | ni `io.ktor`, `app.cash.sqldelight`, `kotlinx.serialization`, `android`, `androidx`, `org.jetbrains.compose`, `org.koin` | ni `io.ktor`, `org.jetbrains.exposed`, `kotlinx.serialization` |
+| 8 | Les propriétés du `domain` sont des `val` | identique | identique |
+| 9 | Aucune propriété du `domain` n'a un type modifiable | identique | identique |
+| 10 | Les `XxxId` sont des `value class`, aucun identifiant du `domain` n'est de type brut | identique | identique |
+| 11 | Interface `XxxRepository` dans `domain`, implémentation dans `infrastructure` | identique | identique |
+| 12 | Chaque classe du `domain` a une classe `XxxTest` dans le même package | dans `commonTest` | dans `src/test` |
+| 13 | Le framework de présentation reste dans sa couche | Compose seulement dans `ui`, hors points d'entrée | `io.ktor.server.routing` seulement dans `api` et `plugins` |
+| 14 | Une classe `@Serializable` est un `XxxRequest` ou un `XxxResponse` | dans `infrastructure` | dans `api` |
+| 15 | Un cas d'usage a une seule fonction publique, `operator fun invoke` | identique | identique |
+| 16 | Rien n'importe la racine de composition | `core.di` | `plugins` |
+| 17 | Seule l'infrastructure importe la bibliothèque de base de données | `app.cash.sqldelight` | `org.jetbrains.exposed`, et `plugins` |
+| 18 | Les transactions ne s'ouvrent que dans `Transactions.kt` | réservée, propre au serveur | vérifiée |
+| 19 | La présentation n'utilise aucun `XxxRepository` | `ui` | `api` |
+| 20 | Le code de `androidMain` et `jvmMain` est dans `infrastructure` ou `core` | vérifiée | réservée, propre au client |
+| 21 | Les déclarations `expect` et `actual` sont dans `infrastructure` ou `core` | vérifiée | réservée, propre au client |
+| 22 à 28 | Conventions d'écran | prévues (mici_client#8) | réservées, propres au client |
 
 ### Exceptions
 
@@ -554,10 +560,10 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/archit
 | `DomainRulesTest.kt` | Règles du domaine |
 | `ConventionRulesTest.kt` | Conventions de nommage et de placement |
 
-`Architecture.kt` contient le vocabulaire commun : `ROOT_PACKAGE`, les noms des couches, `layerOf`, `sliceOf`, `productionScope` (le code de `src/main`) et `ruleMessage`. `Allowlist.kt` contient les exceptions.
+`Architecture.kt` contient le vocabulaire commun : `ROOT_PACKAGE`, les noms des couches, les bibliothèques interdites, `layerOf`, `sliceOf`, `productionScope` (le code de `src/main`) et `ruleMessage`. `Allowlist.kt` contient les exceptions.
 
 1. Ajouter un test dans le fichier de la famille concernée. Son nom, entre backticks, énonce la règle.
-2. L'écrire en trois temps : prendre des éléments de `productionScope` (`files`, `classes()`, `properties()`...), filtrer ceux qui sont concernés, puis vérifier avec `assertTrue` ou `assertFalse`. Toujours passer un `additionalMessage` construit avec `ruleMessage(rule = ..., fix = ...)` :
+2. L'écrire en trois temps : prendre des éléments de `productionScope` (`files`, `classes()`, `properties()`...), filtrer ceux qui sont concernés, puis vérifier avec `assertTrue` ou `assertFalse`. Toujours passer un `additionalMessage` construit avec `ruleMessage(number = ..., rule = ..., fix = ...)` :
 
    ```kotlin
    @Test
@@ -566,6 +572,7 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/archit
            .filter { it.layer == APPLICATION }
            .assertFalse(
                additionalMessage = ruleMessage(
+                   number = "29",
                    rule = "a class of $APPLICATION is not named XxxService",
                    fix = "name the use case after its action, for example CreateTreatment",
                ),
@@ -573,9 +580,10 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/archit
    }
    ```
 
-3. Utiliser les constantes (`ROOT_PACKAGE`, `API`, `DOMAIN`...) plutôt que des noms écrits en dur, pour que la règle reste reprenable dans mici_client.
-4. Vérifier que la règle détecte bien une violation : créer un fichier fautif temporaire dans `src/main`, lancer `./gradlew konsistTest`, constater l'échec et son message, puis supprimer le fichier.
-5. Ajouter la règle et sa raison au tableau [Règles vérifiées](#règles-vérifiées), puis lancer `./gradlew kotlinLint`.
+3. Utiliser les constantes (`ROOT_PACKAGE`, `API`, `DOMAIN`...) plutôt que des noms écrits en dur. Interdire une bibliothèque de plus dans le `domain`, c'est une ligne dans `DOMAIN_FORBIDDEN_LIBRARIES`.
+4. Prendre le numéro libre suivant, 29 ou plus : les numéros 20 à 28 sont pris par mici_client. Si la règle vaut aussi pour mici_client, lui donner le même numéro des deux côtés.
+5. Vérifier que la règle détecte bien une violation : créer un fichier fautif temporaire dans `src/main`, lancer `./gradlew konsistTest`, constater l'échec et son message, puis supprimer le fichier.
+6. Ajouter la règle au tableau [Règles vérifiées](#règles-vérifiées), et à celui de mici_client si elle est commune, puis lancer `./gradlew kotlinLint`.
 
 ### Ajouter une tranche
 
