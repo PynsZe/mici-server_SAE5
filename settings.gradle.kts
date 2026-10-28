@@ -22,10 +22,13 @@ rootProject.name = "mici-server"
 // Git hooks of .githooks, installed by the first Gradle build of a clone, never in CI
 if (System.getenv("CI") == null && rootDir.resolve(".git").exists()) {
     runCatching {
-        val hooksPath = providers.exec {
-            commandLine("git", "config", "--get", "core.hooksPath")
-            isIgnoreExitValue = true
-        }.standardOutput.asText.get().trim()
+        val hooksPath = providers
+            .exec {
+                commandLine("git", "config", "--get", "core.hooksPath")
+                isIgnoreExitValue = true
+            }.standardOutput.asText
+            .get()
+            .trim()
         if (hooksPath != ".githooks") {
             providers.exec { commandLine("git", "config", "core.hooksPath", ".githooks") }.result.get()
         }

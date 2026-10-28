@@ -47,7 +47,8 @@ class DomainRulesTest {
             fix = "declare @JvmInline value class XxxId(val value: ...) and use it for the id, " +
                 "so that two kinds of ids cannot be mixed up",
         )
-        productionScope.classes(includeNested = true, includeLocal = false)
+        productionScope
+            .classes(includeNested = true, includeLocal = false)
             .filter { it.name.endsWith("Id") }
             .assertTrue(additionalMessage = message) { it.hasValueModifier }
         domainProperties
@@ -64,23 +65,26 @@ class DomainRulesTest {
             fix = "move the interface to the $DOMAIN package of its slice, " +
                 "and the class to its $INFRASTRUCTURE package",
         )
-        productionScope.interfaces(includeNested = true)
+        productionScope
+            .interfaces(includeNested = true)
             .filter { it.name.endsWith(REPOSITORY) }
             .assertTrue(additionalMessage = message) { it.layer == DOMAIN }
-        productionScope.classes(includeNested = true, includeLocal = false)
+        productionScope
+            .classes(includeNested = true, includeLocal = false)
             .filter { repository ->
                 repository.name.endsWith(REPOSITORY) || repository.parents().any { it.name.endsWith(REPOSITORY) }
-            }
-            .assertTrue(additionalMessage = message) { it.layer == INFRASTRUCTURE }
+            }.assertTrue(additionalMessage = message) { it.layer == INFRASTRUCTURE }
     }
 
     @Test
     fun `every domain class has a test class`() {
-        val testClasses = Konsist.scopeFromSourceSet(TEST_SOURCE_SET)
+        val testClasses = Konsist
+            .scopeFromSourceSet(TEST_SOURCE_SET)
             .classes()
             .mapNotNull { it.fullyQualifiedName }
             .toSet()
-        productionScope.classes(includeNested = false, includeLocal = false)
+        productionScope
+            .classes(includeNested = false, includeLocal = false)
             .filter { it.layer == DOMAIN }
             .filterNot { it.hasAbstractModifier || it.hasSealedModifier }
             .assertTrue(

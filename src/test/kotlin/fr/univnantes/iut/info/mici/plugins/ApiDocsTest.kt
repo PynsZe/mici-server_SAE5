@@ -43,12 +43,12 @@ class ApiDocsTest {
         Json.parseToJsonElement(client.get(SPECIFICATION_URL).bodyAsText()).jsonObject
 
     // "GET /treatments" for each route of the routing tree of the application
-    private fun Application.declaredRoutes(): List<String> = routingRoot.descendants()
+    private fun Application.declaredRoutes(): List<String> = routingRoot
+        .descendants()
         .mapNotNull { route ->
             val path = route.toString().substringBeforeLast("/(method:").ifEmpty { "/" }
             (route.selector as? HttpMethodRouteSelector)?.let { "${it.method.value} $path" }
-        }
-        .toList()
+        }.toList()
 
     private fun JsonObject.operation(route: String): JsonObject? {
         val (method, path) = route.split(" ", limit = 2)
@@ -67,11 +67,12 @@ class ApiDocsTest {
     }
 
     // Each "METHOD path" of the specification with its operation
-    private fun JsonObject.operations(): Map<String, JsonObject> = this["paths"]?.jsonObject.orEmpty()
+    private fun JsonObject.operations(): Map<String, JsonObject> = this["paths"]
+        ?.jsonObject
+        .orEmpty()
         .flatMap { (path, pathItem) ->
             pathItem.jsonObject.map { (method, operation) -> "${method.uppercase()} $path" to operation.jsonObject }
-        }
-        .toMap()
+        }.toMap()
 
     // Request body and responses sent as JSON, with their schema (null when missing)
     private fun JsonObject.jsonBodies(): Map<String, JsonObject?> {
@@ -105,17 +106,27 @@ class ApiDocsTest {
     }
 
     private fun JsonObject.schemaFaults(operation: JsonObject): List<String> {
-        val emptySchemas = operation.jsonBodies().filterValues { !isComplete(it) }.keys.map { "$it: empty JSON schema" }
-        val undescribedErrors = operation["responses"]?.jsonObject.orEmpty()
+        val emptySchemas = operation
+            .jsonBodies()
+            .filterValues { !isComplete(it) }
+            .keys
+            .map { "$it: empty JSON schema" }
+        val undescribedErrors = operation["responses"]
+            ?.jsonObject
+            .orEmpty()
             .filter { (code, response) ->
                 code.startsWith("4") &&
                     response.jsonObject["description"]?.run { jsonPrimitive.content }.isNullOrBlank()
-            }
-            .keys
+            }.keys
             .map { "response $it: no description" }
         val noSuccess = listOf("no success (2xx) response")
-            .takeIf { operation["responses"]?.jsonObject.orEmpty().keys.none { code -> code.startsWith("2") } }
-            .orEmpty()
+            .takeIf {
+                operation["responses"]
+                    ?.jsonObject
+                    .orEmpty()
+                    .keys
+                    .none { code -> code.startsWith("2") }
+            }.orEmpty()
         return noSuccess + emptySchemas + undescribedErrors
     }
 
@@ -123,7 +134,8 @@ class ApiDocsTest {
     fun `every route is in the specification with a summary, a tag and an operationId`() =
         withApplication { application ->
             val specification = specification()
-            val undocumented = application.declaredRoutes()
+            val undocumented = application
+                .declaredRoutes()
                 .filterNot { it in TECHNICAL_ROUTES }
                 .associateWith { specification.operation(it).missingFields() }
                 .filterValues { it.isNotEmpty() }
@@ -142,7 +154,8 @@ class ApiDocsTest {
     fun `operations have a success response, JSON schemas with properties and described errors`() =
         withApplication { _ ->
             val specification = specification()
-            val faults = specification.operations()
+            val faults = specification
+                .operations()
                 .filterKeys { it !in TECHNICAL_ROUTES }
                 .mapValues { (_, operation) -> specification.schemaFaults(operation) }
                 .filterValues { it.isNotEmpty() }

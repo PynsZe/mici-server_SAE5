@@ -27,7 +27,8 @@ object IntegrationDatabase {
     )
 
     // Clean is allowed only here, on the throwaway database of the tests
-    fun flyway(): Flyway = Flyway.configure()
+    fun flyway(): Flyway = Flyway
+        .configure()
         .dataSource(url, user, password)
         .locations("classpath:db/migration")
         .cleanDisabled(false)

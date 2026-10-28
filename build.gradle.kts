@@ -32,7 +32,8 @@ ktor {
 tasks.named<JavaExec>("run") {
     val dotEnv = layout.projectDirectory.file(".env").asFile
     if (dotEnv.exists()) {
-        dotEnv.readLines()
+        dotEnv
+            .readLines()
             .map(String::trim)
             .filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
             .map { it.substringBefore('=').trim() to it.substringAfter('=').trim().removeSurrounding("\"") }
@@ -264,7 +265,11 @@ tasks.withType<Detekt>().configureEach {
 
 // Set by the pre-commit hook: files listing the staged files to check (lintFiles) and, among them, the ones to format
 fun stagedFiles(property: String): Set<File>? = providers.gradleProperty(property).orNull?.let { listFile ->
-    file(listFile).readLines().filter(String::isNotBlank).map { file(it).canonicalFile }.toSet()
+    file(listFile)
+        .readLines()
+        .filter(String::isNotBlank)
+        .map { file(it).canonicalFile }
+        .toSet()
 }
 
 fun onlyFiles(type: Class<out Task>, files: Set<File>) {
