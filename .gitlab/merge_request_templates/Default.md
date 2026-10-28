@@ -12,9 +12,10 @@ Closes #
 <!--
 Mettre le numéro du ticket juste après le #.
 Grâce au mot "Closes", le ticket se fermera tout seul quand la MR sera mergée.
-- ticket du même dépôt : Closes #12
-- ticket d'un autre dépôt : Closes gitlab-profile#12
-- si la MR ne termine pas le ticket : Related to #12 (le ticket reste ouvert)
+GitLab lit aussi ce commentaire : les exemples gardent n° au lieu d'un vrai numéro.
+- ticket du même dépôt : Closes #n°
+- ticket d'un autre dépôt : Closes gitlab-profile#n°
+- si la MR ne termine pas le ticket : Related to #n° (le ticket reste ouvert)
 -->
 
 ## Ce qui change
