@@ -1,4 +1,4 @@
-# Only the exceptions to the default config with every rule active (allRules in build.gradle.kts)
+# Only the exceptions to the default config with every rule active (allRules in the Gradle build)
 
 config:
   validation: true
@@ -15,15 +15,41 @@ comments:
   UndocumentedPublicProperty:
     active: false
 
+# The default test excludes miss source sets like androidHostTest, konsistTest and integrationTest
+complexity:
+  TooManyFunctions:
+    excludes: ['**/test/**', '**/*Test/**']
+
+exceptions:
+  InstanceOfCheckForException:
+    excludes: ['**/test/**', '**/*Test/**']
+  ThrowingExceptionsWithoutMessageOrCause:
+    excludes: ['**/test/**', '**/*Test/**']
+  TooGenericExceptionCaught:
+    excludes: ['**/test/**', '**/*Test/**']
+
 naming:
   # Test names are sentences in backticks
   FunctionNameMaxLength:
-    excludes: ['**/test/**', '**/konsistTest/**', '**/integrationTest/**']
+    excludes: ['**/test/**', '**/*Test/**']
   FunctionNaming:
-    excludes: ['**/test/**', '**/konsistTest/**', '**/integrationTest/**']
+    excludes: ['**/test/**', '**/*Test/**']
+
+performance:
+  ForEachOnRange:
+    excludes: ['**/test/**', '**/*Test/**']
+  SpreadOperator:
+    excludes: ['**/test/**', '**/*Test/**']
+
+potential-bugs:
+  UnsafeCallOnNullableType:
+    excludes: ['**/test/**', '**/*Test/**']
 
 style:
-  # Already checked by ktlint: no duplicate findings
+  # Duplicate of chain-method-continuation of ktlint, which wraps chains differently
+  CascadingCallWrapping:
+    active: false
+  # Already checked by ktlint
   MaxLineLength:
     active: false
   NewLineAtEndOfFile:
@@ -45,5 +71,7 @@ style:
     active: false
   UseLet:
     active: false
+  MagicNumber:
+    excludes: ['**/test/**', '**/*Test/**', '**/*.kts']
   ReturnCount:
     excludeGuardClauses: true

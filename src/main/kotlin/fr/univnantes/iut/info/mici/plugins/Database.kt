@@ -84,7 +84,8 @@ fun Application.connectDatabase(settings: DatabaseSettings): AppDatabase {
         )
     }
     monitor.subscribe(ApplicationStopped) { dataSource.close() }
-    Flyway.configure()
+    Flyway
+        .configure()
         .dataSource(dataSource)
         .locations("classpath:db/migration")
         .cleanDisabled(true)

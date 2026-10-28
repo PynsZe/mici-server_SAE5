@@ -21,7 +21,8 @@ class ConventionRulesTest {
 
     @Test
     fun `serializable classes are requests or responses of api`() {
-        productionScope.classes(includeNested = true, includeLocal = false)
+        productionScope
+            .classes(includeNested = true, includeLocal = false)
             .filter { it.hasAnnotationWithName("$SERIALIZATION_LIBRARY.Serializable") }
             .filterNot { it.fullyQualifiedName in Allowlist.serializableClassesOutsideApi }
             .assertTrue(
@@ -52,7 +53,8 @@ class ConventionRulesTest {
 
     @Test
     fun `use cases have a single public function, operator fun invoke`() {
-        productionScope.classes(includeNested = false, includeLocal = false)
+        productionScope
+            .classes(includeNested = false, includeLocal = false)
             .filter { it.layer == APPLICATION }
             .assertTrue(
                 additionalMessage = ruleMessage(
@@ -62,7 +64,8 @@ class ConventionRulesTest {
                         "and make the other functions private",
                 ),
             ) { useCase ->
-                val publicFunctions = useCase.functions(includeNested = false, includeLocal = false)
+                val publicFunctions = useCase
+                    .functions(includeNested = false, includeLocal = false)
                     .filter { it.hasPublicOrDefaultModifier }
                 publicFunctions.singleOrNull()?.let { it.name == "invoke" && it.hasOperatorModifier } == true
             }

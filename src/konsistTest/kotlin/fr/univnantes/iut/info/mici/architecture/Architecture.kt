@@ -44,7 +44,9 @@ fun String.isInAnyPackage(packageNames: Collection<String>) = packageNames.any(:
 
 fun topPackageOf(packageName: String): String? {
     if (packageName == ROOT_PACKAGE || !packageName.isInPackage(ROOT_PACKAGE)) return null
-    return packageName.removePrefix("$ROOT_PACKAGE.").substringBefore('.')
+    return packageName
+        .removePrefix("$ROOT_PACKAGE.")
+        .substringBefore('.')
         .takeUnless { "$ROOT_PACKAGE.$it" == CONFIG_PACKAGE }
 }
 
@@ -52,7 +54,10 @@ fun sliceOf(packageName: String): String? = topPackageOf(packageName)?.takeUnles
 
 fun layerOf(packageName: String): String? {
     val topPackage = topPackageOf(packageName) ?: return null
-    return packageName.removePrefix("$ROOT_PACKAGE.$topPackage").removePrefix(".").substringBefore('.')
+    return packageName
+        .removePrefix("$ROOT_PACKAGE.$topPackage")
+        .removePrefix(".")
+        .substringBefore('.')
         .takeIf { it in LAYERS }
 }
 
