@@ -91,7 +91,6 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-// Title and version of the API documentation: the version is the one GitVersion passes in CI (-Pversion)
 val buildInfo by tasks.registering(WriteProperties::class) {
     destinationFile = layout.buildDirectory.file("generated/build-info/build-info.properties")
     property("name", rootProject.name)
