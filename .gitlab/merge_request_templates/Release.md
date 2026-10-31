@@ -3,7 +3,7 @@ MR de fin de sprint : release-X.Y.Z vers main (Gitflow).
 Ouverte et remplie par le bouton release:start d'un pipeline de dev.
 À la main : remplacer X.Y.Z et N, lister les MR mergées dans dev depuis la dernière release
 et les tickets encore ouverts du jalon Sprint N.
-Après le merge, tout est automatique : tag, release, jar et MR de retour vers dev.
+Après le merge, tout est automatique : tag, release, livrable et MR de retour vers dev.
 -->
 
 ## Version

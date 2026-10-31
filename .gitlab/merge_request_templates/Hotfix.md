@@ -3,7 +3,7 @@ Correction urgente d'un bug en production : hotfix-<n° ticket>-<nom> vers main 
 Ouverte en brouillon et remplie par le bouton hotfix:start d'un pipeline de main.
 À la main : le numéro du ticket Bug après « Closes # ».
 Une fois la correction committée, passer la MR en « prête » (Marquer comme prête).
-Après le merge, tout est automatique : tag, release, jar et MR de retour.
+Après le merge, tout est automatique : tag, release, livrable et MR de retour.
 -->
 
 ## Bug corrigé
