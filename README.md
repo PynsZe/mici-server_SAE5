@@ -119,11 +119,12 @@ Si la seule modification depuis la dernière vérification est la suppression d'
 
 Le pipeline GitLab (`.gitlab-ci.yml`) tourne sur chaque merge request, ainsi que sur `dev` et `main` après un merge. Une merge request ne peut être fusionnée que si son pipeline réussit.
 
-Les jobs `commit-lint` et `lint`, et le modèle `.mici-gradle` des jobs Gradle, viennent des composants partagés de [mici_ci](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci), inclus en version `1.4.0` dans `.gitlab-ci.yml`.
+Les jobs `commit-lint`, `secret-detection` et `lint`, et le modèle `.mici-gradle` des jobs Gradle, viennent des composants partagés de [mici_ci](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci), inclus en version exacte dans `.gitlab-ci.yml`.
 
 | Étape | Job | Ce qu'il vérifie |
 |---|---|---|
 | `check` | `commit-lint` | Le format des messages de commit (composant `commit-lint` de mici_ci) |
+| `check` | `secret-detection` | Aucun secret ni fichier de clés dans les commits de la merge request (composant `secret-detection` de mici_ci) |
 | `check` | `lint` | Le formatage, l'analyse statique et l'architecture du code Kotlin (ktlint, detekt, Konsist), voir [Qualité du code](#qualité-du-code) |
 | `build` | `build` | Le projet et les tests compilent |
 | `test` | `test` | Les tests JUnit passent ; mesure aussi la couverture de code (JaCoCo) |
