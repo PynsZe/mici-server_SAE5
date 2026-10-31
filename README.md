@@ -119,7 +119,7 @@ Si la seule modification depuis la dernière vérification est la suppression d'
 
 Le pipeline GitLab (`.gitlab-ci.yml`) tourne sur chaque merge request, ainsi que sur `dev` et `main` après un merge. Une merge request ne peut être fusionnée que si son pipeline réussit.
 
-Les jobs `commit-lint` et `lint`, et le modèle `.mici-gradle` des jobs Gradle, viennent des composants partagés de [mici_ci](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci), inclus en version `1.0.0` dans `.gitlab-ci.yml`.
+Les jobs `commit-lint` et `lint`, et le modèle `.mici-gradle` des jobs Gradle, viennent des composants partagés de [mici_ci](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci), inclus en version `1.4.0` dans `.gitlab-ci.yml`.
 
 | Étape | Job | Ce qu'il vérifie |
 |---|---|---|
@@ -132,7 +132,7 @@ Les jobs `commit-lint` et `lint`, et le modèle `.mici-gradle` des jobs Gradle, 
 
 Les jobs Gradle ne tournent pas quand une merge request ne modifie que la documentation. Pour obtenir les mêmes résultats en local, voir les commandes Gradle ci-dessus.
 
-Sur une merge request vers `main`, le job `main-source-check` vérifie le nom exact de la branche source : `release-X.Y.Z` (ex : `release-0.2.0`) ou `hotfix-<n° ticket>-<nom>` en minuscules (ex : `hotfix-25-crash-notif`). Toute autre branche est refusée avant le merge : c'est de ce nom que GitVersion tire la version publiée.
+Sur une merge request vers `main`, le job `main-source-check` vérifie le nom exact de la branche source : `release-X.Y.Z` (ex : `release-0.2.0`) ou `hotfix-<n° ticket>-<nom>` en minuscules (ex : `hotfix-25-crash-notif`). Toute autre branche est refusée avant le merge.
 
 ### Lire les résultats dans une merge request
 
@@ -144,88 +144,9 @@ Sur une merge request vers `main`, le job `main-source-check` vérifie le nom ex
 
 ## Versions et releases
 
-La version n'est pas écrite dans le code : [GitVersion](https://gitversion.net/) la calcule à partir des branches et des tags (configuration : `GitVersion.yml`). En local, Gradle utilise la version par défaut de `gradle.properties` (`0.0.0-SNAPSHOT`).
+Les releases et les hotfix viennent du composant `release` de mici_ci : boutons `release:start` et `hotfix:start`, version, notes, tag et MR de retour sont décrits dans [son README](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci#composant-release). En local, Gradle utilise la version par défaut de `gradle.properties` (`0.0.0-SNAPSHOT`).
 
-| Branche | Version calculée (exemple) |
-|---|---|
-| `dev` | `0.2.0-alpha.3` |
-| `feature-12-drugs` | `0.2.0-12-drugs.1` |
-| `release-0.2.0` | `0.2.0-beta.1` |
-| `hotfix-25-crash-notif` | `0.1.1-beta.1` |
-| `main` après le merge d'une release ou d'un hotfix | `0.2.0` |
-
-Le numéro du sprint est le chiffre du milieu de la version : la version `0.2.0` est livrée au sprint 2.
-
-### Démarrer une release
-
-Une seule release par sprint, à la Sprint Review, et entre deux releases uniquement des hotfix. Le numéro du sprint est déduit de la version : après la `0.2.0` livrée au Sprint 2, une deuxième release prendrait la version `0.3.0` et serait annoncée comme celle du Sprint 3.
-
-En fin de sprint, sur le dernier pipeline de `dev` (Developers et Maintainers) : bouton `release:start`, puis confirmer. Le pipeline enfant `release:pipeline` (défini dans `ci/release-start.yml`) :
-
-1. calcule la version de la release avec GitVersion (ex : `0.2.0`) ;
-2. écrit le `CHANGELOG.md` complet avec [git-cliff](https://git-cliff.org/) (`cliff.toml`) : un titre par version, puis une ligne par merge request ;
-3. crée la branche `release-0.2.0` avec ce `CHANGELOG.md`, et ouvre la MR « Release v0.2.0 » vers `main` avec le modèle `Release`.
-
-La MR est assignée à la personne qui a cliqué, rattachée au jalon de groupe `Sprint 2` (s'il n'existe pas, elle est ouverte sans jalon, avec un avertissement dans le log du job) et porte le label `Triage skip` : le robot de suivi ne la relance pas.
-
-| Dans la MR de release | Qui |
-|---|---|
-| Version et sprint | Rempli automatiquement |
-| Merge requests livrées (la même liste que les notes de version) | Rempli automatiquement |
-| Tickets du jalon `Sprint 2` encore ouverts, dans ce projet | Rempli automatiquement |
-| Fermer ou reporter ces tickets, relire la MR en Sprint Review, puis la merger | L'équipe |
-
-Le pipeline enfant refuse de démarrer, avec un message qui dit quoi faire, si le pipeline n'est pas sur le dernier commit de `dev`, si une branche `release-*` ou `hotfix-*` existe déjà, si la MR de retour de `main` vers `dev` n'est pas encore mergée, ou si aucune merge request n'a été mergée dans `dev` depuis la dernière release.
-
-### Démarrer un hotfix
-
-Pour corriger un bug en production, sur le dernier pipeline de `main` (réservé aux Maintainers) : ouvrir le job `hotfix:start`, renseigner les variables `HOTFIX_ISSUE` (numéro du ticket Bug, ex : `25`) et `HOTFIX_NAME` (nom court en minuscules, ex : `crash-notif`), puis lancer le job et confirmer. Il crée la branche `hotfix-25-crash-notif` depuis `main`, ouvre la MR vers `main` en brouillon, avec le modèle `Hotfix` et `Closes #25`, assignée à la personne qui a cliqué, et passe le ticket en `In progress` en le lui assignant. Il ne committe rien : la correction se fait ensuite sur cette branche, puis la MR est passée en « prête » (Marquer comme prête). Le brouillon empêche de merger par erreur une version sans correction.
-
-| Dans la MR de hotfix | Qui |
-|---|---|
-| `Closes #25` et la description du ticket (étapes pour reproduire), repliée en dessous | Rempli automatiquement |
-| Cause et correction, étapes de vérification en plus de celles du ticket | La personne qui corrige |
-| Passer la MR en « prête », la relire, puis la merger | L'équipe |
-
-Il refuse de démarrer si le nom de branche est invalide, si le ticket n'existe pas, est fermé ou n'a pas le label `Bug`, si le pipeline n'est pas sur le dernier commit de `main`, si ce commit n'est pas encore publié (tag absent) ou si une branche `hotfix-*` existe déjà. Un hotfix peut démarrer pendant une release en cours.
-
-GitLab ne ferme pas le ticket au merge, car la MR vise `main` et non la branche par défaut `dev`. Une fois la version publiée, le job `hotfix:close-issue` du pipeline de `main` le ferme, retire `In progress` et indique la version du correctif en commentaire. Il lit le numéro du ticket dans le nom de la branche, ne fait rien si le ticket est déjà fermé, et ne dépend pas de la MR de retour.
-
-### Publication et retour
-
-Chaque merge d'une release ou d'un hotfix dans `main` publie une release, sans rien faire à la main :
-
-| Étape | Job | Ce qu'il fait |
-|---|---|---|
-| `check` | `version` | Calcule la version avec GitVersion. Échoue si elle est déjà publiée (tag existant) |
-| `build` | `release-notes` | Écrit les notes de version avec git-cliff : une ligne par merge request depuis la release précédente |
-| `release` | `publish` | Publie le jar autonome dans le registre de paquets du projet, une fois les tests passés |
-| `release` | `release` | Crée le tag `vX.Y.Z` et la release « MICI Server X.Y.Z (Sprint Y) », avec les notes, le lien vers le jalon et le lien vers le jar |
-| `release` | `back-merge` | Ouvre la MR de retour depuis `main` et active son merge automatique |
-| `release` | `hotfix:close-issue` | Après un hotfix uniquement : ferme son ticket, avec la version du correctif en commentaire |
-
-La MR de retour amène le commit tagué de `main` dans la branche `release-*` en cours après un hotfix, et dans `dev` sinon. Elle est obligatoire : sans elle, GitVersion ne voit pas le dernier tag depuis `dev` et peut recalculer une version déjà publiée. Elle porte le label `Triage skip` et se merge seule dès que son pipeline réussit. En cas de conflit, le job `back-merge` échoue en donnant le lien de la MR. Ne pas régler le conflit dans GitLab, qui committerait sur `main` : créer depuis la cible (`dev` ou `release-*`) une branche `back-merge-vX.Y.Z`, y lancer `git merge origin/main`, résoudre le conflit, committer et pousser, puis ouvrir une MR de cette branche vers la cible, la merger et fermer la MR automatique devenue inutile. Ne pas relancer ensuite le job `back-merge` : il ne trouverait plus de MR ouverte et en créerait une nouvelle, vide.
-
-Si le job `back-merge` échoue pour une autre raison, la MR de retour reste bloquée, car elle attend le pipeline de `main` dont ce job fait partie : corriger la cause, puis relancer le job `back-merge` de ce pipeline, qui réutilise la MR déjà ouverte.
-
-Le `CHANGELOG.md` n'est écrit qu'au démarrage d'une release. Un hotfix apparaît tout de suite dans les notes de sa release GitLab, et dans le `CHANGELOG.md` à la release suivante.
-
-Si un job de release échoue, relancer ce job (bouton « Réessayer ») : ceux qui ont réussi ne sont pas refaits. Relancer tout le pipeline sur un commit déjà publié fait échouer le job `version`, sans rien publier une seconde fois.
-
-Les jobs de release sont définis dans `ci/release.yml`, `ci/release-start.yml` et `ci/release-bot.yml`, qui deviendront un composant de mici_ci avec les releases du client ; `.gitlab-ci.yml` fournit le job `publish` et les variables propres au serveur.
-
-### Jeton release-bot
-
-Les boutons et la MR de retour créent des branches et des merge requests : le jeton `CI_JOB_TOKEN` ne le permet pas. Ils utilisent le jeton de groupe `release-bot` (groupe `eq1-2`, rôle Developer, scope `api`), stocké dans la variable CI/CD `RELEASE_BOT_TOKEN` (masquée, protégée) du groupe `eq1-2` : tous les projets du groupe la reçoivent, et elle se renouvelle à un seul endroit. Un jeton de groupe, et non de projet, car les pipelines des MR ouvertes par le robot doivent pouvoir lire les composants CI de `mici_ci`.
-
-Le robot a le rôle Developer : la branche protégée `dev` doit autoriser « Développeurs et chargés de maintenance » à fusionner (Paramètres > Dépôt > Branches protégées), sinon le job `back-merge` échoue avec `401 Unauthorized` en activant le merge automatique.
-
-Le jeton expire le 14/10/2027. Avant cette date, il faut en créer un nouveau avec les mêmes réglages et mettre à jour la variable :
-
-1. Groupe `eq1-2` > Paramètres > Jetons d'accès > Ajouter un nouveau jeton : nom `release-bot`, rôle Developer, scope `api`, date d'expiration.
-2. Copier le jeton affiché (il n'est montré qu'une fois).
-3. Groupe `eq1-2` > Paramètres > CI/CD > Variables : modifier `RELEASE_BOT_TOKEN` avec le nouveau jeton (visibilité « Masquée et cachée », option « Protéger la variable » cochée, « Développer la référence de variable » décochée).
-4. Révoquer l'ancien jeton dans Groupe `eq1-2` > Paramètres > Jetons d'accès.
+Le serveur y ajoute le job `publish` : une fois les tests passés, il publie le jar autonome dans le registre de paquets du projet, sauf s'il y est déjà, et la release affiche son lien. Si un test échoue sur `main`, il n'y a ni jar ni release.
 
 ## Variables d'environnement
 
@@ -379,7 +300,7 @@ La spécification OpenAPI est **générée à partir du code** par le plugin de 
 | `http://localhost:8080/swagger/openapi.json` | Spécification OpenAPI 3.1, en JSON |
 
 - La page charge Swagger UI depuis `unpkg.com` : le navigateur qui l'ouvre doit avoir accès à Internet. Le fichier `openapi.json` n'en a pas besoin.
-- Le titre de la spécification est le nom du projet (`mici-server`). Sa version est celle de Gradle : `0.0.0-SNAPSHOT` en local et dans les merge requests ; dans le jar publié par une release, la version calculée par GitVersion.
+- Le titre de la spécification est le nom du projet (`mici-server`). Sa version est celle de Gradle : `0.0.0-SNAPSHOT` en local et dans les merge requests ; dans le jar publié par une release, la version de cette release.
 - La page et le fichier sont activés par défaut. `API_DOCS_ENABLED=false` les désactive : les deux adresses répondent alors 404.
 - Les routes techniques (`/_health` et les adresses de la documentation elle-même) n'apparaissent pas dans la spécification. Elles sont listées dans `plugins/ApiDocs.kt` (`TECHNICAL_PATHS`).
 
