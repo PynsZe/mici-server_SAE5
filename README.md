@@ -382,7 +382,7 @@ Pour vérifier : `./gradlew run`, puis ouvrir `http://localhost:8080/swagger`. O
 Le code est découpé en **tranches verticales** : une tranche par fonctionnalité métier, qui contient tout ce dont la fonctionnalité a besoin, de la route HTTP au stockage. Dans chaque tranche, le code est rangé en quatre couches, selon les principes du DDD (Domain-Driven Design). La tranche `treatment` sert de modèle.
 
 ```
-src/main/kotlin/fr/univnantes/iut/info/mici/
+src/main/kotlin/fr/univnantes/iut/info/mici/server/
 ├── Application.kt                 point d'entrée : module de application.yaml, ouvre la base puis configure le serveur
 ├── plugins/                       configuration Ktor et racine de composition
 │   ├── Routing.kt                     crée repositories et cas d'usage, monte les routes des tranches
@@ -461,7 +461,7 @@ Les numéros sont communs avec [mici_client](https://gitlab.univ-nantes.fr/but-i
 
 ### Exceptions
 
-Les exceptions sont toutes dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/architecture/Allowlist.kt`, chacune avec sa raison :
+Les exceptions sont toutes dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/server/architecture/Allowlist.kt`, chacune avec sa raison :
 
 - `Application.kt` et le package `plugins` sont hors tranches (règle 1) ;
 - `plugins` déclare le plugin de routage et la route `/_health` (règle 13) ;
@@ -472,7 +472,7 @@ Pour ajouter une exception : ajouter l'élément dans la liste de la règle conc
 
 ### Ajouter une règle
 
-Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/architecture/`, un fichier par famille :
+Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/server/architecture/`, un fichier par famille :
 
 | Fichier | Famille |
 |---|---|
@@ -576,7 +576,7 @@ testApplication {
 }
 ```
 
-Voir `src/test/kotlin/fr/univnantes/iut/info/mici/treatment/api/TreatmentRoutesTest.kt`.
+Voir `src/test/kotlin/fr/univnantes/iut/info/mici/server/treatment/api/TreatmentRoutesTest.kt`.
 
 ## Contribuer
 
