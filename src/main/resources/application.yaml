@@ -4,7 +4,7 @@ ktor:
     port: "$PORT"
   application:
     modules:
-      - fr.univnantes.iut.info.mici.ApplicationKt.module
+      - fr.univnantes.iut.info.mici.server.ApplicationKt.module
 
 apiDocs:
   enabled: "$API_DOCS_ENABLED:true"
