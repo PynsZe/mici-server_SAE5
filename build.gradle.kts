@@ -103,6 +103,7 @@ tasks.processResources {
 
 tasks.test {
     useJUnitPlatform()
+    outputs.file(layout.buildDirectory.file("openapi/openapi.json"))
     testLogging {
         exceptionFormat = TestExceptionFormat.FULL
     }
