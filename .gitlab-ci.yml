@@ -1,9 +1,15 @@
 # CI for mici_server: commit checks, lint, build, tests with coverage and mutation tests, releases.
 workflow:
+  auto_cancel:
+    on_new_commit: interruptible
   rules:
     # Merge request pipelines, dev and main after each merge
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "dev"
+    # A new merge on main never cancels the release or hotfix in progress
+    - if: $CI_COMMIT_BRANCH == "main"
+      auto_cancel:
+        on_new_commit: none
 
 stages:
   - check
@@ -25,9 +31,6 @@ include:
 variables:
   no_proxy: "gitlab.univ-nantes.fr"
   NO_PROXY: "gitlab.univ-nantes.fr"
-  # Inside the project directory, so that the CI cache can keep it
-  GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
-  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
   TEST_RESULTS_DIR: "build/test-results/test"
   TEST_REPORT_DIR: "build/reports/tests/test"
   JACOCO_REPORT_DIR: "build/reports/jacoco/test"
