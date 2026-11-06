@@ -1,0 +1,326 @@
+import dev.detekt.gradle.Detekt
+import dev.detekt.gradle.extensions.FailOnSeverity
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
+import org.jlleitschuh.gradle.ktlint.tasks.KtLintFormatTask
+
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(ktorLibs.plugins.ktor)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.pitest)
+    alias(libs.plugins.ktlint)
+    alias(libs.plugins.detekt)
+    jacoco
+    `maven-publish`
+}
+
+group = "fr.univnantes.iut.info"
+
+application {
+    mainClass = "io.ktor.server.netty.EngineMain"
+}
+
+// OpenAPI specification inferred from the routes at compile time, completed by the comments above each route
+ktor {
+    openApi {
+        enabled = true
+    }
+}
+
+// ./gradlew run reads .env like scripts/runServer.sh, on every system; a variable already set in the shell wins
+tasks.named<JavaExec>("run") {
+    val dotEnv = layout.projectDirectory.file(".env").asFile
+    if (dotEnv.exists()) {
+        dotEnv
+            .readLines()
+            .map(String::trim)
+            .filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
+            .map { it.substringBefore('=').trim() to it.substringAfter('=').trim().removeSurrounding("\"") }
+            .filter { (name, _) -> System.getenv(name) == null }
+            .forEach { (name, value) -> environment(name, value) }
+    }
+}
+
+kotlin {
+    jvmToolchain(21)
+    compilerOptions {
+        allWarningsAsErrors = true
+    }
+}
+
+dependencies {
+    // Ktor server
+    implementation(ktorLibs.server.core)
+    implementation(ktorLibs.server.netty)
+    implementation(ktorLibs.server.config.yaml)
+    implementation(ktorLibs.server.auth)
+    implementation(ktorLibs.server.callId)
+    implementation(ktorLibs.server.callLogging)
+    implementation(ktorLibs.server.contentNegotiation)
+    implementation(ktorLibs.server.cors)
+    implementation(ktorLibs.server.requestValidation)
+    implementation(ktorLibs.server.resources)
+    implementation(ktorLibs.server.sessions)
+    implementation(ktorLibs.server.statusPages)
+    implementation(ktorLibs.server.routingOpenapi)
+    implementation(ktorLibs.server.swagger)
+    implementation(ktorLibs.serialization.kotlinx.json)
+
+    // Ktor client (used by OAuth)
+    implementation(ktorLibs.client.core)
+    implementation(ktorLibs.client.apache5)
+
+    // Logging
+    implementation(libs.logback.classic)
+
+    // Database
+    implementation(libs.postgresql)
+    implementation(libs.exposed.core)
+    implementation(libs.exposed.jdbc)
+    implementation(libs.hikari)
+    implementation(libs.flyway.core)
+    implementation(libs.flyway.postgresql)
+
+    // Tests (JUnit 5)
+    testImplementation(kotlin("test"))
+    testImplementation(ktorLibs.server.testHost)
+    testImplementation(ktorLibs.client.contentNegotiation)
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+val buildInfo by tasks.registering(WriteProperties::class) {
+    destinationFile = layout.buildDirectory.file("generated/build-info/build-info.properties")
+    property("name", rootProject.name)
+    property("version", project.version)
+}
+
+tasks.processResources {
+    from(buildInfo)
+}
+
+tasks.test {
+    useJUnitPlatform()
+    outputs.file(layout.buildDirectory.file("openapi/openapi.json"))
+    testLogging {
+        exceptionFormat = TestExceptionFormat.FULL
+    }
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+testing {
+    suites {
+        register<JvmTestSuite>("konsistTest") {
+            useJUnitJupiter(libs.versions.junit)
+            dependencies {
+                implementation(libs.konsist)
+            }
+            // Konsist pulls a newer kotlin-stdlib, unreadable by the IntelliJ Kotlin plugin of the project version
+            listOf(
+                sources.compileClasspathConfigurationName,
+                sources.runtimeClasspathConfigurationName,
+            ).forEach { classpath ->
+                configurations.named(classpath) {
+                    resolutionStrategy.eachDependency {
+                        if (requested.group == "org.jetbrains.kotlin" &&
+                            (requested.name.startsWith("kotlin-stdlib") || requested.name == "kotlin-reflect")
+                        ) {
+                            useVersion(libs.versions.kotlin.get())
+                        }
+                    }
+                }
+            }
+            targets.configureEach {
+                testTask.configure {
+                    // Konsist reads the sources, not the compiled classes
+                    inputs.dir("src/main/kotlin").withPropertyName("productionSources")
+                    inputs.dir("src/test/kotlin").withPropertyName("testSources")
+                    testLogging {
+                        events("failed")
+                        exceptionFormat = TestExceptionFormat.FULL
+                        // The pre-push hook runs Gradle with --warn, which hides the lifecycle level above
+                        warn {
+                            events("failed")
+                            exceptionFormat = TestExceptionFormat.FULL
+                        }
+                    }
+                }
+            }
+        }
+        register<JvmTestSuite>("integrationTest") {
+            useJUnitJupiter(libs.versions.junit)
+            dependencies {
+                implementation(project())
+                implementation(libs.kotlin.test.junit5)
+                implementation(ktorLibs.server.testHost)
+                implementation(libs.exposed.jdbc)
+                implementation(libs.flyway.core)
+            }
+            targets.configureEach {
+                testTask.configure {
+                    shouldRunAfter(tasks.test)
+                    // Depends on an external database, which Gradle cannot see: never consider the result up to date
+                    outputs.upToDateWhen { false }
+                    testLogging {
+                        exceptionFormat = TestExceptionFormat.FULL
+                    }
+                }
+            }
+        }
+    }
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        // Read by GitLab to highlight covered lines in merge requests
+        xml.required = true
+        // Read by the CI to print the total coverage
+        csv.required = true
+        html.required = true
+    }
+}
+
+// Mutation testing: ./gradlew pitest
+// Report: build/reports/pitest/index.html
+pitest {
+    junit5PluginVersion.set(libs.versions.pitest.junit5.plugin)
+
+    // Classes to mutate and tests to run against them
+    targetClasses.set(setOf("fr.univnantes.iut.info.mici.server.*"))
+    targetTests.set(setOf("fr.univnantes.iut.info.mici.server.*"))
+
+    // Ktor configuration has no business logic worth mutating
+    excludedClasses.set(setOf("fr.univnantes.iut.info.mici.server.plugins.*"))
+
+    // Methods generated by Kotlin for data classes
+    excludedMethods.set(setOf("toString", "hashCode", "equals", "copy", "component*"))
+
+    // Skip null checks inserted by the Kotlin compiler
+    avoidCallsTo.set(setOf("kotlin.jvm.internal"))
+
+    // Broader set of mutators than the default one
+    mutators.set(setOf("STRONGER"))
+
+    // Only re-analyse what changed since the last run
+    enableDefaultIncrementalAnalysis.set(true)
+
+    threads.set(Runtime.getRuntime().availableProcessors())
+    outputFormats.set(setOf("HTML", "XML"))
+    timestampedReports.set(false)
+
+    // Do not fail while there is no business logic to mutate yet
+    failWhenNoMutations.set(false)
+}
+
+// Code style, rules in .editorconfig: ./gradlew ktlintCheck, fixed by ./gradlew ktlintFormat
+ktlint {
+    version = libs.versions.ktlint.asProvider()
+    // Shows the rule of each finding
+    verbose = true
+}
+
+// Static analysis: ./gradlew detekt (fast, without types) or detektMain and detektTest (with types)
+detekt {
+    config.setFrom("config/detekt/detekt.yml")
+    buildUponDefaultConfig = true
+    allRules = true
+    failOnSeverity = FailOnSeverity.Info
+    // Also checked by the pre-commit hook, which runs detekt without types
+    source.from("src/konsistTest/kotlin", "src/integrationTest/kotlin")
+}
+
+val detektScripts by tasks.registering(Detekt::class) {
+    description = "Runs detekt analysis on the Gradle build scripts"
+    config.setFrom(detekt.config)
+    buildUponDefaultConfig = detekt.buildUponDefaultConfig
+    allRules = detekt.allRules
+    failOnSeverity = detekt.failOnSeverity
+    setSource(fileTree(layout.projectDirectory) { include("*.gradle.kts") })
+}
+
+val kotlinLint by tasks.registering {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Runs ktlint, detekt with types and the architecture rules on all the Kotlin code, as the CI lint job"
+    dependsOn(
+        tasks.ktlintCheck,
+        tasks.named("detektMain"),
+        tasks.named("detektTest"),
+        tasks.named("detektKonsistTest"),
+        tasks.named("detektIntegrationTest"),
+        detektScripts,
+        tasks.named("konsistTest"),
+    )
+}
+
+tasks.check {
+    dependsOn(kotlinLint)
+}
+
+tasks.withType<Detekt>().configureEach {
+    mustRunAfter(tasks.withType<KtLintFormatTask>())
+}
+
+// Set by the pre-commit hook: files listing the staged files to check (lintFiles) and, among them, the ones to format
+fun stagedFiles(property: String): Set<File>? = providers.gradleProperty(property).orNull?.let { listFile ->
+    file(listFile)
+        .readLines()
+        .filter(String::isNotBlank)
+        .map { file(it).canonicalFile }
+        .toSet()
+}
+
+fun onlyFiles(type: Class<out Task>, files: Set<File>) {
+    tasks.withType(type).configureEach {
+        (this as PatternFilterable).exclude { !it.isDirectory && it.file.canonicalFile !in files }
+    }
+}
+
+stagedFiles("lintFiles")?.let { lintFiles ->
+    val formatFiles = stagedFiles("formatFiles").orEmpty()
+    onlyFiles(KtLintFormatTask::class.java, formatFiles)
+    onlyFiles(KtLintCheckTask::class.java, lintFiles - formatFiles)
+    onlyFiles(Detekt::class.java, lintFiles)
+}
+
+if (providers.gradleProperty("lintFiles").isPresent ||
+    providers.gradleProperty("noLintReports").isPresent ||
+    providers.environmentVariable("CI").isPresent
+) {
+    tasks.withType<Detekt>().configureEach {
+        reports {
+            checkstyle.required = false
+            html.required = false
+            markdown.required = false
+            sarif.required = false
+        }
+    }
+}
+
+publishing {
+    publications {
+        create<MavenPublication>("fatJar") {
+            artifact(tasks.shadowJar) {
+                // Main artifact of the package, without the "-all" suffix of the fat jar
+                classifier = null
+            }
+        }
+    }
+    repositories {
+        // Only in GitLab CI: locally, there is no repository to publish to
+        System.getenv("CI_API_V4_URL")?.let { apiUrl ->
+            maven {
+                url = uri("$apiUrl/projects/${System.getenv("CI_PROJECT_ID")}/packages/maven")
+                credentials(HttpHeaderCredentials::class) {
+                    name = "Job-Token"
+                    value = System.getenv("CI_JOB_TOKEN")
+                }
+                authentication {
+                    create<HttpHeaderAuthentication>("header")
+                }
+            }
+        }
+    }
+}

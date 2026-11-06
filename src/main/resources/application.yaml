@@ -1,0 +1,15 @@
+ktor:
+  deployment:
+    host: "$HOST"
+    port: "$PORT"
+  application:
+    modules:
+      - fr.univnantes.iut.info.mici.server.ApplicationKt.module
+
+apiDocs:
+  enabled: "$API_DOCS_ENABLED:true"
+
+postgres:
+  url: "$DB_URL"
+  user: "$DB_USER"
+  password: "$DB_PASSWORD"

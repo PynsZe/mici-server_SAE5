@@ -1,0 +1,11 @@
+# LF for every text file, whatever the core.autocrlf setting of each clone
+* text=auto eol=lf
+
+# Shell scripts fail with CRLF: never left to the text detection
+.githooks/* text eol=lf
+*.sh text eol=lf
+
+# cmd.exe can misread batch scripts with LF line endings
+*.bat text eol=crlf
+
+*.jar binary
