@@ -54,22 +54,15 @@ dependencies {
     implementation(ktorLibs.server.core)
     implementation(ktorLibs.server.netty)
     implementation(ktorLibs.server.config.yaml)
-    implementation(ktorLibs.server.auth)
     implementation(ktorLibs.server.callId)
     implementation(ktorLibs.server.callLogging)
     implementation(ktorLibs.server.contentNegotiation)
-    implementation(ktorLibs.server.cors)
     implementation(ktorLibs.server.requestValidation)
     implementation(ktorLibs.server.resources)
-    implementation(ktorLibs.server.sessions)
     implementation(ktorLibs.server.statusPages)
     implementation(ktorLibs.server.routingOpenapi)
     implementation(ktorLibs.server.swagger)
     implementation(ktorLibs.serialization.kotlinx.json)
-
-    // Ktor client (used by OAuth)
-    implementation(ktorLibs.client.core)
-    implementation(ktorLibs.client.apache5)
 
     // Logging
     implementation(libs.logback.classic)
