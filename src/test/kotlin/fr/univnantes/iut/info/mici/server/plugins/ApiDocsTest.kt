@@ -18,7 +18,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ApiDocsTest {
@@ -42,7 +41,7 @@ class ApiDocsTest {
     private suspend fun ApplicationTestBuilder.specification(): JsonObject =
         Json.parseToJsonElement(client.get(SPECIFICATION_URL).bodyAsText()).jsonObject
 
-    // "GET /treatments" for each route of the routing tree of the application
+    // "GET /_health" for each route of the routing tree of the application
     private fun Application.declaredRoutes(): List<String> = routingRoot
         .descendants()
         .mapNotNull { route ->
@@ -194,7 +193,7 @@ class ApiDocsTest {
     @Test
     fun `the specification is served by default`() = withApplication {
         assertEquals(expected = HttpStatusCode.OK, actual = client.get(SWAGGER_URL).status)
-        assertFalse(specification()["paths"]?.jsonObject.isNullOrEmpty())
+        assertTrue("openapi" in specification())
     }
 
     private companion object {

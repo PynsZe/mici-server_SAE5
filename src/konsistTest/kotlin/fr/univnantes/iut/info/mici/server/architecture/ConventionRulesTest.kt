@@ -24,7 +24,6 @@ class ConventionRulesTest {
         productionScope
             .classes(includeNested = true, includeLocal = false)
             .filter { it.hasAnnotationWithName("$SERIALIZATION_LIBRARY.Serializable") }
-            .filterNot { it.fullyQualifiedName in Allowlist.serializableClassesOutsideApi }
             .assertTrue(
                 additionalMessage = ruleMessage(
                     number = "14",

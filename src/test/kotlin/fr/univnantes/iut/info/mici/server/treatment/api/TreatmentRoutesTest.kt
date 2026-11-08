@@ -1,6 +1,5 @@
 package fr.univnantes.iut.info.mici.server.treatment.api
 
-import fr.univnantes.iut.info.mici.server.plugins.configureRequestValidation
 import fr.univnantes.iut.info.mici.server.plugins.configureSerialization
 import fr.univnantes.iut.info.mici.server.plugins.configureStatusPages
 import fr.univnantes.iut.info.mici.server.treatment.application.CreateTreatment
@@ -17,6 +16,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.install
+import io.ktor.server.plugins.requestvalidation.RequestValidation
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
 import kotlin.test.Test
@@ -30,7 +31,7 @@ class TreatmentRoutesTest {
             application {
                 configureSerialization()
                 configureStatusPages()
-                configureRequestValidation()
+                install(RequestValidation) { treatmentValidation() }
                 routing {
                     val repository = InMemoryTreatmentRepository()
                     treatmentRoutes(

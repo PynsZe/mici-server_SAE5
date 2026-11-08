@@ -191,14 +191,9 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | [kotlinx.serialization](https://ktor.io/docs/server-serialization.html) | Convertit les objets Kotlin en JSON et inversement |
 | [Content Negotiation](https://ktor.io/docs/server-serialization.html) | Choisit automatiquement le format de réponse (JSON) selon la requête |
 | [Resources](https://ktor.io/docs/server-resources.html) | Routes typées, vérifiées à la compilation |
-| [Call Logging](https://ktor.io/docs/server-call-logging.html) | Écrit chaque requête reçue dans les logs |
 | [Call ID](https://ktor.io/docs/server-call-id.html) | Donne un identifiant à chaque requête pour la retrouver dans les logs |
 | [Status Pages](https://ktor.io/docs/server-status-pages.html) | Gère les erreurs (404, 500...) et les réponses associées |
 | [Request Validation](https://ktor.io/docs/server-request-validation.html) | Vérifie les données reçues avant de les traiter |
-| [Authentication](https://ktor.io/docs/server-auth.html) | Point d'entrée pour l'authentification |
-| [Authentication OAuth](https://ktor.io/docs/server-oauth.html) | Connexion via un fournisseur externe (Google) |
-| [Sessions](https://ktor.io/docs/server-sessions.html) | Garde des informations entre deux requêtes (cookie) |
-| [CORS](https://ktor.io/docs/server-cors.html) | Autorise un navigateur web à appeler le serveur depuis un autre domaine |
 | [OpenAPI](https://ktor.io/docs/openapi-spec-generation.html) | Génère la spécification OpenAPI à partir des routes, à la compilation |
 | [Swagger UI](https://ktor.io/docs/server-swagger-ui.html) | Sert la page de documentation de l'API et la spécification |
 
@@ -380,7 +375,7 @@ Pour vérifier : `./gradlew run`, puis ouvrir `http://localhost:8080/swagger`. O
 
 ## Architecture
 
-Le code est découpé en **tranches verticales** : une tranche par fonctionnalité métier, qui contient tout ce dont la fonctionnalité a besoin, de la route HTTP au stockage. Dans chaque tranche, le code est rangé en quatre couches, selon les principes du DDD (Domain-Driven Design). La tranche `treatment` sert de modèle.
+Le code est découpé en **tranches verticales** : une tranche par fonctionnalité métier, qui contient tout ce dont la fonctionnalité a besoin, de la route HTTP au stockage. Dans chaque tranche, le code est rangé en quatre couches, selon les principes du DDD (Domain-Driven Design). La tranche `treatment` sert de modèle : c'est une démonstration, qui n'est pas branchée (voir plus bas).
 
 ```
 src/main/kotlin/fr/univnantes/iut/info/mici/server/
@@ -390,10 +385,10 @@ src/main/kotlin/fr/univnantes/iut/info/mici/server/
 │   ├── RequestValidation.kt           branche la validation des requêtes de chaque tranche
 │   ├── Server.kt                      liste des plugins et des tranches, partagée par la production et les tests
 │   ├── Database.kt                    AppDatabase : pool de connexions, migrations Flyway, vérification de /_health
-│   └── Http.kt, Security.kt, StatusPages.kt, MySession.kt...
+│   └── ApiDocs.kt, Serialization.kt, StatusPages.kt...
 ├── shared/                        code commun à plusieurs tranches, dans les mêmes couches
 │   └── infrastructure/Transactions.kt  database.query { }, seul point d'ouverture des transactions
-└── treatment/                     une tranche
+└── treatment/                     une tranche de démonstration, non branchée
     ├── api/                           TreatmentRoutes.kt, TreatmentRequest.kt, TreatmentResponse.kt, TreatmentValidation.kt
     ├── application/                   CreateTreatment.kt, ListTreatments.kt
     ├── domain/                        Treatment.kt, TreatmentId.kt, TreatmentRepository.kt
@@ -419,9 +414,9 @@ api ──> application ──> domain <── infrastructure
 
 Hors tranches, il n'y a que le point d'entrée (`Application.kt`) et le dossier `plugins/`.
 
-**Le dossier `plugins/`** contient les réglages de Ktor : CORS, sessions, sérialisation JSON, gestion des erreurs, routage. Ce code ne correspond à aucune fonctionnalité métier, donc il n'a pas sa place dans une tranche : c'est pourquoi les règles des tranches et des couches ne s'appliquent pas à lui. C'est aussi lui qui assemble l'application : `plugins/Routing.kt` crée, pour chaque tranche, son repository et ses cas d'usage, puis branche ses routes. Ajouter une tranche, c'est donc écrire la tranche, puis ajouter son bloc de quelques lignes dans `Routing.kt` (voir [Ajouter une tranche](#ajouter-une-tranche)). Dans l'autre sens, aucune tranche n'importe `plugins/` (règle 16).
+**Le dossier `plugins/`** contient les réglages de Ktor : sérialisation JSON, gestion des erreurs, validation des requêtes, documentation de l'API, routage. Ce code ne correspond à aucune fonctionnalité métier, donc il n'a pas sa place dans une tranche : c'est pourquoi les règles des tranches et des couches ne s'appliquent pas à lui. C'est aussi lui qui assemble l'application : `plugins/Routing.kt` crée, pour chaque tranche, son repository et ses cas d'usage, puis branche ses routes. Ajouter une tranche, c'est donc écrire la tranche, puis ajouter son bloc de quelques lignes dans `Routing.kt` (voir [Ajouter une tranche](#ajouter-une-tranche)). Dans l'autre sens, aucune tranche n'importe `plugins/` (règle 16).
 
-Le repository de `treatment` est en mémoire, de façon **temporaire** : les données sont perdues à chaque redémarrage. Il sera remplacé par une implémentation Exposed quand la base sera branchée (ticket séparé). Seul `InMemoryTreatmentRepository` changera : le domaine, les cas d'usage et l'api resteront tels quels.
+**La tranche `treatment` est une démonstration de l'architecture.** `plugins/Routing.kt` et `plugins/RequestValidation.kt` ne la branchent pas : `/treatments` répond 404 et le serveur ne garde aucun traitement. Seuls ses tests la montent. Elle ne doit jamais être branchée, ni sur le routage ni sur la base : le serveur ne reçoit aucune donnée de santé (CDC, « Objectifs exclus »). Elle sera remplacée par la tranche `catalog` dans le premier ticket de code du catalogue (voir mici_server#29).
 
 ### Règles vérifiées
 
@@ -466,7 +461,6 @@ Les exceptions sont toutes dans `src/konsistTest/kotlin/fr/univnantes/iut/info/m
 
 - `Application.kt` et le package `plugins` sont hors tranches (règle 1) ;
 - `plugins` déclare le plugin de routage et la route `/_health` (règle 13) ;
-- `plugins.MySession`, classe de session du plugin Sessions, est `@Serializable` hors `api` (règle 14) ;
 - `plugins` ouvre le pool de connexions et applique les migrations (règle 17).
 
 Pour ajouter une exception : ajouter l'élément dans la liste de la règle concernée, avec un commentaire d'une ligne qui donne la raison, et le justifier dans la merge request. Avant cela, vérifier qu'aucune réorganisation du code ne suffit.
@@ -526,7 +520,7 @@ Exemple pour une tranche `catalog` (le référentiel des médicaments), sur le m
 6. **Documenter les routes** : au-dessus de chaque route, un résumé, `OperationId:` (le nom du cas d'usage), `Tag: catalog` et une ligne `Response:` par code d'erreur (voir [Documenter une route](#documenter-une-route)).
 7. **Branchement** :
    - si la tranche valide des requêtes, dans `plugins/RequestValidation.kt`, appeler `catalogValidation()` ;
-   - dans `plugins/Routing.kt`, ajouter un bloc sur le modèle de celui de `treatment`. `configureRouting(database)` reçoit un `AppDatabase`, le repository seulement `database.exposed` :
+   - dans `plugins/Routing.kt`, après la route `/_health`, ajouter le bloc de la tranche. `configureRouting(database)` reçoit un `AppDatabase`, le repository seulement `database.exposed` :
 
      ```kotlin
      val drugRepository = ExposedDrugRepository(database.exposed)
@@ -551,14 +545,14 @@ Dans `application/` de la tranche, créer une classe nommée par l'action (`Dele
 
 ### Tester une route
 
-Les tests de route utilisent `testApplication` de Ktor. Ils installent les plugins dont les routes ont besoin (`configureSerialization`, `configureStatusPages`, `configureRequestValidation`), montent la tranche comme `plugins/Routing.kt`, et créent un client JSON :
+Les tests de route utilisent `testApplication` de Ktor. Ils installent les plugins dont les routes ont besoin (`configureSerialization`, `configureStatusPages`, `configureRequestValidation`), montent la tranche comme `plugins/Routing.kt`, et créent un client JSON. `treatment` n'étant pas branchée, `configureRequestValidation` ne la valide pas : son test installe lui-même sa validation.
 
 ```kotlin
 testApplication {
     application {
         configureSerialization()
         configureStatusPages()
-        configureRequestValidation()
+        install(RequestValidation) { treatmentValidation() }
         routing {
             val repository = InMemoryTreatmentRepository()
             treatmentRoutes(

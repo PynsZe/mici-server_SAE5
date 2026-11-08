@@ -1,9 +1,5 @@
 package fr.univnantes.iut.info.mici.server.plugins
 
-import fr.univnantes.iut.info.mici.server.treatment.api.treatmentRoutes
-import fr.univnantes.iut.info.mici.server.treatment.application.CreateTreatment
-import fr.univnantes.iut.info.mici.server.treatment.application.ListTreatments
-import fr.univnantes.iut.info.mici.server.treatment.infrastructure.InMemoryTreatmentRepository
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.response.respondText
@@ -20,11 +16,5 @@ fun Application.configureRouting(database: AppDatabase) {
                 call.respondText(text = "Database unreachable", status = HttpStatusCode.ServiceUnavailable)
             }
         }
-
-        val treatmentRepository = InMemoryTreatmentRepository()
-        treatmentRoutes(
-            createTreatment = CreateTreatment(treatmentRepository),
-            listTreatments = ListTreatments(treatmentRepository),
-        )
     }
 }
