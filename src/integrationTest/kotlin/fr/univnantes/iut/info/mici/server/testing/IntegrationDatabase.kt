@@ -9,7 +9,9 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 object IntegrationDatabase {
-    private val url = System.getenv("TEST_DB_URL") ?: "jdbc:postgresql://localhost:5433/mici_test"
+    private val schema = "test_${ProcessHandle.current().pid()}"
+    private val baseUrl = System.getenv("TEST_DB_URL") ?: "jdbc:postgresql://localhost:5433/mici_test"
+    private val url = "$baseUrl?currentSchema=$schema"
     private val user = System.getenv("TEST_DB_USER") ?: "mici_test"
     private val password = System.getenv("TEST_DB_PASSWORD") ?: "mici_test"
 
@@ -30,6 +32,7 @@ object IntegrationDatabase {
     fun flyway(): Flyway = Flyway
         .configure()
         .dataSource(url, user, password)
+        .schemas(schema)
         .locations("classpath:db/migration")
         .cleanDisabled(false)
         .load()
