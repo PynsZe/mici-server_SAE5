@@ -7,6 +7,11 @@ Plus c'est précis, plus c'est rapide à corriger.
 <!-- Le bug en une phrase.
 ex : la notification de 8h ne s'affiche pas -->
 
+## Constat
+<!-- Ce qui existe aujourd'hui, avec le fichier et la ligne, ou la section du CDC.
+Si une information manque, l'écrire : « Information manquante : ... ».
+ex : le rappel est planifié une seule fois, jamais après un redémarrage du téléphone -->
+
 ## Pour reproduire
 1. 
 2. 
@@ -29,6 +34,9 @@ ex : la notification de 8h ne s'affiche pas -->
 
 ## Captures / logs
 <!-- Mettre les logs entre ``` (à supprimer si rien) -->
+
+## Liens
+<!-- Tickets liés, docs, captures... (à supprimer si rien) -->
 
 <!--
 Pour choisir la priorité (avec le PO) :

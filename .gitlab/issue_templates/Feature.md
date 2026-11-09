@@ -8,6 +8,12 @@ Si c'est trop gros pour un sprint, découper en plusieurs tickets.
 <!-- ex : En tant que patient, je veux recevoir un rappel à l'heure de ma prise
 afin de ne pas oublier mon traitement. -->
 
+## Constat
+<!-- Ce qui existe aujourd'hui, avec le fichier et la ligne, ou la section du CDC.
+Si une information manque, l'écrire : « Information manquante : ... ».
+ex : le traitement est enregistré, mais aucun rappel n'est planifié.
+Information manquante : l'heure du rappel quand le patient n'en choisit pas -->
+
 ## Critères d'acceptation
 - [ ] 
 - [ ] 
@@ -26,6 +32,9 @@ ex : pas de rappel par SMS (à supprimer si rien) -->
 
 ## Maquettes / notes
 <!-- Liens vers les maquettes, captures, questions en suspens (à supprimer si rien) -->
+
+## Liens
+<!-- Tickets liés, docs, captures... (à supprimer si rien) -->
 
 ## Prêt pour le sprint ?
 <!-- À vérifier par le PO avant de mettre la story dans un sprint -->

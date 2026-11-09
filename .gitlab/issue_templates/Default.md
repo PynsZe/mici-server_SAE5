@@ -8,6 +8,11 @@ Pour une fonctionnalité ou un bug, choisir Feature ou Bug dans "Choisir un mod�
 <!-- Ce qu'on veut obtenir, en une phrase.
 ex : avoir des modèles de tickets dans les 3 dépôts -->
 
+## Constat
+<!-- Ce qui existe aujourd'hui, avec le fichier et la ligne, ou la section du CDC.
+Si une information manque, l'écrire : « Information manquante : ... ».
+ex : aucun des 3 dépôts n'a de dossier .gitlab/issue_templates/ -->
+
 ## Tâches
 - [ ] 
 <!-- ex :
