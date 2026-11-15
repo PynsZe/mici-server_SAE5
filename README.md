@@ -59,7 +59,7 @@ Pour arrêter la base : `docker compose down`.
 | `./gradlew run` | Lance le serveur avec les variables de `.env` (la base doit déjà tourner) ; documentation de l'API sur `http://localhost:8080/swagger` |
 | `./gradlew integrationTest` | Tests d'intégration, sur la base `postgres-test` (voir [Base de données](#base-de-données)) |
 | `./gradlew konsistTest` | Vérifie les règles d'architecture (voir [Architecture](#architecture)) |
-| `./gradlew pitest` | Tests de mutation (rapport dans `build/reports/pitest/index.html`) |
+| `./gradlew pitest` | Tests de mutation, avec les tests unitaires et d'intégration : demande la base `postgres-test` (voir [Tests de mutation](#tests-de-mutation)) ; rapport dans `build/reports/pitest/index.html` |
 | `./gradlew buildFatJar` | Construit le jar autonome, avec toutes ses dépendances (`build/libs/mici-server-all.jar`) |
 
 ## Qualité du code
@@ -129,7 +129,7 @@ Les jobs `commit-lint`, `secret-detection` et `lint`, et le modèle `.mici-gradl
 | `build` | `build` | Le projet et les tests compilent |
 | `test` | `test` | Les tests JUnit passent ; mesure aussi la couverture de code (JaCoCo) |
 | `test` | `integration-test` | Les tests d'intégration passent, sur un PostgreSQL démarré comme service du job |
-| `test` | `mutation` | La qualité des tests, avec les tests de mutation (PIT) |
+| `test` | `mutation` | La qualité des tests, avec les tests de mutation (PIT) : échoue sous les seuils, voir [Tests de mutation](#tests-de-mutation) |
 
 Les jobs Gradle ne tournent pas quand une merge request ne modifie que la documentation. Pour obtenir les mêmes résultats en local, voir les commandes Gradle ci-dessus.
 
@@ -142,6 +142,35 @@ Sur une merge request vers `main`, le job `main-source-check` vérifie le nom ex
 - **Couverture** : le pourcentage de lignes couvertes par les tests est affiché sous le pipeline.
 - **Spécification OpenAPI** : `build/openapi/openapi.json`, dans les artefacts du job `test` (voir [Documentation de l'API](#documentation-de-lapi)).
 - **Rapport PIT** : le lien « Rapport PIT », dans les artefacts exposés, ouvre le rapport des mutations.
+
+### Tests de mutation
+
+PIT modifie le code (chaque modification est un mutant) et relance les tests unitaires et d'intégration sur chaque mutant : un mutant qu'aucun test ne fait échouer révèle un test manquant. Les classes de `plugins/` ne sont pas mutées.
+
+```bash
+docker compose up -d postgres-test
+./gradlew pitest
+```
+
+Le rapport est dans `build/reports/pitest/index.html`. Si `postgres-test` est éteint, la tâche échoue avant toute mutation : PIT refuse de muter quand des tests échouent déjà.
+
+| Seuil | Valeur | Mesure de départ (09/11/2026, `dev`) |
+|---|---|---|
+| `mutationThreshold` : score de mutation, mutants tués sur tous les mutants | 60 % | 62,3 % (48 sur 77) |
+| `testStrengthThreshold` : force des tests, mutants tués sur les mutants exécutés par au moins un test | 70 % | 75,0 % (48 sur 64) |
+
+Sous un seuil, `./gradlew pitest` échoue (`Mutation score of <score> is below threshold of 60`), comme le job `mutation` et donc le pipeline de la merge request. Les seuils sont dans le bloc `pitest` de `build.gradle.kts`.
+
+La plupart des mutants qui survivent viennent du code généré par Kotlin (sérialiseurs, coroutines) ou inliné par Ktor : ils ne révèlent aucun test manquant, mais ils comptent dans le score.
+
+Pour changer un seuil :
+
+- un seuil vaut le multiple de 5 juste en dessous de la valeur mesurée par `./gradlew pitest` ;
+- il monte quand les tests progressent ;
+- il ne baisse qu'avec la raison écrite dans la merge request ;
+- quand la tranche `catalog` remplacera `treatment` (mici_server#29), refaire la mesure et régler les deux seuils sur les nouvelles valeurs : aujourd'hui, presque tous les mutants viennent de `treatment`.
+
+PIT lance au plus 8 processus en parallèle : chacun peut ouvrir 12 connexions à `postgres-test` (pool Hikari de 10, Flyway, `/_health`), et PostgreSQL en accepte 100. Pour en lancer plus, il faut d'abord augmenter `max_connections` de PostgreSQL ou réduire le pool.
 
 ## Versions et releases
 
@@ -191,14 +220,9 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | [kotlinx.serialization](https://ktor.io/docs/server-serialization.html) | Convertit les objets Kotlin en JSON et inversement |
 | [Content Negotiation](https://ktor.io/docs/server-serialization.html) | Choisit automatiquement le format de réponse (JSON) selon la requête |
 | [Resources](https://ktor.io/docs/server-resources.html) | Routes typées, vérifiées à la compilation |
-| [Call Logging](https://ktor.io/docs/server-call-logging.html) | Écrit chaque requête reçue dans les logs |
 | [Call ID](https://ktor.io/docs/server-call-id.html) | Donne un identifiant à chaque requête pour la retrouver dans les logs |
 | [Status Pages](https://ktor.io/docs/server-status-pages.html) | Gère les erreurs (404, 500...) et les réponses associées |
 | [Request Validation](https://ktor.io/docs/server-request-validation.html) | Vérifie les données reçues avant de les traiter |
-| [Authentication](https://ktor.io/docs/server-auth.html) | Point d'entrée pour l'authentification |
-| [Authentication OAuth](https://ktor.io/docs/server-oauth.html) | Connexion via un fournisseur externe (Google) |
-| [Sessions](https://ktor.io/docs/server-sessions.html) | Garde des informations entre deux requêtes (cookie) |
-| [CORS](https://ktor.io/docs/server-cors.html) | Autorise un navigateur web à appeler le serveur depuis un autre domaine |
 | [OpenAPI](https://ktor.io/docs/openapi-spec-generation.html) | Génère la spécification OpenAPI à partir des routes, à la compilation |
 | [Swagger UI](https://ktor.io/docs/server-swagger-ui.html) | Sert la page de documentation de l'API et la spécification |
 
@@ -278,16 +302,16 @@ Les migrations sont des scripts SQL dans `src/main/resources/db/migration`, appl
 
 ### Lancer les tests d'intégration
 
-Les tests d'intégration (`src/integrationTest`) tournent sur une vraie base, séparée de celle de développement : `postgres-test`, sur le port 5433, en mémoire, vidée avant chaque test.
+Les tests d'intégration (`src/integrationTest`) tournent sur une vraie base, séparée de celle de développement : `postgres-test`, sur le port 5433, en mémoire, vidée avant chaque test. Chaque JVM de test travaille dans son propre schéma (`test_<pid>`) : les processus parallèles de PIT ne vident jamais les tables d'un autre. Ces schémas restent jusqu'à l'arrêt de `postgres-test`.
 
 ```bash
 docker compose up -d postgres-test
 ./gradlew integrationTest
 ```
 
-- Ils ne sont lancés ni par `./gradlew test` ou `build`, ni par les hooks : tout le reste fonctionne sans base. Les tests unitaires reçoivent une base injoignable (`unreachableDatabase()`), qu'ils ne contactent jamais, sauf pour vérifier le `503` de `/_health`.
+- Ils ne sont lancés ni par `./gradlew test` ou `build`, ni par les hooks : tout le reste fonctionne sans base, sauf `./gradlew pitest` (voir [Tests de mutation](#tests-de-mutation)). Les tests unitaires reçoivent une base injoignable (`unreachableDatabase()`), qu'ils ne contactent jamais, sauf pour vérifier le `503` de `/_health`.
 - Ils vérifient que les migrations s'appliquent et se valident sur une base vide, que le serveur démarre avec sa base (`/_health` répond 200), et que `query` s'exécute hors du thread appelant.
-- Dans le pipeline, le job `integration-test` les lance avec un PostgreSQL démarré comme service du job.
+- Dans le pipeline, les jobs `integration-test` et `mutation` les lancent avec un PostgreSQL démarré comme service du job (job caché `.postgres-test` de `.gitlab-ci.yml`).
 - `TEST_DB_URL`, `TEST_DB_USER` et `TEST_DB_PASSWORD` sont à définir seulement en CI ; en local, les valeurs par défaut visent `postgres-test`. Ne jamais les faire pointer vers la base de développement : chaque test l'effacerait.
 - Si `postgres-test` est éteint, les tests échouent avec `Cannot reach the test database at ... Is postgres-test started? docker compose up -d postgres-test`. Pour l'arrêter : `docker compose --profile test down` (un simple `docker compose down` ne l'arrête pas).
 
@@ -380,7 +404,7 @@ Pour vérifier : `./gradlew run`, puis ouvrir `http://localhost:8080/swagger`. O
 
 ## Architecture
 
-Le code est découpé en **tranches verticales** : une tranche par fonctionnalité métier, qui contient tout ce dont la fonctionnalité a besoin, de la route HTTP au stockage. Dans chaque tranche, le code est rangé en quatre couches, selon les principes du DDD (Domain-Driven Design). La tranche `treatment` sert de modèle.
+Le code est découpé en **tranches verticales** : une tranche par fonctionnalité métier, qui contient tout ce dont la fonctionnalité a besoin, de la route HTTP au stockage. Dans chaque tranche, le code est rangé en quatre couches, selon les principes du DDD (Domain-Driven Design). La tranche `treatment` sert de modèle : c'est une démonstration, qui n'est pas branchée (voir plus bas).
 
 ```
 src/main/kotlin/fr/univnantes/iut/info/mici/server/
@@ -390,10 +414,10 @@ src/main/kotlin/fr/univnantes/iut/info/mici/server/
 │   ├── RequestValidation.kt           branche la validation des requêtes de chaque tranche
 │   ├── Server.kt                      liste des plugins et des tranches, partagée par la production et les tests
 │   ├── Database.kt                    AppDatabase : pool de connexions, migrations Flyway, vérification de /_health
-│   └── Http.kt, Security.kt, StatusPages.kt, MySession.kt...
+│   └── ApiDocs.kt, Serialization.kt, StatusPages.kt...
 ├── shared/                        code commun à plusieurs tranches, dans les mêmes couches
 │   └── infrastructure/Transactions.kt  database.query { }, seul point d'ouverture des transactions
-└── treatment/                     une tranche
+└── treatment/                     une tranche de démonstration, non branchée
     ├── api/                           TreatmentRoutes.kt, TreatmentRequest.kt, TreatmentResponse.kt, TreatmentValidation.kt
     ├── application/                   CreateTreatment.kt, ListTreatments.kt
     ├── domain/                        Treatment.kt, TreatmentId.kt, TreatmentRepository.kt
@@ -419,9 +443,9 @@ api ──> application ──> domain <── infrastructure
 
 Hors tranches, il n'y a que le point d'entrée (`Application.kt`) et le dossier `plugins/`.
 
-**Le dossier `plugins/`** contient les réglages de Ktor : CORS, sessions, sérialisation JSON, gestion des erreurs, routage. Ce code ne correspond à aucune fonctionnalité métier, donc il n'a pas sa place dans une tranche : c'est pourquoi les règles des tranches et des couches ne s'appliquent pas à lui. C'est aussi lui qui assemble l'application : `plugins/Routing.kt` crée, pour chaque tranche, son repository et ses cas d'usage, puis branche ses routes. Ajouter une tranche, c'est donc écrire la tranche, puis ajouter son bloc de quelques lignes dans `Routing.kt` (voir [Ajouter une tranche](#ajouter-une-tranche)). Dans l'autre sens, aucune tranche n'importe `plugins/` (règle 16).
+**Le dossier `plugins/`** contient les réglages de Ktor : sérialisation JSON, gestion des erreurs, validation des requêtes, documentation de l'API, routage. Ce code ne correspond à aucune fonctionnalité métier, donc il n'a pas sa place dans une tranche : c'est pourquoi les règles des tranches et des couches ne s'appliquent pas à lui. C'est aussi lui qui assemble l'application : `plugins/Routing.kt` crée, pour chaque tranche, son repository et ses cas d'usage, puis branche ses routes. Ajouter une tranche, c'est donc écrire la tranche, puis ajouter son bloc de quelques lignes dans `Routing.kt` (voir [Ajouter une tranche](#ajouter-une-tranche)). Dans l'autre sens, aucune tranche n'importe `plugins/` (règle 16).
 
-Le repository de `treatment` est en mémoire, de façon **temporaire** : les données sont perdues à chaque redémarrage. Il sera remplacé par une implémentation Exposed quand la base sera branchée (ticket séparé). Seul `InMemoryTreatmentRepository` changera : le domaine, les cas d'usage et l'api resteront tels quels.
+**La tranche `treatment` est une démonstration de l'architecture.** `plugins/Routing.kt` et `plugins/RequestValidation.kt` ne la branchent pas : `/treatments` répond 404 et le serveur ne garde aucun traitement. Seuls ses tests la montent. Elle ne doit jamais être branchée, ni sur le routage ni sur la base : le serveur ne reçoit aucune donnée de santé (CDC, « Objectifs exclus »). Elle sera remplacée par la tranche `catalog` dans le premier ticket de code du catalogue (voir mici_server#29).
 
 ### Règles vérifiées
 
@@ -466,7 +490,6 @@ Les exceptions sont toutes dans `src/konsistTest/kotlin/fr/univnantes/iut/info/m
 
 - `Application.kt` et le package `plugins` sont hors tranches (règle 1) ;
 - `plugins` déclare le plugin de routage et la route `/_health` (règle 13) ;
-- `plugins.MySession`, classe de session du plugin Sessions, est `@Serializable` hors `api` (règle 14) ;
 - `plugins` ouvre le pool de connexions et applique les migrations (règle 17).
 
 Pour ajouter une exception : ajouter l'élément dans la liste de la règle concernée, avec un commentaire d'une ligne qui donne la raison, et le justifier dans la merge request. Avant cela, vérifier qu'aucune réorganisation du code ne suffit.
@@ -526,7 +549,7 @@ Exemple pour une tranche `catalog` (le référentiel des médicaments), sur le m
 6. **Documenter les routes** : au-dessus de chaque route, un résumé, `OperationId:` (le nom du cas d'usage), `Tag: catalog` et une ligne `Response:` par code d'erreur (voir [Documenter une route](#documenter-une-route)).
 7. **Branchement** :
    - si la tranche valide des requêtes, dans `plugins/RequestValidation.kt`, appeler `catalogValidation()` ;
-   - dans `plugins/Routing.kt`, ajouter un bloc sur le modèle de celui de `treatment`. `configureRouting(database)` reçoit un `AppDatabase`, le repository seulement `database.exposed` :
+   - dans `plugins/Routing.kt`, après la route `/_health`, ajouter le bloc de la tranche. `configureRouting(database)` reçoit un `AppDatabase`, le repository seulement `database.exposed` :
 
      ```kotlin
      val drugRepository = ExposedDrugRepository(database.exposed)
@@ -551,14 +574,14 @@ Dans `application/` de la tranche, créer une classe nommée par l'action (`Dele
 
 ### Tester une route
 
-Les tests de route utilisent `testApplication` de Ktor. Ils installent les plugins dont les routes ont besoin (`configureSerialization`, `configureStatusPages`, `configureRequestValidation`), montent la tranche comme `plugins/Routing.kt`, et créent un client JSON :
+Les tests de route utilisent `testApplication` de Ktor. Ils installent les plugins dont les routes ont besoin (`configureSerialization`, `configureStatusPages`, `configureRequestValidation`), montent la tranche comme `plugins/Routing.kt`, et créent un client JSON. `treatment` n'étant pas branchée, `configureRequestValidation` ne la valide pas : son test installe lui-même sa validation.
 
 ```kotlin
 testApplication {
     application {
         configureSerialization()
         configureStatusPages()
-        configureRequestValidation()
+        install(RequestValidation) { treatmentValidation() }
         routing {
             val repository = InMemoryTreatmentRepository()
             treatmentRoutes(

@@ -54,22 +54,15 @@ dependencies {
     implementation(ktorLibs.server.core)
     implementation(ktorLibs.server.netty)
     implementation(ktorLibs.server.config.yaml)
-    implementation(ktorLibs.server.auth)
     implementation(ktorLibs.server.callId)
     implementation(ktorLibs.server.callLogging)
     implementation(ktorLibs.server.contentNegotiation)
-    implementation(ktorLibs.server.cors)
     implementation(ktorLibs.server.requestValidation)
     implementation(ktorLibs.server.resources)
-    implementation(ktorLibs.server.sessions)
     implementation(ktorLibs.server.statusPages)
     implementation(ktorLibs.server.routingOpenapi)
     implementation(ktorLibs.server.swagger)
     implementation(ktorLibs.serialization.kotlinx.json)
-
-    // Ktor client (used by OAuth)
-    implementation(ktorLibs.client.core)
-    implementation(ktorLibs.client.apache5)
 
     // Logging
     implementation(libs.logback.classic)
@@ -192,6 +185,9 @@ pitest {
     targetClasses.set(setOf("fr.univnantes.iut.info.mici.server.*"))
     targetTests.set(setOf("fr.univnantes.iut.info.mici.server.*"))
 
+    // The integration tests also kill mutants: ./gradlew pitest needs postgres-test, like ./gradlew integrationTest
+    testSourceSets.set(listOf(sourceSets.test.get(), sourceSets.getByName("integrationTest")))
+
     // Ktor configuration has no business logic worth mutating
     excludedClasses.set(setOf("fr.univnantes.iut.info.mici.server.plugins.*"))
 
@@ -207,12 +203,15 @@ pitest {
     // Only re-analyse what changed since the last run
     enableDefaultIncrementalAnalysis.set(true)
 
-    threads.set(Runtime.getRuntime().availableProcessors())
+    threads.set(minOf(Runtime.getRuntime().availableProcessors(), 8))
     outputFormats.set(setOf("HTML", "XML"))
     timestampedReports.set(false)
 
     // Do not fail while there is no business logic to mutate yet
     failWhenNoMutations.set(false)
+
+    mutationThreshold.set(60)
+    testStrengthThreshold.set(70)
 }
 
 // Code style, rules in .editorconfig: ./gradlew ktlintCheck, fixed by ./gradlew ktlintFormat
