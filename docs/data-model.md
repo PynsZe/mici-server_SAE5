@@ -1,18 +1,18 @@
 # Modèle de données du serveur
 
-Ce document décrit les données que le serveur garde : ce qui existe et ce qui est prévu.
+Ce document décrit les données que le serveur gardera : ce qui sera créé en premier et ce qui est prévu ensuite.
 
 ## Où vivent les données
 
-Le serveur ne stocke que le catalogue public des médicaments (source initiale : BDPM), dans PostgreSQL 16. Il ne contient aucune donnée de santé et aucun compte (QO-1, décision provisoire). Le client ne garde qu'un code CIS par traitement.
+Le serveur ne stocke que le catalogue public des médicaments (source initiale : BDPM), dans PostgreSQL 18. Il ne contient aucune donnée de santé et aucun compte (QO-1, décision provisoire). Le client ne garde qu'un code CIS par traitement.
 
-Le serveur ne reçoit jamais de donnée de santé. Il reçoit en revanche les termes de recherche et les codes CIS que le client lui demande : le catalogue n'est pas téléchargé en local (QO-3, option b). C'est pourquoi les routes de recherche ne sont pas journalisées.
+Le serveur ne stocke aucune donnée de santé. La façon dont le client interroge le catalogue est décidée dans mici_server#29 « Define the medication catalog API » (QO-3). Si l'option (b) est retenue, le client enverra ses recherches au serveur : les routes de recherche ne devront alors pas être journalisées.
 
-Le schéma appartient à Flyway (`V001__init_catalogue.sql`). Les tables du catalogue sont remplies par un import depuis la source, jamais par le client. Une table de traçabilité (`catalogue_import`) donne la date de mise à jour de la source, que l'application doit afficher.
+Le schéma sera créé par la migration Flyway `V001__init_catalogue.sql`, dans un prochain ticket. Les tables du catalogue seront remplies par un import depuis la source, jamais par le client. Une table de traçabilité (`catalogue_import`) donnera la date de mise à jour de la source, que l'application doit afficher.
 
 ## Diagramme
 
-Les liens en pointillés concernent des tables créées mais laissées vides, faute de source fiable pour l'instant.
+Le diagramme est simplifié : toutes les colonnes sont décrites dans le texte. Les liens en pointillés concernent des tables qui resteront vides au début, faute de source fiable pour l'instant.
 
 ```mermaid
 erDiagram
@@ -92,9 +92,9 @@ erDiagram
     SUBSTANCE ||..o{ INTERACTION : "substance B"
 ```
 
-## Tables actuelles
+## Tables à créer
 
-Le schéma complet est dans la migration `V001__init_catalogue.sql`, qui reste la source de vérité. Ci-dessous, ce que chaque table représente et les choix qui ne se lisent pas dans le SQL.
+Le schéma complet sera écrit dans la migration `V001__init_catalogue.sql`, qui deviendra la source de vérité. Ci-dessous, ce que chaque table représentera et les choix qui ne se liront pas dans le SQL.
 
 **`catalogue_import`** : une ligne par import du catalogue.
 
@@ -103,7 +103,7 @@ Le schéma complet est dans la migration `V001__init_catalogue.sql`, qui reste l
 
 **`medicinal_product`** : une spécialité, identifiée par son code CIS.
 
-- `cis_code` : identifiant officiel, unique, uniquement des chiffres. `id` reste un `BIGSERIAL` technique.
+- `cis_code` : identifiant officiel, unique, de 8 chiffres. `id` reste un `BIGSERIAL` technique.
 - `authorization_status` et `marketing_status` : valeurs stockées telles que publiées par la source, sans normalisation.
 - `last_seen_import_id` et `withdrawn_at` : l'import ne supprime jamais de ligne. Un médicament que la source ne publie plus est marqué avec `withdrawn_at`. L'alerte « médicament retiré » (CDC 2.5) pourra donc s'appuyer dessus sans migration.
 - Un index trigramme sur le nom (sans accent ni casse) sert la recherche et l'autocomplétion.
@@ -126,9 +126,9 @@ Le schéma complet est dans la migration `V001__init_catalogue.sql`, qui reste l
 
 - `generic_type` : de 0 à 4 (0 = princeps, 1 = générique, les autres valeurs sont à confirmer avec les fichiers réels).
 
-**`excipient`** et **`product_excipient`** : vides. Elles existent pour gérer les intolérances aux excipients (CDC 2.5). La composition de la source ne les liste probablement pas : à vérifier.
+**`excipient`** et **`product_excipient`** : vides au début. Elles serviront à gérer les intolérances aux excipients (CDC 2.5). La composition de la source ne les liste probablement pas : à vérifier.
 
-**`interaction`** : vide, tant qu'aucune source fiable n'est identifiée (QO-2).
+**`interaction`** : restera vide tant qu'aucune source fiable n'est identifiée (QO-2).
 
 - Une paire de substances est stockée dans un ordre fixe (`substance_a_id < substance_b_id`) : l'import doit ordonner les identifiants, ce qui évite les doublons (a, b) et (b, a).
 - `severity` : `contraindicated`, `not_recommended`, `precaution` ou `consider`. Ces niveaux reprennent ceux du thésaurus de l'ANSM et seront revus selon la source retenue.
@@ -140,6 +140,8 @@ Le schéma complet est dans la migration `V001__init_catalogue.sql`, qui reste l
 |---|---|---|
 | Identifiant | `BIGSERIAL` | clé technique, interne au serveur |
 | Code officiel | `TEXT` + `UNIQUE` | `cis_code`, `cip13`, `substance_code`, `group_code` |
+| Code CIS | `TEXT` + `CHECK (cis_code ~ '^[0-9]{8}$')` | 8 chiffres |
+| Code CIP13 | `TEXT` + `CHECK (cip13 ~ '^[0-9]{13}$')` | 13 chiffres |
 | Date | `DATE` | `AAAA-MM-JJ` |
 | Instant | `TIMESTAMPTZ` | UTC |
 | Prix | `NUMERIC(10, 2)` | euros |
@@ -147,18 +149,18 @@ Le schéma complet est dans la migration `V001__init_catalogue.sql`, qui reste l
 | Statut de la source | `TEXT` | valeur brute de la source, sans `CHECK` |
 | Recherche | index GIN `pg_trgm` | sur `immutable_unaccent(lower(name))` |
 
-Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_at`, mis à jour par un trigger (`set_updated_at()`, défini une seule fois dans V001). Les noms de tables et de colonnes sont en anglais, en snake_case. Une clé étrangère n'a jamais `ON DELETE CASCADE` : l'import ne supprime rien.
+Toutes les tables auront `created_at`, et celles qui peuvent changer auront `updated_at`, mis à jour par un trigger (`set_updated_at()`, défini une seule fois dans V001). Les noms de tables et de colonnes sont en anglais, en snake_case. Une clé étrangère n'a jamais `ON DELETE CASCADE` : l'import ne supprime rien.
 
 ## Évolutions prévues
 
 | Entité | Champs | Pourquoi |
 |---|---|---|
-| Interaction | remplir la table, avec une source fiable | QO-2 : décision provisoire (a) en v1, la table est prête pour la suite |
+| Interaction | remplir la table, avec une source fiable | QO-2 : décision provisoire (a) en v1, la table sera prête pour la suite |
 | Excipient | remplir les deux tables | selon le spike : la source les fournit-elle ? |
 | Spécialité | informations importantes, disponibilité et ruptures | QO-5 : distinguer retrait définitif et rupture temporaire |
 | Source du catalogue | importer depuis Info Médicament (data.gouv) à la place de la BDPM | la BDPM devient Info Médicament en janvier 2027 |
 
-Chaque ajout passera par une migration Flyway (`V002__xxx.sql`, etc.). Une migration appliquée n'est jamais modifiée. L'import est isolé derrière une interface (`CatalogueSource`) : changer de source ne devrait pas changer le schéma, tant que les codes CIS et CIP restent les mêmes.
+Chaque ajout passera par une migration Flyway (`V002__xxx.sql`, etc.). Une migration appliquée n'est jamais modifiée. L'import sera isolé derrière une interface (`CatalogueSource`) : changer de source ne devrait pas changer le schéma, tant que les codes CIS et CIP restent les mêmes.
 
 ## Questions ouvertes
 
@@ -170,9 +172,9 @@ Prioritaires :
 
 Autres :
 
-4. Format du code CIS à confirmer avec mici_server#23 : la contrainte actuelle accepte tout code uniquement numérique.
-5. Valeurs réelles de `authorization_status` et `marketing_status` : à lister au spike pour décider d'un `CHECK` ou d'une normalisation.
-6. Valeurs de `generic_type` : 0 à 4 sont à confirmer.
-7. Format des nouveaux fichiers d'Info Médicament : l'import actuel en dépend.
+4. Valeurs réelles de `authorization_status` et `marketing_status` : à lister au spike pour décider d'un `CHECK` ou d'une normalisation.
+5. Valeurs de `generic_type` : 0 à 4 sont à confirmer.
+6. Format des nouveaux fichiers d'Info Médicament : l'import en dépendra.
+7. Sources à ajouter pour ces deux dates : la BDPM devient Info Médicament en janvier 2027, et le thésaurus de l'ANSM disparaît en juin 2027.
 
-Décidé : les colonnes de la source que l'application n'utilise pas aujourd'hui (`cip7`, `link_number`, `dispensing_fee_eur`, `sort_order`, etc.) sont conservées dans V001, leur impact est faible. L'import ne supprime jamais de ligne.
+Décidé : les colonnes de la source que l'application n'utilise pas aujourd'hui (`cip7`, `link_number`, `dispensing_fee_eur`, `sort_order`, etc.) seront conservées dans V001, leur impact est faible. L'import ne supprime jamais de ligne.
