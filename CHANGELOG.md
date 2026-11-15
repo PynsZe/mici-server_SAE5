@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.0 (2026-11-15)
+
+Jalon : [Sprint 2](https://gitlab.univ-nantes.fr/groups/but-info-etu/info3/e2627/sae5/eq1-2/-/milestones?search_title=Sprint%202&state=all) · [Comparer v0.1.0...v0.2.0](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/compare/v0.1.0...v0.2.0)
+
+### Nouveautés
+
+- Enforce a minimum mutation score (!39), par Niels PLU
+
+### Technique
+
+- Use mici_ci 1.7.1 (!35), par Niels PLU
+- Enable the Gradle configuration cache (!36), par Niels PLU
+- Remove the Ktor sample code and stop receiving treatments (!38), par Niels PLU
+
+### Documentation
+
+- Add a Constat section to the issue templates (!40), par Niels PLU
+- Design the medication catalog data model (!41), par Mathis TONG--HATET
+
+### Tickets livrés
+
+- [#19 Enable the Gradle configuration cache](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/19)
+- [#22 Enforce a minimum mutation score](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/22)
+- [#23 Design the medication catalog data model](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/23)
+- [#24 Remove the Ktor sample code and stop receiving treatments](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/24)
+
 ## 0.1.0 (2026-11-06)
 
 Jalon : [Sprint 1](https://gitlab.univ-nantes.fr/groups/but-info-etu/info3/e2627/sae5/eq1-2/-/milestones?search_title=Sprint%201&state=all)
