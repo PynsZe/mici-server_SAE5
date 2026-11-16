@@ -119,7 +119,7 @@ Si la seule modification depuis la dernière vérification est la suppression d'
 
 Le pipeline GitLab (`.gitlab-ci.yml`) tourne sur chaque merge request, ainsi que sur `dev` et `main` après un merge. Une merge request ne peut être fusionnée que si son pipeline réussit.
 
-Les jobs `commit-lint`, `secret-detection` et `lint`, et le modèle `.mici-gradle` des jobs Gradle, viennent des composants partagés de [mici_ci](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci), inclus en version exacte dans `.gitlab-ci.yml`.
+Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` des jobs Gradle et le modèle `.mici-mutation` du job `mutation` viennent des composants partagés de [mici_ci](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci), inclus en version exacte dans `.gitlab-ci.yml`.
 
 | Étape | Job | Ce qu'il vérifie |
 |---|---|---|
@@ -129,7 +129,7 @@ Les jobs `commit-lint`, `secret-detection` et `lint`, et le modèle `.mici-gradl
 | `build` | `build` | Le projet et les tests compilent |
 | `test` | `test` | Les tests JUnit passent ; mesure aussi la couverture de code (JaCoCo) |
 | `test` | `integration-test` | Les tests d'intégration passent, sur un PostgreSQL démarré comme service du job |
-| `test` | `mutation` | La qualité des tests, avec les tests de mutation (PIT) : échoue sous les seuils, voir [Tests de mutation](#tests-de-mutation) |
+| `test` | `mutation` | La qualité des tests, avec les tests de mutation (PIT, composant `mutation` de mici_ci) : échoue sous les seuils, voir [Tests de mutation](#tests-de-mutation) |
 
 Les jobs Gradle ne tournent pas quand une merge request ne modifie que la documentation. Pour obtenir les mêmes résultats en local, voir les commandes Gradle ci-dessus.
 
