@@ -44,6 +44,19 @@ build:
   script:
     - ./gradlew assemble testClasses integrationTestClasses
 
+# HTML documentation of the KDoc (Dokka), opened from the merge request; fails on any Dokka warning
+docs:
+  extends: .mici-gradle
+  stage: build
+  needs: []
+  script:
+    - ./gradlew dokkaGenerate
+  artifacts:
+    expire_in: 1 week
+    expose_as: "Documentation KDoc"
+    paths:
+      - build/dokka/html/
+
 # Unit tests, with their results and the code coverage shown in the merge request
 test:
   extends: .mici-gradle
