@@ -16,7 +16,7 @@ plugins {
     `maven-publish`
 }
 
-group = "fr.univnantes.iut.info"
+group = "fr.univnantes.iut.info.mici"
 
 application {
     mainClass = "io.ktor.server.netty.EngineMain"
