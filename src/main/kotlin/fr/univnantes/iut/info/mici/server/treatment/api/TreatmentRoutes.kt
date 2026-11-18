@@ -10,6 +10,12 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 
+/**
+ * Mounts GET and POST /treatments, documented in the OpenAPI specification by the comments above each route.
+ *
+ * @param createTreatment use case behind POST.
+ * @param listTreatments use case behind GET.
+ */
 fun Route.treatmentRoutes(createTreatment: CreateTreatment, listTreatments: ListTreatments) {
     route("/treatments") {
         // Lists the treatments.
