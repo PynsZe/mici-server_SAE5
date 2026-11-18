@@ -218,7 +218,13 @@ pitest {
 // HTML documentation of the KDoc: ./gradlew dokkaGenerate, in build/dokka/html
 dokka {
     moduleName.set("mici-server")
+    pluginsConfiguration.html {
+        customStyleSheets.from("config/dokka/mici.css")
+        footerMessage.set("MICI, SAE5, Équipe 2 (TD1)")
+    }
     dokkaSourceSets.configureEach {
+        // Description of the module and of each package
+        includes.from("config/dokka/Module.md")
         sourceLink {
             localDirectory.set(file("src/main/kotlin"))
             remoteUrl(
