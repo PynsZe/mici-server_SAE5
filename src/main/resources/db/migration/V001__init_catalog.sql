@@ -1,10 +1,10 @@
--- V001 : catalogue public de médicaments (aucune donnée de santé, aucun compte).
--- Source initiale : BDPM. Les valeurs de statut sont stockées telles que publiées par la source.
+-- V001: public medicine catalogue (no health data, no accounts).
+-- Initial source: BDPM. Status columns hold normalized codes (mapped at import time); unknown source values are rejected.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE EXTENSION IF NOT EXISTS unaccent;
 
--- Défini UNE fois, réutilisé par les triggers.
+-- Defined ONCE, reused by triggers.
 CREATE FUNCTION set_updated_at() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -13,13 +13,13 @@ BEGIN
 END;
 $$;
 
--- unaccent() n'est pas IMMUTABLE : wrapper nécessaire pour l'utiliser dans un index.
+-- unaccent() is not IMMUTABLE: a wrapper is required to use it in an index.
 CREATE FUNCTION immutable_unaccent(text) RETURNS text
 LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
 AS $$ SELECT public.unaccent('public.unaccent', $1) $$;
 
 -- ---------------------------------------------------------------------------
--- Imports : traçabilité + date de mise à jour de la source (mention obligatoire, licence)
+-- Imports: traceability + source update date (attribution required by the licence)
 -- ---------------------------------------------------------------------------
 CREATE TABLE catalogue_import (
     id                BIGSERIAL   PRIMARY KEY,
@@ -39,7 +39,7 @@ CREATE TRIGGER trg_catalogue_import_updated_at
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- ---------------------------------------------------------------------------
--- Substances actives
+-- Active substances
 -- ---------------------------------------------------------------------------
 CREATE TABLE substance (
     id             BIGSERIAL   PRIMARY KEY,
@@ -55,8 +55,8 @@ CREATE TRIGGER trg_substance_updated_at
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- ---------------------------------------------------------------------------
--- Spécialités (CIS)
--- withdrawn_at : la ligne n'est jamais supprimée ; elle est marquée quand la source ne la publie plus.
+-- Medicinal products (CIS)
+-- withdrawn_at: the row is never deleted; it is flagged when the source stops publishing it.
 -- ---------------------------------------------------------------------------
 CREATE TABLE medicinal_product (
     id                   BIGSERIAL   PRIMARY KEY,
@@ -80,8 +80,8 @@ CREATE TRIGGER trg_medicinal_product_updated_at
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- ---------------------------------------------------------------------------
--- Présentations (CIP) : prix et remboursement.
--- Prix/taux NULL = absent de la source (ex. dispensation hospitalière).
+-- Presentations (CIP): price and reimbursement.
+-- NULL price/rate = absent from the source (e.g. hospital dispensing).
 -- ---------------------------------------------------------------------------
 CREATE TABLE product_presentation (
     id                         BIGSERIAL    PRIMARY KEY,
@@ -105,8 +105,8 @@ CREATE TRIGGER trg_product_presentation_updated_at
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- ---------------------------------------------------------------------------
--- Composition : substances d'une spécialité
--- nature : SA = substance active, FT = fraction thérapeutique
+-- Composition: substances of a product
+-- nature: SA = active substance, FT = therapeutic fraction
 -- ---------------------------------------------------------------------------
 CREATE TABLE product_substance (
     id                     BIGSERIAL   PRIMARY KEY,
@@ -124,7 +124,7 @@ CREATE UNIQUE INDEX uq_product_substance
 CREATE INDEX idx_product_substance_substance ON product_substance (substance_id);
 
 -- ---------------------------------------------------------------------------
--- Excipients : vide en attendant le spike (la composition BDPM ne les liste probablement pas)
+-- Excipients: empty until the spike (BDPM composition probably does not list them)
 -- ---------------------------------------------------------------------------
 CREATE TABLE excipient (
     id         BIGSERIAL   PRIMARY KEY,
@@ -145,8 +145,8 @@ CREATE TABLE product_excipient (
 CREATE INDEX idx_product_excipient_excipient ON product_excipient (excipient_id);
 
 -- ---------------------------------------------------------------------------
--- Groupes génériques
--- generic_type (BDPM, à confirmer au spike) : 0 princeps, 1 générique, 2..4 variantes
+-- Generic groups
+-- generic_type (BDPM, to be confirmed at the spike): 0 princeps, 1 generic, 2..4 variants
 -- ---------------------------------------------------------------------------
 CREATE TABLE generic_group (
     id         BIGSERIAL   PRIMARY KEY,
@@ -170,8 +170,8 @@ CREATE TABLE generic_group_member (
 CREATE INDEX idx_generic_group_member_product ON generic_group_member (product_id);
 
 -- ---------------------------------------------------------------------------
--- Interactions substance–substance : VIDE pour le moment (surement inutilisable comme plus aucune source n'existe)
--- Paire canonique (substance_a_id < substance_b_id) : l'import doit ordonner les identifiants.
+-- Substance-substance interactions: EMPTY for now (probably unusable, no source exists anymore)
+-- Canonical pair (substance_a_id < substance_b_id): the import must order the IDs.
 -- ---------------------------------------------------------------------------
 CREATE TABLE interaction (
     id             BIGSERIAL   PRIMARY KEY,
