@@ -60,12 +60,12 @@ CREATE TRIGGER trg_substance_updated_at
 -- ---------------------------------------------------------------------------
 CREATE TABLE medicinal_product (
     id                   BIGSERIAL   PRIMARY KEY,
-    cis_code             TEXT        NOT NULL UNIQUE CHECK (cis_code ~ '^[0-9]+$'),
+    cis_code             TEXT        NOT NULL UNIQUE CHECK (cis_code ~ '^[0-9]{8}$'),
     name                 TEXT        NOT NULL CHECK (name <> ''),
     pharmaceutical_form  TEXT,
     administration_routes TEXT[]     NOT NULL DEFAULT '{}',
-    authorization_status TEXT        NOT NULL,
-    marketing_status     TEXT        NOT NULL,
+    authorization_status TEXT        NOT NULL CHECK (authorization_status IN ('active', 'abrogated', 'suspended', 'withdrawn', 'archived')),
+    marketing_status     TEXT        NOT NULL CHECK (marketing_status IN ('marketed', 'not_marketed')),
     authorization_date   DATE,
     last_seen_import_id  BIGINT      NOT NULL REFERENCES catalogue_import (id),
     withdrawn_at         TIMESTAMPTZ,
@@ -89,7 +89,7 @@ CREATE TABLE product_presentation (
     cip13                      TEXT         NOT NULL UNIQUE CHECK (cip13 ~ '^[0-9]{13}$'),
     cip7                       TEXT         CHECK (cip7 ~ '^[0-9]{7}$'),
     label                      TEXT         NOT NULL CHECK (label <> ''),
-    marketing_status           TEXT         NOT NULL,
+    marketing_status           TEXT         NOT NULL CHECK (marketing_status IN ('declared', 'discontinued', 'suspended', 'resumed')),
     reimbursement_rate_percent SMALLINT     CHECK (reimbursement_rate_percent BETWEEN 0 AND 100),
     price_eur                  NUMERIC(10, 2) CHECK (price_eur >= 0),
     price_with_fees_eur        NUMERIC(10, 2) CHECK (price_with_fees_eur >= 0),
@@ -107,7 +107,7 @@ CREATE TRIGGER trg_product_presentation_updated_at
 -- ---------------------------------------------------------------------------
 -- Composition : substances d'une spécialité
 -- nature : SA = substance active, FT = fraction thérapeutique
--- ---------compose------------------------------------------------------------------
+-- ---------------------------------------------------------------------------
 CREATE TABLE product_substance (
     id                     BIGSERIAL   PRIMARY KEY,
     product_id             BIGINT      NOT NULL REFERENCES medicinal_product (id),
@@ -170,7 +170,7 @@ CREATE TABLE generic_group_member (
 CREATE INDEX idx_generic_group_member_product ON generic_group_member (product_id);
 
 -- ---------------------------------------------------------------------------
--- Interactions substance–substance : VIDE pour le moment (surement inutilisable comme plusaucune source n'existe)
+-- Interactions substance–substance : VIDE pour le moment (surement inutilisable comme plus aucune source n'existe)
 -- Paire canonique (substance_a_id < substance_b_id) : l'import doit ordonner les identifiants.
 -- ---------------------------------------------------------------------------
 CREATE TABLE interaction (
