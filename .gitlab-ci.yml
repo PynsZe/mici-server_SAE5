@@ -37,10 +37,11 @@ variables:
   JACOCO_REPORT_DIR: "build/reports/jacoco/test"
   OPENAPI_SPEC_FILE: "build/openapi/openapi.json"
 
-# Stops the pipeline early when the code does not compile
+# Starts right away, next to the check jobs; the test jobs run only when the code compiles
 build:
   extends: .mici-gradle
   stage: build
+  needs: []
   script:
     - ./gradlew assemble testClasses integrationTestClasses
 
@@ -61,6 +62,10 @@ docs:
 test:
   extends: .mici-gradle
   stage: test
+  # After build, to reuse its compilation from the build cache
+  needs:
+    - job: build
+      artifacts: false
   script:
     - ./gradlew test
     - |
@@ -98,6 +103,9 @@ test:
 integration-test:
   extends: [.mici-gradle, .postgres-test]
   stage: test
+  needs:
+    - job: build
+      artifacts: false
   script:
     - ./gradlew integrationTest
   artifacts:
@@ -109,6 +117,9 @@ integration-test:
 # Mutation tests: checks that the tests, integration tests included, detect changes in the code
 mutation:
   extends: [.mici-gradle, .mici-mutation, .postgres-test]
+  needs:
+    - job: build
+      artifacts: false
 
 # Publishes the fat jar of the release once the tests pass, only once when the job is retried, and gives its link to the release
 publish:
@@ -117,7 +128,13 @@ publish:
   interruptible: false
   needs:
     - version
-    # Optional: rules:changes can leave them out of the pipeline
+    # lint and docs too, so that a failed check still stops the release; optional: rules:changes can leave them out
+    - job: lint
+      artifacts: false
+      optional: true
+    - job: docs
+      artifacts: false
+      optional: true
     - job: test
       artifacts: false
       optional: true
