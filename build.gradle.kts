@@ -11,6 +11,7 @@ plugins {
     alias(libs.plugins.pitest)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
+    alias(libs.plugins.dokka)
     jacoco
     `maven-publish`
 }
@@ -212,6 +213,20 @@ pitest {
 
     mutationThreshold.set(60)
     testStrengthThreshold.set(70)
+}
+
+// HTML documentation of the KDoc: ./gradlew dokkaGenerate, in build/dokka/html
+dokka {
+    moduleName.set("mici-server")
+    dokkaSourceSets.configureEach {
+        sourceLink {
+            localDirectory.set(file("src/main/kotlin"))
+            remoteUrl(
+                "https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/blob/dev/src/main/kotlin",
+            )
+            remoteLineSuffix.set("#L")
+        }
+    }
 }
 
 // Code style, rules in .editorconfig: ./gradlew ktlintCheck, fixed by ./gradlew ktlintFormat
