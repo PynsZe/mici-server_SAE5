@@ -1,9 +1,14 @@
 package fr.univnantes.iut.info.mici.server.architecture
 
+import com.lemonappdev.konsist.api.declaration.KoKDocDeclaration
+import com.lemonappdev.konsist.api.ext.provider.hasValidKDocReturnTag
 import com.lemonappdev.konsist.api.verify.assertTrue
 import org.junit.jupiter.api.Test
 
 class ConventionRulesTest {
+
+    private fun KoKDocDeclaration?.documents(name: String) =
+        this != null && (paramTags + propertyTags).any { it.value == name }
 
     @Test
     fun `files that declare routes are in api`() {
@@ -68,5 +73,42 @@ class ConventionRulesTest {
                     .filter { it.hasPublicOrDefaultModifier }
                 publicFunctions.singleOrNull()?.let { it.name == "invoke" && it.hasOperatorModifier } == true
             }
+    }
+
+    @Test
+    fun `public functions of domain and application document their parameters and result`() {
+        productionScope
+            .functions(includeNested = true, includeLocal = false)
+            .filter { it.layer in DOCUMENTED_LAYERS && it.hasPublicOrDefaultModifier && !it.hasOverrideModifier }
+            .assertTrue(additionalMessage = KDOC_TAGS_MESSAGE) { function ->
+                function.parameters.all { function.kDoc.documents(it.name) } &&
+                    function.hasValidKDocReturnTag() &&
+                    (!function.hasExpressionBody || function.returnType != null)
+            }
+    }
+
+    @Test
+    fun `public classes of domain and application document their constructor parameters`() {
+        productionScope
+            .classes(includeNested = true, includeLocal = false)
+            .filter { it.layer in DOCUMENTED_LAYERS && it.hasPublicOrDefaultModifier }
+            .assertTrue(additionalMessage = KDOC_TAGS_MESSAGE) { klass ->
+                klass.primaryConstructor
+                    ?.parameters
+                    .orEmpty()
+                    .all { klass.kDoc.documents(it.name) }
+            }
+    }
+
+    private companion object {
+        val KDOC_TAGS_MESSAGE = ruleMessage(
+            number = "29",
+            rule = "a public declaration of $DOMAIN or $APPLICATION, override excepted, has a @param or @property " +
+                "per parameter (constructor parameters in the KDoc of the class), and a @return unless it returns " +
+                "Unit; a function with an expression body writes its return type",
+            fix = "complete its KDoc: @property for a val of the constructor, @param for any other parameter, " +
+                "@return for the result; write the return type of a function with an expression body " +
+                "(fun xxx(): Type = ...), which Konsist cannot read when it is inferred",
+        )
     }
 }

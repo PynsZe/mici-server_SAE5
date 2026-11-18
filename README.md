@@ -483,6 +483,7 @@ Les numéros sont communs avec [mici_client](https://gitlab.univ-nantes.fr/but-i
 | 20 | Le code de `androidMain` et `jvmMain` est dans `infrastructure` ou `core` | vérifiée | réservée, propre au client |
 | 21 | Les déclarations `expect` et `actual` sont dans `infrastructure` ou `core` | vérifiée | réservée, propre au client |
 | 22 à 28 | Conventions d'écran | prévues (mici_client#8) | réservées, propres au client |
+| 29 | Dans `domain` et `application`, une déclaration publique (hors `override`) a un `@param` ou `@property` par paramètre et un `@return` si elle ne renvoie pas `Unit` ; une fonction à corps expression écrit son type de retour | identique | identique |
 
 ### Exceptions
 
@@ -517,7 +518,7 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/server
            .filter { it.layer == APPLICATION }
            .assertFalse(
                additionalMessage = ruleMessage(
-                   number = "29",
+                   number = "31",
                    rule = "a class of $APPLICATION is not named XxxService",
                    fix = "name the use case after its action, for example CreateTreatment",
                ),
@@ -526,7 +527,7 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/server
    ```
 
 3. Utiliser les constantes (`ROOT_PACKAGE`, `API`, `DOMAIN`...) plutôt que des noms écrits en dur. Interdire une bibliothèque de plus dans le `domain`, c'est une ligne dans `DOMAIN_FORBIDDEN_LIBRARIES`.
-4. Prendre le numéro libre suivant, 29 ou plus : les numéros 20 à 28 sont pris par mici_client. Si la règle vaut aussi pour mici_client, lui donner le même numéro des deux côtés.
+4. Prendre le numéro libre suivant, 31 ou plus : les numéros 20 à 28 sont pris par mici_client, et 29 et 30 par les règles de documentation. Si la règle vaut aussi pour mici_client, lui donner le même numéro des deux côtés.
 5. Vérifier que la règle détecte bien une violation : créer un fichier fautif temporaire dans `src/main`, lancer `./gradlew konsistTest`, constater l'échec et son message, puis supprimer le fichier.
 6. Ajouter la règle au tableau [Règles vérifiées](#règles-vérifiées), et à celui de mici_client si elle est commune, puis lancer `./gradlew kotlinLint`.
 
