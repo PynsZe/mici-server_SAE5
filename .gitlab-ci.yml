@@ -142,7 +142,7 @@ publish:
       artifacts: false
       optional: true
   script:
-    - jar_url="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/maven/fr/univnantes/iut/info/mici-server/$VERSION/mici-server-$VERSION.jar"
+    - jar_url="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/maven/fr/univnantes/iut/info/mici/mici-server/$VERSION/mici-server-$VERSION.jar"
     - |
       if curl --fail --silent --location --retry 3 --retry-delay 5 --output /dev/null --header "JOB-TOKEN: $CI_JOB_TOKEN" "$jar_url"; then
         echo "mici-server $VERSION is already in the package registry, not published again"
