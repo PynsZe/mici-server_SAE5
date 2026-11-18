@@ -268,7 +268,7 @@ PIT lance au plus 8 processus en parallèle : chacun peut ouvrir 12 connexions �
 
 Les releases et les hotfix viennent du composant `release` de mici_ci : boutons `release:start` et `hotfix:start`, version, notes, tag et MR de retour sont décrits dans [son README](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci#composant-release). En local, Gradle utilise la version par défaut de `gradle.properties` (`0.0.0-SNAPSHOT`).
 
-Le serveur y ajoute le job `publish` : une fois les tests passés, il publie le jar autonome dans le registre de paquets du projet, sauf s'il y est déjà, et la release affiche son lien. Si un test échoue sur `main`, il n'y a ni jar ni release.
+Le serveur y ajoute le job `publish` : une fois `lint`, `docs` et les tests passés, il publie le jar autonome dans le registre de paquets du projet, sauf s'il y est déjà, et la release affiche son lien. Si l'un d'eux échoue sur `main`, il n'y a ni jar ni release.
 
 ## Variables d'environnement
 
