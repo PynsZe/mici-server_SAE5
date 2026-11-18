@@ -11,6 +11,7 @@ plugins {
     alias(libs.plugins.pitest)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
+    alias(libs.plugins.dokka)
     jacoco
     `maven-publish`
 }
@@ -130,6 +131,7 @@ testing {
                     // Konsist reads the sources, not the compiled classes
                     inputs.dir("src/main/kotlin").withPropertyName("productionSources")
                     inputs.dir("src/test/kotlin").withPropertyName("testSources")
+                    inputs.file("config/dokka/Module.md").withPropertyName("moduleDescription")
                     testLogging {
                         events("failed")
                         exceptionFormat = TestExceptionFormat.FULL
@@ -212,6 +214,52 @@ pitest {
 
     mutationThreshold.set(60)
     testStrengthThreshold.set(70)
+}
+
+// Online docs linked from the HTML documentation, each with its package list in config/dokka/package-lists/<name>
+val dokkaDocumentationLinks = mapOf(
+    "kotlin-stdlib" to "https://kotlinlang.org/api/core/",
+    "jdk" to "https://docs.oracle.com/en/java/javase/21/docs/api/",
+    "ktor" to "https://api.ktor.io/",
+    "kotlinx-coroutines" to "https://kotlinlang.org/api/kotlinx.coroutines/",
+    "kotlinx-serialization" to "https://kotlinlang.org/api/kotlinx.serialization/",
+    "exposed" to "https://jetbrains.github.io/Exposed/api/",
+)
+
+// HTML documentation of the KDoc: ./gradlew dokkaGenerate, in build/dokka/html
+dokka {
+    moduleName.set("mici-server")
+    dokkaPublications.html {
+        // Zero warning: an unresolved type or a broken link fails the build
+        failOnWarning.set(true)
+        suppressInheritedMembers.set(true)
+    }
+    pluginsConfiguration.html {
+        customStyleSheets.from("config/dokka/mici.css")
+        footerMessage.set("MICI, SAE5, Équipe 2 (TD1)")
+    }
+    dokkaSourceSets.configureEach {
+        // Description of the module and of each package
+        includes.from("config/dokka/Module.md")
+        sourceLink {
+            localDirectory.set(file("src/main/kotlin"))
+            remoteUrl(
+                "https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/blob/dev/src/main/kotlin",
+            )
+            remoteLineSuffix.set("#L")
+        }
+        // The package lists of the linked docs are read from config/dokka/package-lists, never downloaded: the Dokka
+        // worker does not get the Gradle proxy, and a failed download silently drops the links
+        enableKotlinStdLibDocumentationLink.set(false)
+        enableJdkDocumentationLink.set(false)
+        enableAndroidDocumentationLink.set(false)
+        dokkaDocumentationLinks.forEach { (name, docsUrl) ->
+            externalDocumentationLinks.register("local-$name") {
+                url(docsUrl)
+                packageListUrl(file("config/dokka/package-lists/$name").toURI().toString())
+            }
+        }
+    }
 }
 
 // Code style, rules in .editorconfig: ./gradlew ktlintCheck, fixed by ./gradlew ktlintFormat

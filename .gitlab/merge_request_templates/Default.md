@@ -51,5 +51,6 @@ Glisser l'image directement ici. À supprimer si rien à montrer.
 <!-- À cocher par l'auteur. Le relecteur vérifie avant de cliquer sur "Fusionner". -->
 - [ ] Les commits suivent le format type(scope): description
 - [ ] C'est testé (et des tests ont été ajoutés si besoin)
+- [ ] Le code appelé par un autre fichier a une KDoc
 - [ ] Aucune donnée personnelle n'est envoyée au serveur
 - [ ] Le ticket est à jour : cases cochées, temps passé ajouté avec /spend

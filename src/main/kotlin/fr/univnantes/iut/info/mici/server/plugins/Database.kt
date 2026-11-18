@@ -19,19 +19,32 @@ import java.sql.DriverManager
 import java.util.Properties
 import kotlin.time.Duration.Companion.milliseconds
 
-// Where the database is, read from application.yaml
+/**
+ * Where the database is, read from application.yaml; the password never appears in the logs.
+ *
+ * @property url JDBC address of the database.
+ * @property user user of the database.
+ * @property password password of the user.
+ */
 data class DatabaseSettings(val url: String, val user: String, val password: String) {
     // Keeps the password out of the logs
     override fun toString() = "DatabaseSettings(url=$url, user=$user, password=***)"
 }
 
+/** Reads the settings of the database from the postgres section of the configuration. */
 fun ApplicationConfig.databaseSettings() = DatabaseSettings(
     url = property("postgres.url").getString(),
     user = property("postgres.user").getString(),
     password = property("postgres.password").getString(),
 )
 
-// The database of the server: the pool for the repositories, its own short connections for /_health
+/**
+ * The database of the server: the pool for the repositories, its own short connections for /_health.
+ *
+ * @property exposed database of Exposed, backed by the pool, given to the repositories.
+ * @param settings where the database is, for the short connections of the health check.
+ * @param ioDispatcher threads that run the health checks, Dispatchers.IO by default.
+ */
 class AppDatabase(
     val exposed: Database,
     private val settings: DatabaseSettings,
@@ -40,10 +53,15 @@ class AppDatabase(
     // Threads of their own: repositories that exhaust Dispatchers.IO cannot delay /_health
     private val healthChecks = CoroutineScope(SupervisorJob() + ioDispatcher.limitedParallelism(HEALTH_CHECK_THREADS))
 
-    // A blocking JDBC call cannot be cancelled: the answer stops waiting for it, the driver timeouts end it later
+    /**
+     * Tells within the health check time budget whether the database answers a query, even when the repositories
+     * exhaust Dispatchers.IO.
+     * A blocking JDBC call cannot be cancelled: the answer stops waiting for it, the driver timeouts end it later.
+     */
     suspend fun isReachable(): Boolean =
         withTimeoutOrNull(HEALTH_CHECK_BUDGET) { healthChecks.async { canQuery() }.await() } == true
 
+    /** Stops the health checks still running; the pool is closed by [connectDatabase]. */
     fun close() {
         healthChecks.cancel()
     }
@@ -63,6 +81,10 @@ class AppDatabase(
     }
 }
 
+/**
+ * Opens the connection pool and applies the Flyway migrations, never cleaning the database; both close when the
+ * application stops. Throws an IllegalStateException that says how to start PostgreSQL when it is unreachable.
+ */
 fun Application.connectDatabase(settings: DatabaseSettings): AppDatabase {
     val dataSource = try {
         // Open for the whole life of the application, closed when it stops
