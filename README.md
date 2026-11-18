@@ -204,7 +204,7 @@ Les problèmes detekt se corrigent à la main ; chaque règle est expliquée dan
 
 Si la seule modification depuis la dernière vérification est la suppression d'un fichier qui avait des erreurs, ktlint continue de les signaler (défaut du plugin ktlint-gradle 14.2.0). Pour repartir de zéro : `./gradlew ktlintCheck --rerun-tasks`. La CI n'est pas concernée.
 
-## Intégration continue
+## Pipeline
 
 Le pipeline GitLab (`.gitlab-ci.yml`) tourne sur chaque merge request, ainsi que sur `dev` et `main` après un merge. Une merge request ne peut être fusionnée que si son pipeline réussit.
 
@@ -221,9 +221,10 @@ Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` 
 | `test` | `integration-test` | Les tests d'intégration passent, sur un PostgreSQL démarré comme service du job |
 | `test` | `mutation` | La qualité des tests, avec les tests de mutation (PIT, composant `mutation` de mici_ci) : échoue sous les seuils, voir [Tests de mutation](#tests-de-mutation) |
 
-Les jobs Gradle ne tournent pas quand une merge request ne modifie que la documentation. Pour obtenir les mêmes résultats en local, voir les commandes Gradle ci-dessus.
-
-Sur une merge request vers `main`, le job `main-source-check` vérifie le nom exact de la branche source : `release-X.Y.Z` (ex : `release-0.2.0`) ou `hotfix-<n° ticket>-<nom>` en minuscules (ex : `hotfix-25-crash-notif`). Toute autre branche est refusée avant le merge.
+- `commit-lint`, `secret-detection`, `lint`, `build` et `docs` démarrent en même temps. `test`, `integration-test` et `mutation` démarrent dès que `build` a réussi, sans attendre `lint` ni `docs`, et réutilisent sa compilation grâce au cache de build Gradle (tâches `FROM-CACHE` dans le log). Si le code ne compile pas, aucun des trois ne tourne.
+- Sur `main`, `publish` attend `lint`, `docs`, `test` et `integration-test` : une release ne part jamais avec un contrôle en échec.
+- Les jobs Gradle ne tournent pas quand une merge request ne modifie que la documentation. Pour obtenir les mêmes résultats en local, voir les commandes Gradle ci-dessus.
+- Sur une merge request vers `main`, le job `main-source-check` vérifie le nom exact de la branche source : `release-X.Y.Z` (ex : `release-0.2.0`) ou `hotfix-<n° ticket>-<nom>` en minuscules (ex : `hotfix-25-crash-notif`). Toute autre branche est refusée avant le merge.
 
 ### Lire les résultats dans une merge request
 
