@@ -1,9 +1,11 @@
 package fr.univnantes.iut.info.mici.server.architecture
 
+import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.declaration.KoKDocDeclaration
 import com.lemonappdev.konsist.api.ext.provider.hasValidKDocReturnTag
 import com.lemonappdev.konsist.api.verify.assertTrue
 import org.junit.jupiter.api.Test
+import java.io.File
 
 class ConventionRulesTest {
 
@@ -100,7 +102,22 @@ class ConventionRulesTest {
             }
     }
 
+    @Test
+    fun `every package of the production code is described in Module md`() {
+        val packageTitles = File(Konsist.projectRootPath, MODULE_DOC).readLines().toSet()
+        productionScope.files.assertTrue(
+            additionalMessage = ruleMessage(
+                number = "30",
+                rule = "every package of the production code has its title '# Package <name>' in $MODULE_DOC",
+                fix = "add '# Package <name>' to $MODULE_DOC, followed by one or two sentences on the role " +
+                    "of the package and what it guarantees, without listing its classes",
+            ),
+        ) { "# Package ${it.packageName}" in packageTitles }
+    }
+
     private companion object {
+        const val MODULE_DOC = "config/dokka/Module.md"
+
         val KDOC_TAGS_MESSAGE = ruleMessage(
             number = "29",
             rule = "a public declaration of $DOMAIN or $APPLICATION, override excepted, has a @param or @property " +

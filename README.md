@@ -484,6 +484,7 @@ Les numéros sont communs avec [mici_client](https://gitlab.univ-nantes.fr/but-i
 | 21 | Les déclarations `expect` et `actual` sont dans `infrastructure` ou `core` | vérifiée | réservée, propre au client |
 | 22 à 28 | Conventions d'écran | prévues (mici_client#8) | réservées, propres au client |
 | 29 | Dans `domain` et `application`, une déclaration publique (hors `override`) a un `@param` ou `@property` par paramètre et un `@return` si elle ne renvoie pas `Unit` ; une fonction à corps expression écrit son type de retour | identique | identique |
+| 30 | Chaque paquet du code de production a son titre `# Package <nom>` dans le `Module.md` de Dokka | `shared/Module.md` | `config/dokka/Module.md` |
 
 ### Exceptions
 

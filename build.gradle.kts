@@ -131,6 +131,7 @@ testing {
                     // Konsist reads the sources, not the compiled classes
                     inputs.dir("src/main/kotlin").withPropertyName("productionSources")
                     inputs.dir("src/test/kotlin").withPropertyName("testSources")
+                    inputs.file("config/dokka/Module.md").withPropertyName("moduleDescription")
                     testLogging {
                         events("failed")
                         exceptionFormat = TestExceptionFormat.FULL
