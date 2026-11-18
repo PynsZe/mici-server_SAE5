@@ -1,8 +1,8 @@
 -- V001: public medicine catalogue (no health data, no accounts).
 -- Initial source: BDPM. Status columns hold normalized codes (mapped at import time); unknown source values are rejected.
 
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE EXTENSION IF NOT EXISTS unaccent;
+CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
+CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA public;
 
 -- Defined ONCE, reused by triggers.
 CREATE FUNCTION set_updated_at() RETURNS trigger
@@ -16,7 +16,7 @@ $$;
 -- unaccent() is not IMMUTABLE: a wrapper is required to use it in an index.
 CREATE FUNCTION immutable_unaccent(text) RETURNS text
 LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
-AS $$ SELECT public.unaccent('public.unaccent', $1) $$;
+AS $$ SELECT public.unaccent('public.unaccent'::regdictionary, $1) $$;
 
 -- ---------------------------------------------------------------------------
 -- Imports: traceability + source update date (attribution required by the licence)
@@ -49,7 +49,7 @@ CREATE TABLE substance (
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_substance_name_trgm
-    ON substance USING gin (immutable_unaccent(lower(name)) gin_trgm_ops);
+    ON substance USING gin (immutable_unaccent(lower(name)) public.gin_trgm_ops);
 CREATE TRIGGER trg_substance_updated_at
     BEFORE UPDATE ON substance
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
@@ -73,7 +73,7 @@ CREATE TABLE medicinal_product (
     updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_medicinal_product_name_trgm
-    ON medicinal_product USING gin (immutable_unaccent(lower(name)) gin_trgm_ops);
+    ON medicinal_product USING gin (immutable_unaccent(lower(name)) public.gin_trgm_ops);
 CREATE INDEX idx_medicinal_product_last_seen_import ON medicinal_product (last_seen_import_id);
 CREATE TRIGGER trg_medicinal_product_updated_at
     BEFORE UPDATE ON medicinal_product
