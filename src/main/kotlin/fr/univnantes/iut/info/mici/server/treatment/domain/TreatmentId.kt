@@ -15,6 +15,6 @@ value class TreatmentId(val value: UUID) {
          *
          * @return an identifier with a random UUID, different from every other one.
          */
-        fun random() = TreatmentId(UUID.randomUUID())
+        fun random(): TreatmentId = TreatmentId(UUID.randomUUID())
     }
 }
