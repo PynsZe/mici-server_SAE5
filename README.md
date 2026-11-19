@@ -170,8 +170,8 @@ class InMemoryTreatmentRepository : TreatmentRepository
 suspend fun <T> Database.query(dispatcher: CoroutineDispatcher = Dispatchers.IO, block: JdbcTransaction.() -> T): T
 
 // plugins : une phrase
-/** Answers 400 with the reasons of a rejected request, and 500 for any other error. */
-fun Application.configureStatusPages()
+/** Installs the validation of the request bodies; each slice adds its own rules here. */
+fun Application.configureRequestValidation()
 ```
 
 **Documentation HTML.** `./gradlew dokkaGenerate` la produit avec [Dokka](https://kotlinlang.org/docs/dokka-introduction.html) dans `build/dokka/html/index.html`. Dans une merge request : « Voir les artefacts exposés » > **Documentation KDoc**, produite par le job `docs` et gardée une semaine. L'en-tête affiche la version de Gradle : `0.0.0-SNAPSHOT` hors release.
@@ -312,8 +312,8 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | [kotlinx.serialization](https://ktor.io/docs/server-serialization.html) | Convertit les objets Kotlin en JSON et inversement |
 | [Content Negotiation](https://ktor.io/docs/server-serialization.html) | Choisit automatiquement le format de réponse (JSON) selon la requête |
 | [Resources](https://ktor.io/docs/server-resources.html) | Routes typées, vérifiées à la compilation |
-| [Call ID](https://ktor.io/docs/server-call-id.html) | Donne un identifiant à chaque requête pour la retrouver dans les logs |
-| [Status Pages](https://ktor.io/docs/server-status-pages.html) | Gère les erreurs (404, 500...) et les réponses associées |
+| [Call ID](https://ktor.io/docs/server-call-id.html) | Donne un identifiant à chaque requête pour la retrouver dans les logs : l'en-tête `X-Request-Id` du client, sinon un UUID, renvoyé dans l'en-tête de la réponse |
+| [Status Pages](https://ktor.io/docs/server-status-pages.html) | Gère les erreurs : 400 avec les raisons d'une requête refusée, 400 sans détail pour une requête mal formée (JSON invalide, paramètre du mauvais type) ; pour toute autre erreur, 500 avec seulement l'identifiant de la requête, l'exception allant dans les logs |
 | [Request Validation](https://ktor.io/docs/server-request-validation.html) | Vérifie les données reçues avant de les traiter |
 | [OpenAPI](https://ktor.io/docs/openapi-spec-generation.html) | Génère la spécification OpenAPI à partir des routes, à la compilation |
 | [Swagger UI](https://ktor.io/docs/server-swagger-ui.html) | Sert la page de documentation de l'API et la spécification |
