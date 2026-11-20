@@ -92,7 +92,7 @@ erDiagram
     SUBSTANCE ||..o{ INTERACTION : "substance B"
 ```
 
-## Tables à créer
+## Tables actuelles (voir `mici_server/src/main/resources/db/migration/V001__init_catalog.sql`) 
 
 Le schéma complet sera écrit dans la migration `V001__init_catalogue.sql`, qui deviendra la source de vérité. Ci-dessous, ce que chaque table représentera et les choix qui ne se liront pas dans le SQL.
 
