@@ -19,19 +19,18 @@ stages:
 
 include:
   # Shared CI components (mici_ci), exact version
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/commit-lint@1.8.0
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/secret-detection@1.8.0
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/release@1.8.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/commit-lint@1.9.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/secret-detection@1.9.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/release@1.9.0
     inputs:
       title: MICI Server
   # .mici-gradle template of the Gradle jobs, lint job, .mici-mutation template of the mutation job
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/gradle@1.8.0
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/kotlin-lint@1.8.0
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/mutation@1.8.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/gradle@1.9.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/kotlin-lint@1.9.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/mutation@1.9.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/docs@1.9.0
 
 variables:
-  no_proxy: "gitlab.univ-nantes.fr"
-  NO_PROXY: "gitlab.univ-nantes.fr"
   TEST_RESULTS_DIR: "build/test-results/test"
   TEST_REPORT_DIR: "build/reports/tests/test"
   JACOCO_REPORT_DIR: "build/reports/jacoco/test"
@@ -47,16 +46,12 @@ build:
 
 # HTML documentation of the KDoc (Dokka), opened from the merge request; fails on any Dokka warning
 docs:
-  extends: .mici-gradle
-  stage: build
+  extends: [.mici-gradle, .mici-docs]
   needs: []
-  script:
-    - ./gradlew dokkaGenerate
-  artifacts:
-    expire_in: 1 week
-    expose_as: "Documentation KDoc"
-    paths:
-      - build/dokka/html/
+
+# Documentation of dev on GitLab Pages, from the artifact of docs: Gradle does not run twice
+pages:
+  extends: .mici-pages
 
 # Unit tests, with their results and the code coverage shown in the merge request
 test:
