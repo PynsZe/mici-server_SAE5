@@ -174,12 +174,15 @@ suspend fun <T> Database.query(dispatcher: CoroutineDispatcher = Dispatchers.IO,
 fun Application.configureRequestValidation()
 ```
 
-**Documentation HTML.** `./gradlew dokkaGenerate` la produit avec [Dokka](https://kotlinlang.org/docs/dokka-introduction.html) dans `build/dokka/html/index.html`. Dans une merge request : « Voir les artefacts exposés » > **Documentation KDoc**, produite par le job `docs` et gardée une semaine. L'en-tête affiche la version de Gradle : `0.0.0-SNAPSHOT` hors release.
+**Documentation HTML.** `./gradlew dokkaGenerate` la produit avec [Dokka](https://kotlinlang.org/docs/dokka-introduction.html) dans `build/dokka/html/` : ouvrir `build/dokka/html/index.html` dans un navigateur. Dans une merge request : « Voir les artefacts exposés » > **Documentation KDoc**, produite par le job `docs` et gardée une semaine.
 
+- En CI, l'en-tête affiche la branche et le commit de la documentation (variable `DOCS_VERSION`, posée par le job `docs`) ; en local, la version de Gradle, `0.0.0-SNAPSHOT`.
+- La dernière documentation de `dev` se télécharge en archive : [documentation de dev](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/jobs/artifacts/dev/download?job=docs). Dézipper, puis ouvrir `build/dokka/html/index.html`. GitLab garde les artefacts du dernier pipeline réussi, même après une semaine.
+- Le job `pages` publie aussi la documentation de `dev` sur GitLab Pages, réservée aux membres du projet. Pour l'instant, le site ne s'ouvre pas : la connexion échoue (« The redirect URI included is not valid »), à cause d'un réglage de l'instance GitLab de l'université, que le projet ne peut pas corriger. En attendant, utiliser l'archive ci-dessus.
 - Un avertissement Dokka (type introuvable, lien `[Xxx]` cassé) fait échouer la tâche, et donc le job `docs`.
 - `config/dokka/Module.md` décrit le module et chaque paquet en une ou deux phrases, sans lister les classes : Dokka le fait. Un nouveau paquet y ajoute son titre `# Package <nom>` (règle 30).
 - `config/dokka/mici.css` applique les couleurs de MICI, garde un contraste d'au moins 4,5:1 dans les thèmes clair et sombre, et affiche une seule fois les descriptions de `Module.md`. C'est le même fichier que celui de mici_client : un changement se fait dans les deux dépôts. Ses règles visent des classes internes de Dokka 2.3.0 : à revérifier, en clair et en sombre, à chaque mise à jour de Dokka. Celles qui masquent les onglets de plateformes n'ont pas d'effet ici, le serveur n'ayant qu'une plateforme.
-- Les types de la bibliothèque standard, du JDK 21, de Ktor, de kotlinx.coroutines, de kotlinx.serialization et d'Exposed renvoient vers leur documentation en ligne. Les listes de paquets de ces documentations sont gardées dans `config/dokka/package-lists/` : la génération ne télécharge rien, elle marche donc derrière le proxy de l'IUT et dans le pipeline. Après une montée de version majeure de Ktor, d'Exposed ou de kotlinx, on retélécharge la liste (par exemple `curl -sL https://api.ktor.io/package-list -o config/dokka/package-lists/ktor`) ; pour lier une nouvelle bibliothèque, on ajoute sa liste et une ligne à `dokkaDocumentationLinks` dans `build.gradle.kts`.
+- Les types de la bibliothèque standard, du JDK 21, de Ktor, de kotlinx.coroutines, de kotlinx.serialization et d'Exposed renvoient vers leur documentation en ligne. Les listes de paquets de ces documentations sont gardées dans `config/dokka/package-lists/` : la génération ne télécharge rien, car un téléchargement raté retirerait les liens sans erreur. Après une montée de version majeure de Ktor, d'Exposed ou de kotlinx, on retélécharge la liste (par exemple `curl -sL https://api.ktor.io/package-list -o config/dokka/package-lists/ktor`) ; pour lier une nouvelle bibliothèque, on ajoute sa liste et une ligne à `dokkaDocumentationLinks` dans `build.gradle.kts`.
 
 ### Lire et corriger une erreur
 
@@ -208,7 +211,7 @@ Si la seule modification depuis la dernière vérification est la suppression d'
 
 Le pipeline GitLab (`.gitlab-ci.yml`) tourne sur chaque merge request, ainsi que sur `dev` et `main` après un merge. Une merge request ne peut être fusionnée que si son pipeline réussit.
 
-Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` des jobs Gradle et le modèle `.mici-mutation` du job `mutation` viennent des composants partagés de [mici_ci](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci), inclus en version exacte dans `.gitlab-ci.yml`.
+Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` des jobs Gradle, le modèle `.mici-mutation` du job `mutation` et les modèles `.mici-docs` et `.mici-pages` des jobs `docs` et `pages` viennent des composants partagés de [mici_ci](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci), inclus en version exacte dans `.gitlab-ci.yml`.
 
 | Étape | Job | Ce qu'il vérifie |
 |---|---|---|
@@ -217,13 +220,15 @@ Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` 
 | `check` | `lint` | Le formatage, l'analyse statique et l'architecture du code Kotlin (ktlint, detekt, Konsist), voir [Qualité du code](#qualité-du-code) |
 | `build` | `build` | Le projet et les tests compilent |
 | `build` | `docs` | La documentation HTML du code se génère sans avertissement (Dokka), voir [Documentation du code](#documentation-du-code) |
+| `build` | `pages` | Sur `dev` seulement, après `docs` : publie sa documentation sur GitLab Pages, sans relancer Gradle |
 | `test` | `test` | Les tests JUnit passent ; mesure aussi la couverture de code (JaCoCo) |
 | `test` | `integration-test` | Les tests d'intégration passent, sur un PostgreSQL démarré comme service du job |
 | `test` | `mutation` | La qualité des tests, avec les tests de mutation (PIT, composant `mutation` de mici_ci) : échoue sous les seuils, voir [Tests de mutation](#tests-de-mutation) |
 
 - `commit-lint`, `secret-detection`, `lint`, `build` et `docs` démarrent en même temps. `test`, `integration-test` et `mutation` démarrent dès que `build` a réussi, sans attendre `lint` ni `docs`, et réutilisent sa compilation grâce au cache de build Gradle (tâches `FROM-CACHE` dans le log). Si le code ne compile pas, aucun des trois ne tourne.
 - Sur `main`, `publish` attend `lint`, `docs`, `test` et `integration-test` : une release ne part jamais avec un contrôle en échec.
-- Les jobs Gradle ne tournent pas quand une merge request ne modifie que la documentation. Pour obtenir les mêmes résultats en local, voir les commandes Gradle ci-dessus.
+- Les jobs Gradle, et `pages`, ne tournent pas quand une merge request ou un merge dans `dev` ne modifie que la documentation. Pour obtenir les mêmes résultats en local, voir les commandes Gradle ci-dessus.
+- Les jobs tournent sur les deux runners du groupe, mathis-server et mathis-loq, sans proxy. Leur cache est local, sans serveur de cache partagé : un cache n'est retrouvé que si le job tombe sur le même runner.
 - Sur une merge request vers `main`, le job `main-source-check` vérifie le nom exact de la branche source : `release-X.Y.Z` (ex : `release-0.2.0`) ou `hotfix-<n° ticket>-<nom>` en minuscules (ex : `hotfix-25-crash-notif`). Toute autre branche est refusée avant le merge.
 
 ### Lire les résultats dans une merge request
