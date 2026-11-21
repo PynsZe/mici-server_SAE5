@@ -229,6 +229,7 @@ val dokkaDocumentationLinks = mapOf(
 // HTML documentation of the KDoc: ./gradlew dokkaGenerate, in build/dokka/html
 dokka {
     moduleName.set("mici-server")
+    moduleVersion.set(providers.environmentVariable("DOCS_VERSION").orElse(version.toString()))
     dokkaPublications.html {
         // Zero warning: an unresolved type or a broken link fails the build
         failOnWarning.set(true)
@@ -248,8 +249,8 @@ dokka {
             )
             remoteLineSuffix.set("#L")
         }
-        // The package lists of the linked docs are read from config/dokka/package-lists, never downloaded: the Dokka
-        // worker does not get the Gradle proxy, and a failed download silently drops the links
+        // The package lists of the linked docs are read from config/dokka/package-lists, never downloaded: a failed
+        // download silently drops the links
         enableKotlinStdLibDocumentationLink.set(false)
         enableJdkDocumentationLink.set(false)
         enableAndroidDocumentationLink.set(false)
