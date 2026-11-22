@@ -1,6 +1,7 @@
 import dev.detekt.gradle.Detekt
 import dev.detekt.gradle.extensions.FailOnSeverity
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.jlleitschuh.gradle.ktlint.reporter.ReporterType
 import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
 import org.jlleitschuh.gradle.ktlint.tasks.KtLintFormatTask
 
@@ -268,6 +269,10 @@ ktlint {
     version = libs.versions.ktlint.asProvider()
     // Shows the rule of each finding
     verbose = true
+    // Read by the code-quality job of the CI
+    if (providers.environmentVariable("CI").isPresent) {
+        reporters { reporter(ReporterType.SARIF) }
+    }
 }
 
 // Static analysis: ./gradlew detekt (fast, without types) or detektMain and detektTest (with types)
@@ -342,7 +347,8 @@ if (providers.gradleProperty("lintFiles").isPresent ||
             checkstyle.required = false
             html.required = false
             markdown.required = false
-            sarif.required = false
+            // Read by the code-quality job of the CI
+            sarif.required = providers.environmentVariable("CI").isPresent
         }
     }
 }
