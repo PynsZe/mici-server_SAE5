@@ -218,6 +218,7 @@ Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` 
 | `check` | `commit-lint` | Le format des messages de commit (composant `commit-lint` de mici_ci) |
 | `check` | `secret-detection` | Aucun secret ni fichier de clés dans les commits de la merge request (composant `secret-detection` de mici_ci) |
 | `check` | `lint` | Le formatage, l'analyse statique et l'architecture du code Kotlin (ktlint, detekt, Konsist), voir [Qualité du code](#qualité-du-code) |
+| `check` | `code-quality` | Après `lint`, même en échec : met les problèmes de ktlint et detekt dans le widget « Code Quality » de la merge request ; ne bloque jamais la merge request |
 | `build` | `build` | Le projet et les tests compilent |
 | `build` | `docs` | La documentation HTML du code se génère sans avertissement (Dokka), voir [Documentation du code](#documentation-du-code) |
 | `build` | `pages` | Sur `dev` seulement, après `docs` : publie sa documentation sur GitLab Pages, sans relancer Gradle |
@@ -233,8 +234,8 @@ Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` 
 
 ### Lire les résultats dans une merge request
 
-- **Lint** : le log du job `lint` donne chaque problème (fichier, ligne, règle) et la commande pour corriger.
-- **Tests** : la synthèse indique les tests en échec, et ceux dont le résultat a changé par rapport à `dev`.
+- **Lint** : le widget « Code Quality » liste chaque problème de ktlint et detekt, par exemple « detekt MagicNumber: … », avec le fichier et la ligne ; le log du job `lint` donne en plus la commande pour corriger. En CI, le build écrit pour ce widget les rapports SARIF de ktlint et detekt (`build.gradle.kts`).
+- **Tests** : la synthèse indique les tests en échec, et ceux dont le résultat a changé par rapport à `dev`, y compris les règles d'architecture (Konsist, suite `lint`).
 - **Couverture** : le pourcentage de lignes couvertes par les tests est affiché sous le pipeline.
 - **Spécification OpenAPI** : `build/openapi/openapi.json`, dans les artefacts du job `test` (voir [Documentation de l'API](#documentation-de-lapi)).
 - **Rapport PIT** : le lien « Rapport PIT », dans les artefacts exposés, ouvre le rapport des mutations.

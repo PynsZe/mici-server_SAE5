@@ -19,16 +19,16 @@ stages:
 
 include:
   # Shared CI components (mici_ci), exact version
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/commit-lint@1.9.0
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/secret-detection@1.9.0
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/release@1.9.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/commit-lint@1.10.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/secret-detection@1.10.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/release@1.10.0
     inputs:
       title: MICI Server
   # .mici-gradle template of the Gradle jobs, lint job, .mici-mutation template of the mutation job
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/gradle@1.9.0
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/kotlin-lint@1.9.0
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/mutation@1.9.0
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/docs@1.9.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/gradle@1.10.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/kotlin-lint@1.10.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/mutation@1.10.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/docs@1.10.0
 
 variables:
   TEST_RESULTS_DIR: "build/test-results/test"
