@@ -204,9 +204,6 @@ pitest {
     // Broader set of mutators than the default one
     mutators.set(setOf("STRONGER"))
 
-    // Only re-analyse what changed since the last run
-    enableDefaultIncrementalAnalysis.set(true)
-
     threads.set(minOf(Runtime.getRuntime().availableProcessors(), 8))
     outputFormats.set(setOf("HTML", "XML"))
     timestampedReports.set(false)
