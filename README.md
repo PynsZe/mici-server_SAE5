@@ -209,9 +209,9 @@ Si la seule modification depuis la dernière vérification est la suppression d'
 
 ## Pipeline
 
-Le pipeline GitLab (`.gitlab-ci.yml`) tourne sur chaque merge request, ainsi que sur `dev` et `main` après un merge. Une merge request ne peut être fusionnée que si son pipeline réussit.
+Le pipeline GitLab (`.gitlab-ci.yml`) tourne sur chaque merge request, sur `dev` et `main` après un merge, et chaque semaine sur `dev` (pipeline planifié). Une merge request ne peut être fusionnée que si son pipeline réussit.
 
-Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` des jobs Gradle, le modèle `.mici-mutation` du job `mutation` et les modèles `.mici-docs` et `.mici-pages` des jobs `docs` et `pages` viennent des composants partagés de [mici_ci](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci), inclus en version exacte dans `.gitlab-ci.yml`.
+Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` des jobs Gradle, le modèle `.mici-mutation` du job `mutation` les modèles `.mici-docs` et `.mici-pages` des jobs `docs` et `pages`, et les jobs `dependency-lockfiles` et `dependency-scan` viennent des composants partagés de [mici_ci](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci), inclus en version exacte dans `.gitlab-ci.yml`.
 
 | Étape | Job | Ce qu'il vérifie |
 |---|---|---|
@@ -219,6 +219,8 @@ Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` 
 | `check` | `secret-detection` | Aucun secret ni fichier de clés dans les commits de la merge request (composant `secret-detection` de mici_ci) |
 | `check` | `lint` | Le formatage, l'analyse statique et l'architecture du code Kotlin (ktlint, detekt, Konsist), voir [Qualité du code](#qualité-du-code) |
 | `check` | `code-quality` | Après `lint`, même en échec : met les problèmes de ktlint et detekt dans le widget « Code Quality » de la merge request ; ne bloque jamais la merge request |
+| `check` | `dependency-lockfiles` | Sur `dev` et dans le pipeline planifié seulement : écrit les versions résolues des dépendances livrées, celles du jar du serveur (`runtimeClasspath`) |
+| `check` | `dependency-scan` | Après `dependency-lockfiles` : aucune faille connue dans ces versions (Trivy), voir [Failles des dépendances](#failles-des-dépendances) |
 | `build` | `build` | Le projet et les tests compilent |
 | `build` | `docs` | La documentation HTML du code se génère sans avertissement (Dokka), voir [Documentation du code](#documentation-du-code) |
 | `build` | `pages` | Sur `dev` seulement, après `docs` : publie sa documentation sur GitLab Pages, sans relancer Gradle |
@@ -229,8 +231,20 @@ Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` 
 - `commit-lint`, `secret-detection`, `lint`, `build` et `docs` démarrent en même temps. `test`, `integration-test` et `mutation` démarrent dès que `build` a réussi, sans attendre `lint` ni `docs`, et réutilisent sa compilation grâce au cache de build Gradle (tâches `FROM-CACHE` dans le log). Si le code ne compile pas, aucun des trois ne tourne.
 - Sur `main`, `publish` attend `lint`, `docs`, `test` et `integration-test` : une release ne part jamais avec un contrôle en échec.
 - Les jobs Gradle, et `pages`, ne tournent pas quand une merge request ou un merge dans `dev` ne modifie que la documentation. Pour obtenir les mêmes résultats en local, voir les commandes Gradle ci-dessus.
+- Dans le pipeline planifié de la semaine, seuls `dependency-lockfiles` et `dependency-scan` tournent.
 - Les jobs tournent sur les deux runners du groupe, mathis-server et mathis-loq, sans proxy. Leur cache est local, sans serveur de cache partagé : un cache n'est retrouvé que si le job tombe sur le même runner.
 - Sur une merge request vers `main`, le job `main-source-check` vérifie le nom exact de la branche source : `release-X.Y.Z` (ex : `release-0.2.0`) ou `hotfix-<n° ticket>-<nom>` en minuscules (ex : `hotfix-25-crash-notif`). Toute autre branche est refusée avant le merge.
+
+### Failles des dépendances
+
+`dependency-scan` cherche les failles connues des dépendances livrées : celles du jar du serveur (`runtimeClasspath`), publié par `publish`. Les outils de build (ktlint, detekt, Dokka, PIT…) ne sont pas analysés : ils ne sont pas dans le jar.
+
+- **Quand** : à chaque merge dans `dev`, où le job passe en orange s'il trouve une faille de gravité HIGH ou CRITICAL, sans bloquer ni envoyer de courriel ; et chaque semaine dans le pipeline planifié, où il échoue et GitLab envoie un courriel au propriétaire de la planification.
+- **Où lire le rapport** : dans le log du job, un résumé, puis chaque faille avec le paquet, la gravité, la version installée et la version corrigée ; le même rapport est dans les artefacts `dependency-scan.txt` et `dependency-scan.json`, gardés 4 semaines.
+- **Quoi faire** : monter la dépendance à la version corrigée, dans `gradle/libs.versions.toml`, ou dans `settings.gradle.kts` pour les bibliothèques Ktor (catalogue `ktorLibs`), ou par une contrainte pour une dépendance transitive ; ou écrire dans un ticket pourquoi on la garde. Une bibliothèque commune avec mici_client (Ktor par exemple) monte dans les deux dépôts.
+- **Ce qu'il ne voit pas** : Gradle lui-même, qui se vérifie à la main.
+
+La planification se crée une fois, par un Maintainer : CI/CD > Planifications > Nouvelle planification, branche cible `dev`, par exemple `0 7 * * 1` (le lundi à 7 h). Le détail du composant est dans [le README de mici_ci](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci#composant-dependency-scan).
 
 ### Lire les résultats dans une merge request
 
