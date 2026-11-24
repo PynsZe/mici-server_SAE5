@@ -182,6 +182,7 @@ tasks.jacocoTestReport {
 // Mutation testing: ./gradlew pitest
 // Report: build/reports/pitest/index.html
 pitest {
+    pitestVersion.set(libs.versions.pitest.asProvider())
     junit5PluginVersion.set(libs.versions.pitest.junit5.plugin)
 
     // Classes to mutate and tests to run against them
