@@ -182,6 +182,7 @@ tasks.jacocoTestReport {
 // Mutation testing: ./gradlew pitest
 // Report: build/reports/pitest/index.html
 pitest {
+    pitestVersion.set(libs.versions.pitest.asProvider())
     junit5PluginVersion.set(libs.versions.pitest.junit5.plugin)
 
     // Classes to mutate and tests to run against them
@@ -202,9 +203,6 @@ pitest {
 
     // Broader set of mutators than the default one
     mutators.set(setOf("STRONGER"))
-
-    // Only re-analyse what changed since the last run
-    enableDefaultIncrementalAnalysis.set(true)
 
     threads.set(minOf(Runtime.getRuntime().availableProcessors(), 8))
     outputFormats.set(setOf("HTML", "XML"))
