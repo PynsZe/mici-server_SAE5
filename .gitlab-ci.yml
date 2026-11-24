@@ -1,9 +1,9 @@
-# CI for mici_server: commit checks, lint, build, tests with coverage and mutation tests, releases.
+# CI for mici_server: commit checks, lint, build, tests with coverage and mutation tests, releases, weekly dependency scan.
 workflow:
   auto_cancel:
     on_new_commit: interruptible
   rules:
-    # Merge request pipelines, dev and main after each merge
+    # Merge request pipelines, dev and main after each merge, and the weekly scheduled pipeline of dev
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "dev"
     # A new merge on main never cancels the release or hotfix in progress
@@ -19,16 +19,17 @@ stages:
 
 include:
   # Shared CI components (mici_ci), exact version
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/commit-lint@1.10.0
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/secret-detection@1.10.0
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/release@1.10.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/commit-lint@1.11.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/secret-detection@1.11.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/release@1.11.0
     inputs:
       title: MICI Server
   # .mici-gradle template of the Gradle jobs, lint job, .mici-mutation template of the mutation job
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/gradle@1.10.0
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/kotlin-lint@1.10.0
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/mutation@1.10.0
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/docs@1.10.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/gradle@1.11.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/kotlin-lint@1.11.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/mutation@1.11.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/docs@1.11.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/dependency-scan@1.11.0
 
 variables:
   TEST_RESULTS_DIR: "build/test-results/test"
