@@ -1,6 +1,7 @@
 import dev.detekt.gradle.Detekt
 import dev.detekt.gradle.extensions.FailOnSeverity
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.jlleitschuh.gradle.ktlint.reporter.ReporterType
 import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
 import org.jlleitschuh.gradle.ktlint.tasks.KtLintFormatTask
 
@@ -11,11 +12,12 @@ plugins {
     alias(libs.plugins.pitest)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
+    alias(libs.plugins.dokka)
     jacoco
     `maven-publish`
 }
 
-group = "fr.univnantes.iut.info"
+group = "fr.univnantes.iut.info.mici"
 
 application {
     mainClass = "io.ktor.server.netty.EngineMain"
@@ -131,6 +133,7 @@ testing {
                     // Konsist reads the sources, not the compiled classes
                     inputs.dir("src/main/kotlin").withPropertyName("productionSources")
                     inputs.dir("src/test/kotlin").withPropertyName("testSources")
+                    inputs.file("config/dokka/Module.md").withPropertyName("moduleDescription")
                     testLogging {
                         events("failed")
                         exceptionFormat = TestExceptionFormat.FULL
@@ -184,6 +187,7 @@ tasks.jacocoTestReport {
 // Mutation testing: ./gradlew pitest
 // Report: build/reports/pitest/index.html
 pitest {
+    pitestVersion.set(libs.versions.pitest.asProvider())
     junit5PluginVersion.set(libs.versions.pitest.junit5.plugin)
 
     // Classes to mutate and tests to run against them
@@ -205,9 +209,6 @@ pitest {
     // Broader set of mutators than the default one
     mutators.set(setOf("STRONGER"))
 
-    // Only re-analyse what changed since the last run
-    enableDefaultIncrementalAnalysis.set(true)
-
     threads.set(minOf(Runtime.getRuntime().availableProcessors(), 8))
     outputFormats.set(setOf("HTML", "XML"))
     timestampedReports.set(false)
@@ -219,11 +220,62 @@ pitest {
     testStrengthThreshold.set(70)
 }
 
+// Online docs linked from the HTML documentation, each with its package list in config/dokka/package-lists/<name>
+val dokkaDocumentationLinks = mapOf(
+    "kotlin-stdlib" to "https://kotlinlang.org/api/core/",
+    "jdk" to "https://docs.oracle.com/en/java/javase/21/docs/api/",
+    "ktor" to "https://api.ktor.io/",
+    "kotlinx-coroutines" to "https://kotlinlang.org/api/kotlinx.coroutines/",
+    "kotlinx-serialization" to "https://kotlinlang.org/api/kotlinx.serialization/",
+    "exposed" to "https://jetbrains.github.io/Exposed/api/",
+)
+
+// HTML documentation of the KDoc: ./gradlew dokkaGenerate, in build/dokka/html
+dokka {
+    moduleName.set("mici-server")
+    moduleVersion.set(providers.environmentVariable("DOCS_VERSION").orElse(version.toString()))
+    dokkaPublications.html {
+        // Zero warning: an unresolved type or a broken link fails the build
+        failOnWarning.set(true)
+        suppressInheritedMembers.set(true)
+    }
+    pluginsConfiguration.html {
+        customStyleSheets.from("config/dokka/mici.css")
+        footerMessage.set("MICI, SAE5, Équipe 2 (TD1)")
+    }
+    dokkaSourceSets.configureEach {
+        // Description of the module and of each package
+        includes.from("config/dokka/Module.md")
+        sourceLink {
+            localDirectory.set(file("src/main/kotlin"))
+            remoteUrl(
+                "https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/blob/dev/src/main/kotlin",
+            )
+            remoteLineSuffix.set("#L")
+        }
+        // The package lists of the linked docs are read from config/dokka/package-lists, never downloaded: a failed
+        // download silently drops the links
+        enableKotlinStdLibDocumentationLink.set(false)
+        enableJdkDocumentationLink.set(false)
+        enableAndroidDocumentationLink.set(false)
+        dokkaDocumentationLinks.forEach { (name, docsUrl) ->
+            externalDocumentationLinks.register("local-$name") {
+                url(docsUrl)
+                packageListUrl(file("config/dokka/package-lists/$name").toURI().toString())
+            }
+        }
+    }
+}
+
 // Code style, rules in .editorconfig: ./gradlew ktlintCheck, fixed by ./gradlew ktlintFormat
 ktlint {
     version = libs.versions.ktlint.asProvider()
     // Shows the rule of each finding
     verbose = true
+    // Read by the code-quality job of the CI
+    if (providers.environmentVariable("CI").isPresent) {
+        reporters { reporter(ReporterType.SARIF) }
+    }
 }
 
 // Static analysis: ./gradlew detekt (fast, without types) or detektMain and detektTest (with types)
@@ -298,7 +350,8 @@ if (providers.gradleProperty("lintFiles").isPresent ||
             checkstyle.required = false
             html.required = false
             markdown.required = false
-            sarif.required = false
+            // Read by the code-quality job of the CI
+            sarif.required = providers.environmentVariable("CI").isPresent
         }
     }
 }

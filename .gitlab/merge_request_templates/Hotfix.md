@@ -17,3 +17,4 @@ Closes #
 
 ## Avant de merger
 - [ ] La correction est minimale (pas d'autre changement)
+- [ ] Le code appelé par un autre fichier a une KDoc

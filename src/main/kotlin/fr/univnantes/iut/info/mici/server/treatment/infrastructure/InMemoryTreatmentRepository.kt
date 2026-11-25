@@ -4,7 +4,11 @@ import fr.univnantes.iut.info.mici.server.treatment.domain.Treatment
 import fr.univnantes.iut.info.mici.server.treatment.domain.TreatmentId
 import fr.univnantes.iut.info.mici.server.treatment.domain.TreatmentRepository
 
-// Temporary: replaced by an Exposed implementation once the database is set up
+/**
+ * [TreatmentRepository] in memory, safe to share between threads, which keeps the treatments in the order they were
+ * saved and replaces the one with the same id. Temporary: replaced by an Exposed implementation once the database is
+ * set up.
+ */
 class InMemoryTreatmentRepository : TreatmentRepository {
     private val treatments = LinkedHashMap<TreatmentId, Treatment>()
 

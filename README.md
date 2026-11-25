@@ -59,12 +59,13 @@ Pour arrêter la base : `docker compose down`.
 | `./gradlew run` | Lance le serveur avec les variables de `.env` (la base doit déjà tourner) ; documentation de l'API sur `http://localhost:8080/swagger` |
 | `./gradlew integrationTest` | Tests d'intégration, sur la base `postgres-test` (voir [Base de données](#base-de-données)) |
 | `./gradlew konsistTest` | Vérifie les règles d'architecture (voir [Architecture](#architecture)) |
+| `./gradlew dokkaGenerate` | Génère la documentation HTML du code, dans `build/dokka/html/index.html` (voir [Documentation du code](#documentation-du-code)) |
 | `./gradlew pitest` | Tests de mutation, avec les tests unitaires et d'intégration : demande la base `postgres-test` (voir [Tests de mutation](#tests-de-mutation)) ; rapport dans `build/reports/pitest/index.html` |
 | `./gradlew buildFatJar` | Construit le jar autonome, avec toutes ses dépendances (`build/libs/mici-server-all.jar`) |
 
 ## Qualité du code
 
-Le code Kotlin est formaté par [ktlint](https://pinterest.github.io/ktlint/) et analysé par [detekt](https://detekt.dev/). Son architecture est vérifiée par [Konsist](https://docs.konsist.lemonappdev.com/) (voir [Architecture](#architecture)). Aucun problème n'est toléré : le moindre écart bloque le commit, le push ou le pipeline.
+Le code Kotlin est formaté par [ktlint](https://pinterest.github.io/ktlint/) et analysé par [detekt](https://detekt.dev/). Son architecture est vérifiée par [Konsist](https://docs.konsist.lemonappdev.com/) (voir [Architecture](#architecture)). Le code appelé depuis un autre fichier est documenté en KDoc (voir [Documentation du code](#documentation-du-code)). Aucun problème n'est toléré : le moindre écart bloque le commit, le push ou le pipeline.
 
 ### Règles
 
@@ -74,6 +75,7 @@ Le code Kotlin est formaté par [ktlint](https://pinterest.github.io/ktlint/) et
 | `config/detekt/detekt.yml` | Toutes les règles detekt sont actives, sauf les exceptions listées avec leur raison |
 | `.gitattributes` | Fins de ligne LF dans le dépôt, quel que soit le réglage `core.autocrlf` de chacun |
 | `build.gradle.kts` | Un avertissement du compilateur Kotlin fait échouer le build |
+| `config/dokka/` | Documentation HTML (Dokka) : description du module et des paquets (`Module.md`), style (`mici.css`) et listes de paquets des bibliothèques liées |
 
 Les versions des outils sont fixées dans `gradle/libs.versions.toml`.
 
@@ -91,6 +93,96 @@ Les versions des outils sont fixées dans `gradle/libs.versions.toml`.
 - En dernier recours : `git commit --no-verify` ou `git push --no-verify`. Le pipeline refait la vérification.
 
 Les hooks (`pre-commit`, `pre-push`, et `commit-msg` pour le format des messages) sont dans `.githooks/`. Ils s'installent seuls au premier lancement de Gradle, y compris à l'import du projet dans IntelliJ : `settings.gradle.kts` règle `core.hooksPath`. Jamais en CI.
+
+### Documentation du code
+
+Toute classe ou fonction appelée depuis un autre fichier a une KDoc, qui permet de l'utiliser sans lire son code. Le code `private`, les tests et le code généré n'en ont pas. Une fonction `override` n'en a pas non plus : elle reprend celle de son interface, dans IntelliJ comme dans la documentation HTML.
+
+| Couche | KDoc attendue |
+|---|---|
+| `domain`, `application` | Complète sur tout ce qui est public : un résumé, puis `@property` pour chaque `val` du constructeur, `@param` pour chaque autre paramètre, `@return` si le résultat n'est pas `Unit`, `@throws` pour chaque exception prévue |
+| `api` | Sur chaque `XxxRequest` et `XxxResponse` : ce qu'elle représente, avec un `@property` par `val`. Complète sur les fonctions publiques (`toResponse`, `xxxRoutes`, `xxxValidation`). Les commentaires `//` au-dessus des routes restent : le générateur OpenAPI les lit, voir [Documenter une route](#documenter-une-route) |
+| `infrastructure`, `shared` | Sur chaque classe publique : ce qu'elle implémente et ce qu'elle a de particulier. Complète sur les fonctions publiques qui ne viennent pas d'une interface |
+| `plugins` | Une ou deux phrases par déclaration publique (une fonction `configureXxx`, `connectDatabase`...). Une classe dont le constructeur a des paramètres les décrit avec `@property` ou `@param` (`AppDatabase`, `DatabaseSettings`) |
+
+Les KDoc s'écrivent en anglais, courtes : elles disent ce que la classe garantit ou ce que la fonction fait de particulier, sans répéter son nom. Dès qu'une KDoc a un `@param`, elle en a un pour chaque paramètre.
+
+| Qui vérifie | Quoi |
+|---|---|
+| detekt (`UndocumentedPublicClass`, `UndocumentedPublicFunction`, `UndocumentedPublicProperty`) | Chaque classe, fonction et propriété publique de `src/main/kotlin` a une KDoc, `plugins` compris, `override` exceptées |
+| detekt (`OutdatedDocumentation`) | Les `@param` et `@property` d'une KDoc correspondent aux paramètres, dès qu'elle en a un, dans tout le code |
+| Konsist, règle 29 | Dans `domain` et `application`, chaque paramètre a son `@param` ou `@property`, le résultat son `@return`, et une fonction à corps expression écrit son type de retour, voir [Règles vérifiées](#règles-vérifiées) |
+| Konsist, règle 30 | Chaque paquet a sa description dans `config/dokka/Module.md` |
+| La relecture | Ce que dit la KDoc : une garantie utile, pas le nom de la classe reformulé |
+
+Une fonction à corps expression écrit son type de retour (`fun random(): TreatmentId = ...`) : Konsist ne lit pas un type inféré, et refuserait alors un `@return`.
+
+Un exemple par couche :
+
+```kotlin
+// domain : résumé, @property, @throws
+/**
+ * Treatment of the demonstration slice; a valid instance always has a name.
+ *
+ * @property id identifies the treatment.
+ * @property name name of the treatment, never blank.
+ * @throws IllegalArgumentException if [name] is blank.
+ */
+data class Treatment(val id: TreatmentId, val name: String)
+
+// application : @param, @return et @throws de invoke
+/**
+ * Creates the treatment, then saves it.
+ *
+ * @param name name of the treatment, not blank.
+ * @return the saved treatment, with its new id.
+ * @throws IllegalArgumentException if [name] is blank; nothing is saved then.
+ */
+operator fun invoke(name: String): Treatment
+
+// api : un @property par val, et une fonction de conversion complète
+/**
+ * A treatment as the API returns it.
+ *
+ * @property id id of the treatment, as a UUID string.
+ * @property name name of the treatment.
+ */
+@Serializable
+data class TreatmentResponse(val id: String, val name: String)
+
+// infrastructure : la classe seulement, ses override reprennent la KDoc de TreatmentRepository
+/**
+ * [TreatmentRepository] in memory, safe to share between threads, which keeps the treatments in the order they were
+ * saved and replaces the one with the same id. Temporary: replaced by an Exposed implementation once the database is
+ * set up.
+ */
+class InMemoryTreatmentRepository : TreatmentRepository
+
+// shared : KDoc complète d'une fonction qui ne vient pas d'une interface
+/**
+ * Runs [block] in a transaction of this database, outside the threads of Ktor since JDBC blocks. ...
+ *
+ * @param T result of the block.
+ * @param dispatcher threads that run the transaction, Dispatchers.IO by default.
+ * @param block queries of the transaction, committed when it returns and rolled back when it throws.
+ * @return the result of [block].
+ */
+suspend fun <T> Database.query(dispatcher: CoroutineDispatcher = Dispatchers.IO, block: JdbcTransaction.() -> T): T
+
+// plugins : une phrase
+/** Installs the validation of the request bodies; each slice adds its own rules here. */
+fun Application.configureRequestValidation()
+```
+
+**Documentation HTML.** `./gradlew dokkaGenerate` la produit avec [Dokka](https://kotlinlang.org/docs/dokka-introduction.html) dans `build/dokka/html/` : ouvrir `build/dokka/html/index.html` dans un navigateur. Dans une merge request : « Voir les artefacts exposés » > **Documentation KDoc**, produite par le job `docs` et gardée une semaine.
+
+- En CI, l'en-tête affiche la branche et le commit de la documentation (variable `DOCS_VERSION`, posée par le job `docs`) ; en local, la version de Gradle, `0.0.0-SNAPSHOT`.
+- La dernière documentation de `dev` se télécharge en archive : [documentation de dev](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/jobs/artifacts/dev/download?job=docs). Dézipper, puis ouvrir `build/dokka/html/index.html`. GitLab garde les artefacts du dernier pipeline réussi, même après une semaine.
+- Le job `pages` publie aussi la documentation de `dev` sur GitLab Pages, réservée aux membres du projet. Pour l'instant, le site ne s'ouvre pas : la connexion échoue (« The redirect URI included is not valid »), à cause d'un réglage de l'instance GitLab de l'université, que le projet ne peut pas corriger. En attendant, utiliser l'archive ci-dessus.
+- Un avertissement Dokka (type introuvable, lien `[Xxx]` cassé) fait échouer la tâche, et donc le job `docs`.
+- `config/dokka/Module.md` décrit le module et chaque paquet en une ou deux phrases, sans lister les classes : Dokka le fait. Un nouveau paquet y ajoute son titre `# Package <nom>` (règle 30).
+- `config/dokka/mici.css` applique les couleurs de MICI, garde un contraste d'au moins 4,5:1 dans les thèmes clair et sombre, et affiche une seule fois les descriptions de `Module.md`. C'est le même fichier que celui de mici_client : un changement se fait dans les deux dépôts. Ses règles visent des classes internes de Dokka 2.3.0 : à revérifier, en clair et en sombre, à chaque mise à jour de Dokka. Celles qui masquent les onglets de plateformes n'ont pas d'effet ici, le serveur n'ayant qu'une plateforme.
+- Les types de la bibliothèque standard, du JDK 21, de Ktor, de kotlinx.coroutines, de kotlinx.serialization et d'Exposed renvoient vers leur documentation en ligne. Les listes de paquets de ces documentations sont gardées dans `config/dokka/package-lists/` : la génération ne télécharge rien, car un téléchargement raté retirerait les liens sans erreur. Après une montée de version majeure de Ktor, d'Exposed ou de kotlinx, on retélécharge la liste (par exemple `curl -sL https://api.ktor.io/package-list -o config/dokka/package-lists/ktor`) ; pour lier une nouvelle bibliothèque, on ajoute sa liste et une ligne à `dokkaDocumentationLinks` dans `build.gradle.kts`.
 
 ### Lire et corriger une erreur
 
@@ -115,33 +207,54 @@ Les problèmes detekt se corrigent à la main ; chaque règle est expliquée dan
 
 Si la seule modification depuis la dernière vérification est la suppression d'un fichier qui avait des erreurs, ktlint continue de les signaler (défaut du plugin ktlint-gradle 14.2.0). Pour repartir de zéro : `./gradlew ktlintCheck --rerun-tasks`. La CI n'est pas concernée.
 
-## Intégration continue
+## Pipeline
 
-Le pipeline GitLab (`.gitlab-ci.yml`) tourne sur chaque merge request, ainsi que sur `dev` et `main` après un merge. Une merge request ne peut être fusionnée que si son pipeline réussit.
+Le pipeline GitLab (`.gitlab-ci.yml`) tourne sur chaque merge request, sur `dev` et `main` après un merge, et chaque semaine sur `dev` (pipeline planifié). Une merge request ne peut être fusionnée que si son pipeline réussit.
 
-Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` des jobs Gradle et le modèle `.mici-mutation` du job `mutation` viennent des composants partagés de [mici_ci](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci), inclus en version exacte dans `.gitlab-ci.yml`.
+Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` des jobs Gradle, le modèle `.mici-mutation` du job `mutation` les modèles `.mici-docs` et `.mici-pages` des jobs `docs` et `pages`, et les jobs `dependency-lockfiles` et `dependency-scan` viennent des composants partagés de [mici_ci](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci), inclus en version exacte dans `.gitlab-ci.yml`.
 
 | Étape | Job | Ce qu'il vérifie |
 |---|---|---|
 | `check` | `commit-lint` | Le format des messages de commit (composant `commit-lint` de mici_ci) |
 | `check` | `secret-detection` | Aucun secret ni fichier de clés dans les commits de la merge request (composant `secret-detection` de mici_ci) |
 | `check` | `lint` | Le formatage, l'analyse statique et l'architecture du code Kotlin (ktlint, detekt, Konsist), voir [Qualité du code](#qualité-du-code) |
+| `check` | `code-quality` | Après `lint`, même en échec : met les problèmes de ktlint et detekt dans le widget « Code Quality » de la merge request ; ne bloque jamais la merge request |
+| `check` | `dependency-lockfiles` | Sur `dev` et dans le pipeline planifié seulement : écrit les versions résolues des dépendances livrées, celles du jar du serveur (`runtimeClasspath`) |
+| `check` | `dependency-scan` | Après `dependency-lockfiles` : aucune faille connue dans ces versions (Trivy), voir [Failles des dépendances](#failles-des-dépendances) |
 | `build` | `build` | Le projet et les tests compilent |
+| `build` | `docs` | La documentation HTML du code se génère sans avertissement (Dokka), voir [Documentation du code](#documentation-du-code) |
+| `build` | `pages` | Sur `dev` seulement, après `docs` : publie sa documentation sur GitLab Pages, sans relancer Gradle |
 | `test` | `test` | Les tests JUnit passent ; mesure aussi la couverture de code (JaCoCo) |
 | `test` | `integration-test` | Les tests d'intégration passent, sur un PostgreSQL démarré comme service du job |
 | `test` | `mutation` | La qualité des tests, avec les tests de mutation (PIT, composant `mutation` de mici_ci) : échoue sous les seuils, voir [Tests de mutation](#tests-de-mutation) |
 
-Les jobs Gradle ne tournent pas quand une merge request ne modifie que la documentation. Pour obtenir les mêmes résultats en local, voir les commandes Gradle ci-dessus.
+- `commit-lint`, `secret-detection`, `lint`, `build` et `docs` démarrent en même temps. `test`, `integration-test` et `mutation` démarrent dès que `build` a réussi, sans attendre `lint` ni `docs`, et réutilisent sa compilation grâce au cache de build Gradle (tâches `FROM-CACHE` dans le log). Si le code ne compile pas, aucun des trois ne tourne.
+- Sur `main`, `publish` attend `lint`, `docs`, `test` et `integration-test` : une release ne part jamais avec un contrôle en échec.
+- Les jobs Gradle, et `pages`, ne tournent pas quand une merge request ou un merge dans `dev` ne modifie que la documentation. Pour obtenir les mêmes résultats en local, voir les commandes Gradle ci-dessus.
+- Dans le pipeline planifié de la semaine, seuls `dependency-lockfiles` et `dependency-scan` tournent.
+- Les jobs tournent sur les deux runners du groupe, mathis-server et mathis-loq, sans proxy. Leur cache est local, sans serveur de cache partagé : un cache n'est retrouvé que si le job tombe sur le même runner.
+- Sur une merge request vers `main`, le job `main-source-check` vérifie le nom exact de la branche source : `release-X.Y.Z` (ex : `release-0.2.0`) ou `hotfix-<n° ticket>-<nom>` en minuscules (ex : `hotfix-25-crash-notif`). Toute autre branche est refusée avant le merge.
 
-Sur une merge request vers `main`, le job `main-source-check` vérifie le nom exact de la branche source : `release-X.Y.Z` (ex : `release-0.2.0`) ou `hotfix-<n° ticket>-<nom>` en minuscules (ex : `hotfix-25-crash-notif`). Toute autre branche est refusée avant le merge.
+### Failles des dépendances
+
+`dependency-scan` cherche les failles connues des dépendances livrées : celles du jar du serveur (`runtimeClasspath`), publié par `publish`. Les outils de build (ktlint, detekt, Dokka, PIT…) ne sont pas analysés : ils ne sont pas dans le jar.
+
+- **Quand** : à chaque merge dans `dev`, où le job passe en orange s'il trouve une faille de gravité HIGH ou CRITICAL, sans bloquer ni envoyer de courriel ; et chaque semaine dans le pipeline planifié, où il échoue et GitLab envoie un courriel au propriétaire de la planification.
+- **Où lire le rapport** : dans le log du job, un résumé, puis chaque faille avec le paquet, la gravité, la version installée et la version corrigée ; le même rapport est dans les artefacts `dependency-scan.txt` et `dependency-scan.json`, gardés 4 semaines.
+- **Quoi faire** : monter la dépendance à la version corrigée, dans `gradle/libs.versions.toml`, ou dans `settings.gradle.kts` pour les bibliothèques Ktor (catalogue `ktorLibs`), ou par une contrainte pour une dépendance transitive ; ou écrire dans un ticket pourquoi on la garde. Une bibliothèque commune avec mici_client (Ktor par exemple) monte dans les deux dépôts.
+- **Ce qu'il ne voit pas** : Gradle lui-même, qui se vérifie à la main.
+- **Gradle lui-même** : pour être prévenu de ses failles, s'abonner aux avis de sécurité de [gradle/gradle](https://github.com/gradle/gradle/security/advisories) sur GitHub (Watch > Custom > Security alerts). Quand un avis touche la version du wrapper (`gradle/wrapper/gradle-wrapper.properties`), on monte le wrapper : `./gradlew wrapper --gradle-version <version> --gradle-distribution-sha256-sum <empreinte>`, lancé deux fois, avec l'empreinte de la [page des empreintes de gradle.org](https://gradle.org/release-checksums/).
+
+La planification se crée une fois, par un Maintainer : CI/CD > Planifications > Nouvelle planification, branche cible `dev`, par exemple `0 7 * * 1` (le lundi à 7 h). Le détail du composant est dans [le README de mici_ci](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci#composant-dependency-scan).
 
 ### Lire les résultats dans une merge request
 
-- **Lint** : le log du job `lint` donne chaque problème (fichier, ligne, règle) et la commande pour corriger.
-- **Tests** : la synthèse indique les tests en échec, et ceux dont le résultat a changé par rapport à `dev`.
+- **Lint** : le widget « Code Quality » liste chaque problème de ktlint et detekt, par exemple « detekt MagicNumber: … », avec le fichier et la ligne ; le log du job `lint` donne en plus la commande pour corriger. En CI, le build écrit pour ce widget les rapports SARIF de ktlint et detekt (`build.gradle.kts`).
+- **Tests** : la synthèse indique les tests en échec, et ceux dont le résultat a changé par rapport à `dev`, y compris les règles d'architecture (Konsist, suite `lint`).
 - **Couverture** : le pourcentage de lignes couvertes par les tests est affiché sous le pipeline.
 - **Spécification OpenAPI** : `build/openapi/openapi.json`, dans les artefacts du job `test` (voir [Documentation de l'API](#documentation-de-lapi)).
 - **Rapport PIT** : le lien « Rapport PIT », dans les artefacts exposés, ouvre le rapport des mutations.
+- **Documentation du code** : le lien « Documentation KDoc », dans les artefacts exposés, gardé une semaine ; ouvrir `index.html`.
 
 ### Tests de mutation
 
@@ -176,7 +289,7 @@ PIT lance au plus 8 processus en parallèle : chacun peut ouvrir 12 connexions �
 
 Les releases et les hotfix viennent du composant `release` de mici_ci : boutons `release:start` et `hotfix:start`, version, notes, tag et MR de retour sont décrits dans [son README](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci#composant-release). En local, Gradle utilise la version par défaut de `gradle.properties` (`0.0.0-SNAPSHOT`).
 
-Le serveur y ajoute le job `publish` : une fois les tests passés, il publie le jar autonome dans le registre de paquets du projet, sauf s'il y est déjà, et la release affiche son lien. Si un test échoue sur `main`, il n'y a ni jar ni release.
+Le serveur y ajoute le job `publish` : une fois `lint`, `docs` et les tests passés, il publie le jar autonome dans le registre de paquets du projet, sauf s'il y est déjà, et la release affiche son lien. Si l'un d'eux échoue sur `main`, il n'y a ni jar ni release.
 
 ## Variables d'environnement
 
@@ -220,8 +333,8 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | [kotlinx.serialization](https://ktor.io/docs/server-serialization.html) | Convertit les objets Kotlin en JSON et inversement |
 | [Content Negotiation](https://ktor.io/docs/server-serialization.html) | Choisit automatiquement le format de réponse (JSON) selon la requête |
 | [Resources](https://ktor.io/docs/server-resources.html) | Routes typées, vérifiées à la compilation |
-| [Call ID](https://ktor.io/docs/server-call-id.html) | Donne un identifiant à chaque requête pour la retrouver dans les logs |
-| [Status Pages](https://ktor.io/docs/server-status-pages.html) | Gère les erreurs (404, 500...) et les réponses associées |
+| [Call ID](https://ktor.io/docs/server-call-id.html) | Donne un identifiant à chaque requête pour la retrouver dans les logs : l'en-tête `X-Request-Id` du client, sinon un UUID, renvoyé dans l'en-tête de la réponse |
+| [Status Pages](https://ktor.io/docs/server-status-pages.html) | Gère les erreurs : 400 avec les raisons d'une requête refusée, 400 sans détail pour une requête mal formée (JSON invalide, paramètre du mauvais type) ; pour toute autre erreur, 500 avec seulement l'identifiant de la requête, l'exception allant dans les logs |
 | [Request Validation](https://ktor.io/docs/server-request-validation.html) | Vérifie les données reçues avant de les traiter |
 | [OpenAPI](https://ktor.io/docs/openapi-spec-generation.html) | Génère la spécification OpenAPI à partir des routes, à la compilation |
 | [Swagger UI](https://ktor.io/docs/server-swagger-ui.html) | Sert la page de documentation de l'API et la spécification |
@@ -236,6 +349,7 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | [ktlint](https://pinterest.github.io/ktlint/) | Formatage du code Kotlin |
 | [detekt](https://detekt.dev/) | Analyse statique du code Kotlin : bugs potentiels, complexité, style |
 | [Konsist](https://docs.konsist.lemonappdev.com/) | Règles d'architecture : tranches, couches, conventions de nommage (voir [Architecture](#architecture)) |
+| [Dokka](https://kotlinlang.org/docs/dokka-introduction.html) | Documentation HTML générée à partir des KDoc (voir [Documentation du code](#documentation-du-code)) |
 | GitLab CI | Lance toutes ces vérifications sur chaque merge request |
 
 ## Base de données
@@ -483,6 +597,8 @@ Les numéros sont communs avec [mici_client](https://gitlab.univ-nantes.fr/but-i
 | 20 | Le code de `androidMain` et `jvmMain` est dans `infrastructure` ou `core` | vérifiée | réservée, propre au client |
 | 21 | Les déclarations `expect` et `actual` sont dans `infrastructure` ou `core` | vérifiée | réservée, propre au client |
 | 22 à 28 | Conventions d'écran | prévues (mici_client#8) | réservées, propres au client |
+| 29 | Dans `domain` et `application`, une déclaration publique (hors `override`) a un `@param` ou `@property` par paramètre et un `@return` si elle ne renvoie pas `Unit` ; une fonction à corps expression écrit son type de retour | identique | identique |
+| 30 | Chaque paquet du code de production a son titre `# Package <nom>` dans le `Module.md` de Dokka | `shared/Module.md` | `config/dokka/Module.md` |
 
 ### Exceptions
 
@@ -517,7 +633,7 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/server
            .filter { it.layer == APPLICATION }
            .assertFalse(
                additionalMessage = ruleMessage(
-                   number = "29",
+                   number = "31",
                    rule = "a class of $APPLICATION is not named XxxService",
                    fix = "name the use case after its action, for example CreateTreatment",
                ),
@@ -526,7 +642,7 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/server
    ```
 
 3. Utiliser les constantes (`ROOT_PACKAGE`, `API`, `DOMAIN`...) plutôt que des noms écrits en dur. Interdire une bibliothèque de plus dans le `domain`, c'est une ligne dans `DOMAIN_FORBIDDEN_LIBRARIES`.
-4. Prendre le numéro libre suivant, 29 ou plus : les numéros 20 à 28 sont pris par mici_client. Si la règle vaut aussi pour mici_client, lui donner le même numéro des deux côtés.
+4. Prendre le numéro libre suivant, 31 ou plus : les numéros 20 à 28 sont pris par mici_client, et 29 et 30 par les règles de documentation. Si la règle vaut aussi pour mici_client, lui donner le même numéro des deux côtés.
 5. Vérifier que la règle détecte bien une violation : créer un fichier fautif temporaire dans `src/main`, lancer `./gradlew konsistTest`, constater l'échec et son message, puis supprimer le fichier.
 6. Ajouter la règle au tableau [Règles vérifiées](#règles-vérifiées), et à celui de mici_client si elle est commune, puis lancer `./gradlew kotlinLint`.
 

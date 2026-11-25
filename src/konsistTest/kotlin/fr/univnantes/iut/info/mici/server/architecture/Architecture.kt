@@ -29,6 +29,9 @@ val ALLOWED_LAYER_DEPENDENCIES = mapOf(
 )
 val LAYERS = ALLOWED_LAYER_DEPENDENCIES.keys
 
+// Layers whose public declarations document every parameter and their result (rule 29)
+val DOCUMENTED_LAYERS = setOf(DOMAIN, APPLICATION)
+
 const val REPOSITORY = "Repository"
 
 const val SERIALIZATION_LIBRARY = "kotlinx.serialization"
