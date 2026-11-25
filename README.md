@@ -599,6 +599,8 @@ Les numéros sont communs avec [mici_client](https://gitlab.univ-nantes.fr/but-i
 | 22 à 28 | Conventions d'écran | prévues (mici_client#8) | réservées, propres au client |
 | 29 | Dans `domain` et `application`, une déclaration publique (hors `override`) a un `@param` ou `@property` par paramètre et un `@return` si elle ne renvoie pas `Unit` ; une fonction à corps expression écrit son type de retour | identique | identique |
 | 30 | Chaque paquet du code de production a son titre `# Package <nom>` dans le `Module.md` de Dokka | `shared/Module.md` | `config/dokka/Module.md` |
+| 31 | Le code de production n'utilise ni `java.util.Random` ni `kotlin.random.Random`, qui sont prévisibles : `java.security.SecureRandom` à la place | identique | identique |
+| 32 | Le code de production n'appelle jamais `exec` d'Exposed, qui exécute une chaîne SQL : le DSL passe les valeurs en paramètres | réservée, propre au serveur | vérifiée |
 
 ### Exceptions
 
@@ -620,6 +622,7 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/server
 | `LayerRulesTest.kt` | Règles entre couches |
 | `DomainRulesTest.kt` | Règles du domaine |
 | `ConventionRulesTest.kt` | Conventions de nommage et de placement |
+| `SecurityRulesTest.kt` | Règles de sécurité du code |
 
 `Architecture.kt` contient le vocabulaire commun : `ROOT_PACKAGE`, les noms des couches, les bibliothèques interdites, `layerOf`, `sliceOf`, `productionScope` (le code de `src/main`) et `ruleMessage`. `Allowlist.kt` contient les exceptions.
 
@@ -633,7 +636,7 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/server
            .filter { it.layer == APPLICATION }
            .assertFalse(
                additionalMessage = ruleMessage(
-                   number = "31",
+                   number = "33",
                    rule = "a class of $APPLICATION is not named XxxService",
                    fix = "name the use case after its action, for example CreateTreatment",
                ),
@@ -642,7 +645,7 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/server
    ```
 
 3. Utiliser les constantes (`ROOT_PACKAGE`, `API`, `DOMAIN`...) plutôt que des noms écrits en dur. Interdire une bibliothèque de plus dans le `domain`, c'est une ligne dans `DOMAIN_FORBIDDEN_LIBRARIES`.
-4. Prendre le numéro libre suivant, 31 ou plus : les numéros 20 à 28 sont pris par mici_client, et 29 et 30 par les règles de documentation. Si la règle vaut aussi pour mici_client, lui donner le même numéro des deux côtés.
+4. Prendre le numéro libre suivant, 33 ou plus : les numéros 20 à 28 sont pris par mici_client, 29 et 30 par les règles de documentation, et 31 et 32 par les règles de sécurité. Si la règle vaut aussi pour mici_client, lui donner le même numéro des deux côtés.
 5. Vérifier que la règle détecte bien une violation : créer un fichier fautif temporaire dans `src/main`, lancer `./gradlew konsistTest`, constater l'échec et son message, puis supprimer le fichier.
 6. Ajouter la règle au tableau [Règles vérifiées](#règles-vérifiées), et à celui de mici_client si elle est commune, puis lancer `./gradlew kotlinLint`.
 
