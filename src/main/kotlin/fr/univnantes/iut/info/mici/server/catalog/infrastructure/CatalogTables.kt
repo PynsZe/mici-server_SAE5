@@ -16,7 +16,7 @@ import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
  * Exposed ne crée jamais ces tables (pas de SchemaUtils.create).
  */
 
-internal object CatalogImportTable : Table("catalogue_import") {
+internal object CatalogImportTable : Table("catalog_import") {
     val id = long("id").autoIncrement()
     val sourceCol = text("source")
     val sourceUpdatedOn = date("source_updated_on").nullable()

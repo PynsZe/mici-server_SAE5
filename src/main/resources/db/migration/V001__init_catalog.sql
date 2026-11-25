@@ -21,7 +21,7 @@ AS $$ SELECT public.unaccent('public.unaccent'::regdictionary, $1) $$;
 -- ---------------------------------------------------------------------------
 -- Imports: traceability + source update date (attribution required by the licence)
 -- ---------------------------------------------------------------------------
-CREATE TABLE catalogue_import (
+CREATE TABLE catalog_import (
     id                BIGSERIAL   PRIMARY KEY,
     source            TEXT        NOT NULL CHECK (source <> ''),
     source_updated_on DATE,
