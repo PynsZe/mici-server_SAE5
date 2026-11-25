@@ -310,7 +310,7 @@ docker compose up -d postgres-test
 ```
 
 - Ils ne sont lancés ni par `./gradlew test` ou `build`, ni par les hooks : tout le reste fonctionne sans base, sauf `./gradlew pitest` (voir [Tests de mutation](#tests-de-mutation)). Les tests unitaires reçoivent une base injoignable (`unreachableDatabase()`), qu'ils ne contactent jamais, sauf pour vérifier le `503` de `/_health`.
-- Ils vérifient que les migrations s'appliquent et se valident sur une base vide, que le serveur démarre avec sa base (`/_health` répond 200), et que `query` s'exécute hors du thread appelant.
+- Ils vérifient que les migrations s'appliquent et se valident sur une base vide, que le serveur démarre avec sa base (`/_health` répond 200), et que `query` s'exécute hors du thread appelant. Pour le catalogue (`catalog/infrastructure`), les tables Exposed écrivent et relisent chaque table de V001, et chaque contrainte (`CHECK`, unicité, clé étrangère, aucun `ON DELETE CASCADE`) refuse une valeur invalide ; les triggers `updated_at` et les index trigramme sont aussi vérifiés.
 - Dans le pipeline, les jobs `integration-test` et `mutation` les lancent avec un PostgreSQL démarré comme service du job (job caché `.postgres-test` de `.gitlab-ci.yml`).
 - `TEST_DB_URL`, `TEST_DB_USER` et `TEST_DB_PASSWORD` sont à définir seulement en CI ; en local, les valeurs par défaut visent `postgres-test`. Ne jamais les faire pointer vers la base de développement : chaque test l'effacerait.
 - Si `postgres-test` est éteint, les tests échouent avec `Cannot reach the test database at ... Is postgres-test started? docker compose up -d postgres-test`. Pour l'arrêter : `docker compose --profile test down` (un simple `docker compose down` ne l'arrête pas).
