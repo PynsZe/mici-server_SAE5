@@ -9,6 +9,11 @@ described in the [README, section Architecture](https://gitlab.univ-nantes.fr/bu
 Entry point of the server: the Ktor module named in application.yaml, which opens the database and installs the plugins
 and the slices.
 
+# Package fr.univnantes.iut.info.mici.server.catalog.infrastructure
+
+Storage of the medicine catalog in PostgreSQL: the Exposed mapping of the tables created by the Flyway migrations. It
+never creates or changes the schema.
+
 # Package fr.univnantes.iut.info.mici.server.plugins
 
 Ktor configuration and composition root: the plugins, the database connection and its migrations, and the routing
