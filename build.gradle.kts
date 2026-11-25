@@ -152,6 +152,10 @@ testing {
                 implementation(libs.exposed.jdbc)
                 implementation(libs.flyway.core)
             }
+            // Like src/test, sees the internal declarations of main (the Exposed tables of each slice)
+            kotlin.target.compilations.named(name) {
+                associateWith(kotlin.target.compilations.getByName("main"))
+            }
             targets.configureEach {
                 testTask.configure {
                     shouldRunAfter(tasks.test)
