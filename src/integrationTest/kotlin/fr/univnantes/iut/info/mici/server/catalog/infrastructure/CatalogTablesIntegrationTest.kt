@@ -134,7 +134,7 @@ class CatalogTablesIntegrationTest {
 
     private companion object {
         val TABLES_WITH_UPDATED_AT = setOf(
-            "catalogue_import",
+            "catalog_import",
             "substance",
             "medicinal_product",
             "product_presentation",

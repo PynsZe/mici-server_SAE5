@@ -1,4 +1,4 @@
--- V001: public medicine catalogue (no health data, no accounts).
+-- V001: public medicine catalog (no health data, no accounts).
 -- Initial source: BDPM. Status columns hold normalized codes (mapped at import time); unknown source values are rejected.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
@@ -34,8 +34,8 @@ CREATE TABLE catalog_import (
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (finished_at IS NULL OR finished_at >= started_at)
 );
-CREATE TRIGGER trg_catalogue_import_updated_at
-    BEFORE UPDATE ON catalogue_import
+CREATE TRIGGER trg_catalog_import_updated_at
+    BEFORE UPDATE ON catalog_import
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- ---------------------------------------------------------------------------
@@ -67,7 +67,7 @@ CREATE TABLE medicinal_product (
     authorization_status TEXT        NOT NULL CHECK (authorization_status IN ('active', 'abrogated', 'suspended', 'withdrawn', 'archived')),
     marketing_status     TEXT        NOT NULL CHECK (marketing_status IN ('marketed', 'not_marketed')),
     authorization_date   DATE,
-    last_seen_import_id  BIGINT      NOT NULL REFERENCES catalogue_import (id),
+    last_seen_import_id  BIGINT      NOT NULL REFERENCES catalog_import (id),
     withdrawn_at         TIMESTAMPTZ,
     created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -94,7 +94,7 @@ CREATE TABLE product_presentation (
     price_eur                  NUMERIC(10, 2) CHECK (price_eur >= 0),
     price_with_fees_eur        NUMERIC(10, 2) CHECK (price_with_fees_eur >= 0),
     dispensing_fee_eur         NUMERIC(10, 2) CHECK (dispensing_fee_eur >= 0),
-    last_seen_import_id        BIGINT       NOT NULL REFERENCES catalogue_import (id),
+    last_seen_import_id        BIGINT       NOT NULL REFERENCES catalog_import (id),
     withdrawn_at               TIMESTAMPTZ,
     created_at                 TIMESTAMPTZ  NOT NULL DEFAULT now(),
     updated_at                 TIMESTAMPTZ  NOT NULL DEFAULT now()

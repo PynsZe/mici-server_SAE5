@@ -47,7 +47,7 @@ class CatalogConstraintsIntegrationTest {
         CHECK("23514"),
     }
 
-    // catalogue_import
+    // catalog_import
 
     @Test
     fun `an import needs a source`() = assertRejected(Violation.CHECK) { insertImport(source = "") }
