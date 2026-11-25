@@ -219,7 +219,7 @@ Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` 
 | `check` | `secret-detection` | Aucun secret ni fichier de clés dans les commits de la merge request (composant `secret-detection` de mici_ci) |
 | `check` | `lint` | Le formatage, l'analyse statique et l'architecture du code Kotlin (ktlint, detekt, Konsist), voir [Qualité du code](#qualité-du-code) |
 | `check` | `code-quality` | Après `lint`, même en échec : met les problèmes de ktlint et detekt dans le widget « Code Quality » de la merge request ; ne bloque jamais la merge request |
-| `check` | `dependency-lockfiles` | Sur `dev` et dans le pipeline planifié seulement : écrit les versions résolues des dépendances livrées, celles du jar du serveur (`runtimeClasspath`) |
+| `check` | `dependency-lockfiles` | Sur `dev`, dans le pipeline planifié et dans les merge requests qui changent un fichier de versions : écrit les versions résolues des dépendances livrées, celles du jar du serveur (`runtimeClasspath`) |
 | `check` | `dependency-scan` | Après `dependency-lockfiles` : aucune faille connue dans ces versions (Trivy), voir [Failles des dépendances](#failles-des-dépendances) |
 | `build` | `build` | Le projet et les tests compilent |
 | `build` | `docs` | La documentation HTML du code se génère sans avertissement (Dokka), voir [Documentation du code](#documentation-du-code) |
@@ -239,7 +239,7 @@ Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` 
 
 `dependency-scan` cherche les failles connues des dépendances livrées : celles du jar du serveur (`runtimeClasspath`), publié par `publish`. Les outils de build (ktlint, detekt, Dokka, PIT…) ne sont pas analysés : ils ne sont pas dans le jar.
 
-- **Quand** : à chaque merge dans `dev`, où le job passe en orange s'il trouve une faille de gravité HIGH ou CRITICAL, sans bloquer ni envoyer de courriel ; et chaque semaine dans le pipeline planifié, où il échoue et GitLab envoie un courriel au propriétaire de la planification.
+- **Quand** : à chaque merge dans `dev`, et dans chaque merge request qui change un fichier de versions (`gradle/libs.versions.toml` ou un `*.gradle.kts`), où le job passe en orange s'il trouve une faille de gravité HIGH ou CRITICAL, sans bloquer ni envoyer de courriel ; et chaque semaine dans le pipeline planifié, où il échoue et GitLab envoie un courriel au propriétaire de la planification.
 - **Où lire le rapport** : dans le log du job, un résumé, puis chaque faille avec le paquet, la gravité, la version installée et la version corrigée ; le même rapport est dans les artefacts `dependency-scan.txt` et `dependency-scan.json`, gardés 4 semaines.
 - **Quoi faire** : monter la dépendance à la version corrigée, dans `gradle/libs.versions.toml`, ou dans `settings.gradle.kts` pour les bibliothèques Ktor (catalogue `ktorLibs`), ou par une contrainte pour une dépendance transitive ; ou écrire dans un ticket pourquoi on la garde. Une bibliothèque commune avec mici_client (Ktor par exemple) monte dans les deux dépôts.
 - **Ce qu'il ne voit pas** : Gradle lui-même, qui se vérifie à la main.
