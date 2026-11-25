@@ -1,5 +1,5 @@
-// Les noms de colonnes SQL se répètent d'une table à l'autre (ex. "product_id") :
-// ce sont des colonnes distinctes, les factoriser en constante n'aurait pas de sens.
+// SQL column names repeat across tables (e.g. "product_id"): they are distinct
+// columns, so extracting them into constants would make no sense.
 @file:Suppress("StringLiteralDuplication")
 
 package fr.univnantes.iut.info.mici.server.catalog.infrastructure
@@ -9,11 +9,11 @@ import org.jetbrains.exposed.v1.javatime.date
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 
 /**
- * Mapping Exposed des tables du catalogue (DSL uniquement).
+ * Exposed mapping of the catalog tables (DSL only).
  *
- * Le schéma est détenu par Flyway (V001). Ces objets ne déclarent donc ni index,
- * ni contraintes, ni created_at/updated_at (gérés par DEFAULT now() et trigger).
- * Exposed ne crée jamais ces tables (pas de SchemaUtils.create).
+ * The schema is owned by Flyway (V001), so these objects declare no indexes,
+ * no constraints and no created_at/updated_at (handled by DEFAULT now() and a trigger).
+ * Exposed never creates these tables (no SchemaUtils.create).
  */
 
 internal object CatalogImportTable : Table("catalog_import") {
