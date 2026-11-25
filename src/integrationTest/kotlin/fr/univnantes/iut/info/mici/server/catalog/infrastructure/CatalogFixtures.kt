@@ -7,7 +7,7 @@ import java.sql.ResultSet
 import java.time.OffsetDateTime
 
 // Valid rows by default: a test changes one argument to check the constraint that guards it.
-// Every function must be called inside a transaction (database.query { ... }).
+// Every function must be called inside a transaction (IntegrationDatabase.transaction { ... }).
 
 internal fun insertImport(
     source: String = "BDPM",

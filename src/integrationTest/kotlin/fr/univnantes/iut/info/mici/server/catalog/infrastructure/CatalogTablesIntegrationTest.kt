@@ -1,10 +1,8 @@
 package fr.univnantes.iut.info.mici.server.catalog.infrastructure
 
-import fr.univnantes.iut.info.mici.server.shared.infrastructure.query
 import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase
-import kotlinx.coroutines.runBlocking
+import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase.transaction
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import org.junit.jupiter.api.BeforeEach
@@ -14,11 +12,9 @@ import kotlin.test.assertTrue
 
 class CatalogTablesIntegrationTest {
 
-    private val database = IntegrationDatabase.connect()
-
     @BeforeEach
-    fun resetDatabase() {
-        IntegrationDatabase.reset()
+    fun emptyCatalog() {
+        IntegrationDatabase.truncateTables()
     }
 
     @Test
@@ -129,8 +125,6 @@ class CatalogTablesIntegrationTest {
         }
         assertEquals(expected = listOf("PARACÉTAMOL"), actual = found)
     }
-
-    private fun <T> transaction(block: JdbcTransaction.() -> T): T = runBlocking { database.query(block = block) }
 
     private companion object {
         val TABLES_WITH_UPDATED_AT = setOf(

@@ -1,8 +1,11 @@
 package fr.univnantes.iut.info.mici.server.testing
 
+import fr.univnantes.iut.info.mici.server.shared.infrastructure.query
 import io.ktor.server.config.MapApplicationConfig
+import kotlinx.coroutines.runBlocking
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import java.sql.DriverManager
 import java.sql.SQLException
 import kotlin.time.Duration.Companion.seconds
@@ -22,6 +25,11 @@ object IntegrationDatabase {
     // Waited for once per test run: the result, success or failure, is kept for the following tests
     private val reachable: Result<Unit> by lazy { runCatching { awaitDatabase() } }
 
+    private val database: Database by lazy { connect() }
+
+    // Set once the schema is migrated: truncateTables() then only empties the tables
+    private var isMigrated = false
+
     val config get() = MapApplicationConfig(
         "postgres.url" to url,
         "postgres.user" to user,
@@ -40,13 +48,29 @@ object IntegrationDatabase {
     fun connect(): Database =
         Database.connect(url = url, driver = "org.postgresql.Driver", user = user, password = password)
 
+    // Replays every migration on an empty schema: for the tests of the migrations themselves
     fun reset() {
         reachable.getOrThrow()
         flyway().run {
             clean()
             migrate()
         }
+        isMigrated = true
     }
+
+    // Empties every table and restarts their sequences, migrating only on the first call: much faster than reset()
+    fun truncateTables() {
+        if (!isMigrated) reset()
+        transaction {
+            val tables = exec(
+                "SELECT tablename FROM pg_tables " +
+                    "WHERE schemaname = current_schema() AND tablename <> 'flyway_schema_history'",
+            ) { resultSet -> generateSequence { resultSet.takeIf { it.next() }?.getString("tablename") }.toList() }
+            if (!tables.isNullOrEmpty()) exec("TRUNCATE TABLE ${tables.joinToString()} RESTART IDENTITY")
+        }
+    }
+
+    fun <T> transaction(block: JdbcTransaction.() -> T): T = runBlocking { database.query(block = block) }
 
     private fun awaitDatabase() {
         val deadline = TimeSource.Monotonic.markNow() + startupWait

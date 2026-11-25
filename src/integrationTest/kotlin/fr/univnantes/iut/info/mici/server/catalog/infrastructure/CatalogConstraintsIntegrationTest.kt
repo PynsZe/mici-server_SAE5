@@ -1,12 +1,11 @@
 package fr.univnantes.iut.info.mici.server.catalog.infrastructure
 
-import fr.univnantes.iut.info.mici.server.shared.infrastructure.query
 import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase
-import kotlinx.coroutines.runBlocking
+import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase.transaction
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
-import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.junit.jupiter.api.BeforeEach
 import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,12 +14,14 @@ import kotlin.test.assertFailsWith
 // Each test breaks one rule of V001 on an otherwise valid row, and expects PostgreSQL to refuse it
 class CatalogConstraintsIntegrationTest {
 
-    private val database = IntegrationDatabase.connect()
+    // Each test starts on an empty catalog with these rows
+    private var seeded: Seed? = null
+    private val seed get() = checkNotNull(seeded) { "seedCatalog() runs before each test" }
 
-    // JUnit creates one instance per test: each test starts on an empty catalog with these rows
-    private val seed = run {
-        IntegrationDatabase.reset()
-        transaction {
+    @BeforeEach
+    fun seedCatalog() {
+        IntegrationDatabase.truncateTables()
+        seeded = transaction {
             val importId = insertImport()
             Seed(
                 importId = importId,
@@ -317,8 +318,6 @@ class CatalogConstraintsIntegrationTest {
 
     private fun groupMember(genericType: Short) =
         insertGenericGroupMember(groupId = seed.groupId, productId = seed.productId, genericType = genericType)
-
-    private fun <T> transaction(block: JdbcTransaction.() -> T): T = runBlocking { database.query(block = block) }
 
     private fun assertRejected(expected: Violation, statements: () -> Unit) {
         val error = assertFailsWith<ExposedSQLException> { transaction { statements() } }
