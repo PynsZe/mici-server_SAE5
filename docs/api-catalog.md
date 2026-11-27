@@ -129,7 +129,14 @@ L'index `product_fts` est un index FTS5 avec le tokenizer `trigram` (`remove_dia
 
 Les substances sont indexées parce que beaucoup de patients connaissent la molécule plutôt que le nom commercial : « adalimumab » n'apparaît dans aucun nom de spécialité, mais trouve HUMIRA.
 
-Le SQLite d'Android 7 (`minSdk = 24`) ne connaît pas ce tokenizer. Le catalogue est donc ouvert avec SQLCipher, que l'application embarque déjà (SQLite 3.54.1, avec FTS5). Il n'est pas chiffré, puisque ses données sont publiques, et reste dans un fichier séparé de `mici.db`.
+Le tokenizer `trigram` avec `remove_diacritics` demande SQLite 3.45 ou plus, des deux côtés. Le SQLite d'Android 7 (`minSdk = 24`) est en 3.9. Le catalogue est donc ouvert avec SQLCipher, que l'application embarque déjà, et une passphrase vide : il n'est pas chiffré, puisque ses données sont publiques. Il reste dans un fichier séparé de `mici.db`.
+
+| Côté | Bibliothèque | SQLite |
+|---|---|---|
+| Serveur, génération | `org.xerial:sqlite-jdbc` 3.54.1.0 | 3.54.1 |
+| Téléphone, recherche | SQLCipher 4.20.0 (`net.zetetic:sqlcipher-android`) | 3.54.1 |
+
+Les deux bibliothèques natives contiennent FTS5 et `remove_diacritics` (vérifié le 27/11/2026).
 
 ## Mise à jour sur le téléphone
 
