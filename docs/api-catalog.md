@@ -62,6 +62,12 @@ Chaque fichier est une base SQLite compressée en gzip (`.db.gz`), décompressé
 - `catalog` : `medicinal_product`, `product_presentation`, `substance`, `product_substance`, `generic_group`, `generic_group_member`, `product_atc` et l'index `product_fts`.
 - `availability` : `availability`.
 
+Clés de `product_substance` et `availability`, vérifiées sur les fichiers du 27/11/2026 :
+
+- `product_substance` : (`cis_code`, `pharmaceutical_element`, `substance_code`, `link_number`). Le couple (CIS, code de substance) n'est pas unique : 1 527 couples reviennent plusieurs fois. Une même substance peut être dans plusieurs éléments pharmaceutiques d'une spécialité (granules et gouttes d'un médicament homéopathique), ou à deux dosages dans le même élément, avec deux numéros de liaison.
+- `availability` : `cip13` quand la ligne de la BDPM en donne un, sinon `cis_code` (`UNIQUE (cip13)` et `UNIQUE (cis_code) WHERE cip13 IS NULL`). Un `cip13` vide (`NULL`) veut dire que le statut vaut pour toutes les présentations du CIS : c'est le cas de 687 lignes sur 725. Aucun CIS n'a à la fois une ligne avec CIP13 et une ligne sans.
+- La source répète 25 clés de `availability` sur deux lignes : 21 ne diffèrent que par la date de mise à jour (dont 5 lignes identiques), 4 gardent un épisode plus ancien. L'import garde la ligne dont la date de mise à jour est la plus récente.
+
 `format` est la version du schéma. Elle apparaît dans le chemin (`/catalog/v1/`) : un nouveau schéma est publié sous `/v2/`, à côté de `/v1/`, tant qu'une ancienne version de l'application en a besoin. `version` est la version du contenu, c'est-à-dire l'identifiant de l'import (`catalog_import`) qui a produit le fichier. Un import qui ne change rien ne crée pas de version.
 
 Le téléphone télécharge toujours le fichier complet, jamais une différence : un delta obligerait à calculer et appliquer des différences, avec un risque de catalogue incohérent si une étape échoue, pour un gain faible sur 7,2 Mo.
