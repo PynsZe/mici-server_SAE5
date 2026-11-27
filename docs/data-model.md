@@ -120,7 +120,7 @@ Le schéma complet sera écrit dans la migration `V001__init_catalogue.sql`, qui
 
 - `nature` : `SA` (substance active) ou `FT` (fraction thérapeutique).
 - `pharmaceutical_element`, `dosage`, `dosage_reference` : texte de la source. `link_number` garde le lien SA/FT de la source.
-- Unicité sur (spécialité, substance, élément pharmaceutique, nature).
+- Unicité sur (spécialité, élément pharmaceutique, substance, `link_number`), avec `link_number` obligatoire : il n'est jamais vide dans la source. (spécialité, substance, élément pharmaceutique, nature) n'est pas unique : 17 clés en double dans le fichier du 27/11/2026. 16 sont des substances à deux dosages dans le même élément, chacun avec son numéro de liaison (scopolamine en dispositif transdermique, bétaméthasone injectable, homéopathies). La dernière est une substance publiée sous deux noms.
 
 **`generic_group`** et **`generic_group_member`** : les groupes génériques, pour la redirection vers les génériques (CDC 2.5).
 
