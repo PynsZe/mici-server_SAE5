@@ -76,7 +76,7 @@ Le téléphone télécharge toujours le fichier complet, jamais une différence 
 
 ## Routes
 
-Les routes sont publiques, sans authentification ni limite par IP : elles ne servent que des fichiers publics et immuables, qui se mettent en cache. Une limite par IP obligerait le serveur à garder les adresses en mémoire. Aucune route ne reçoit de paramètre de requête, de cookie ou de corps.
+Les routes sont publiques, sans authentification : elles ne servent que des fichiers publics et immuables, qui se mettent en cache. Risque accepté : sans limite par IP, un client peut télécharger les fichiers en boucle, car une limite obligerait le serveur à garder les adresses en mémoire. Aucune route ne reçoit de paramètre de requête, de cookie ou de corps.
 
 | Route | `operationId` | Réponses |
 |---|---|---|
