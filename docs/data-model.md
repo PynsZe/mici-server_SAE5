@@ -4,7 +4,7 @@ Ce document décrit les données que le serveur gardera : ce qui sera créé en 
 
 ## Où vivent les données
 
-Le serveur ne stocke que le catalogue public des médicaments (source initiale : BDPM), dans PostgreSQL 18. Il ne contient aucune donnée de santé et aucun compte (QO-1, décision provisoire). Le client ne garde qu'un code CIS par traitement.
+Le serveur ne stocke que le catalogue public des médicaments (source initiale : BDPM), dans PostgreSQL 18. Il ne contient aucune donnée de santé et aucun compte (QO-1, décision provisoire). Le client garde, pour chaque traitement, le code CIS et le nom du médicament : le traitement reste lisible quoi qu'il arrive au catalogue.
 
 Le serveur ne stocke aucune donnée de santé. La façon dont le client interroge le catalogue est décidée dans mici_server#29 « Define the medication catalog API » (QO-3). Si l'option (b) est retenue, le client enverra ses recherches au serveur : les routes de recherche ne devront alors pas être journalisées.
 
