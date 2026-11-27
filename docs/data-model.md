@@ -8,7 +8,7 @@ Le serveur ne stocke que le catalogue public des médicaments (source initiale :
 
 Le serveur ne stocke aucune donnée de santé. QO-3 est décidée dans mici_server#29 : le téléphone télécharge le catalogue complet et fait toutes les recherches en local. Le serveur n'a pas de route de recherche (voir [api-catalog.md](api-catalog.md)).
 
-Le schéma sera créé par la migration Flyway `V001__init_catalogue.sql`, dans un prochain ticket. Les tables du catalogue seront remplies par un import depuis la source, jamais par le client. Une table de traçabilité (`catalogue_import`) donnera la date de mise à jour de la source, que l'application doit afficher.
+Le schéma est créé par la migration Flyway `V001__init_catalog.sql`. Les tables du catalogue sont remplies par un import depuis la source, jamais par le client. Une table de traçabilité (`catalog_import`) donne la date de mise à jour de la source, que l'application doit afficher.
 
 ## Diagramme
 
@@ -16,7 +16,7 @@ Le diagramme est simplifié : toutes les colonnes sont décrites dans le texte. 
 
 ```mermaid
 erDiagram
-    CATALOGUE_IMPORT {
+    CATALOG_IMPORT {
         BIGSERIAL id PK
         TEXT source "ex. bdpm"
         DATE source_updated_on "date de mise a jour de la source"
@@ -86,8 +86,8 @@ erDiagram
         DATE updated_on
     }
 
-    CATALOGUE_IMPORT ||--o{ MEDICINAL_PRODUCT : "dernier import qui l'a vu"
-    CATALOGUE_IMPORT ||--o{ PRODUCT_PRESENTATION : "dernier import qui l'a vue"
+    CATALOG_IMPORT ||--o{ MEDICINAL_PRODUCT : "dernier import qui l'a vu"
+    CATALOG_IMPORT ||--o{ PRODUCT_PRESENTATION : "dernier import qui l'a vue"
     MEDICINAL_PRODUCT ||--o{ PRODUCT_PRESENTATION : "a"
     MEDICINAL_PRODUCT ||--o{ PRODUCT_SUBSTANCE : "contient"
     SUBSTANCE ||--o{ PRODUCT_SUBSTANCE : "est dans"
@@ -103,7 +103,7 @@ erDiagram
 
 Le schéma complet sera écrit dans la migration `V001__init_catalogue.sql`, qui deviendra la source de vérité. Ci-dessous, ce que chaque table représentera et les choix qui ne se liront pas dans le SQL.
 
-**`catalogue_import`** : une ligne par import du catalogue.
+**`catalog_import`** : une ligne par import du catalogue.
 
 - `source` : nom de la source (`bdpm`). `source_updated_on` : date de mise à jour publiée par la source. C'est la « date de dernière mise à jour du catalogue » à afficher (licence de réutilisation, QO-5).
 - `status` : `running`, `succeeded` ou `failed`. Seuls les imports réussis comptent pour la date affichée.
