@@ -133,7 +133,7 @@ Le catalogue n'est pas livré dans l'APK : l'application le télécharge au prem
 
 1. Au plus une fois par 24 heures, avec du réseau, l'application demande le manifeste.
 2. Elle télécharge chaque fichier dont la version est plus récente que la sienne.
-3. Elle vérifie la taille et le `sha256`, décompresse dans un fichier temporaire, vérifie `PRAGMA user_version` et `PRAGMA quick_check`, puis remplace l'ancien fichier par un renommage. Au moindre échec, elle garde l'ancien catalogue.
+3. Elle vérifie la taille et le `sha256`, décompresse dans un fichier temporaire, vérifie `PRAGMA user_version` et `PRAGMA quick_check`. Elle ferme ensuite la connexion SQLCipher au catalogue, remplace l'ancien fichier par un renommage, puis rouvre la connexion. Pendant ce temps, une recherche attend la réouverture. Au moindre échec, elle garde l'ancien catalogue.
 4. Elle affiche la date de la source, par exemple « Catalogue mis à jour le 20/11/2026 ».
 
 ## Génération sur le serveur
