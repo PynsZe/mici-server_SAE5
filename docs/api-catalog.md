@@ -85,6 +85,8 @@ Les routes sont publiques, sans authentification ni limite par IP : elles ne ser
 
 ### Manifeste
 
+Le manifeste est envoyé avec `Cache-Control: no-cache` : un cache peut le garder, mais doit le revalider auprès du serveur avant chaque usage.
+
 Le téléphone envoie `If-None-Match` avec l'`ETag` de sa dernière réponse, par exemple `"42-318"` (version de `catalog`, puis de `availability`). Si rien n'a changé, le serveur répond `304` sans corps. Sinon :
 
 ```json
