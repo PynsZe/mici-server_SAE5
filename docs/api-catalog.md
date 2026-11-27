@@ -23,7 +23,7 @@ Ne pas journaliser les recherches ne suffirait pas : le patient n'aurait aucun m
 | Le nom du fichier téléchargé | Un identifiant du téléphone ou de l'installation |
 | `User-Agent: MICI` | Le modèle ou la version du téléphone |
 
-Le serveur sait qu'une adresse IP utilise l'application, mais jamais quel médicament. L'écran « Confidentialité » de l'application reprend ce tableau.
+Le serveur sait qu'une adresse IP utilise l'application, mais jamais quel médicament. Il ne conserve rien de ce qu'il reçoit. Le reverse proxy placé devant le serveur ne journalise pas les requêtes vers `/catalog`. L'écran « Confidentialité » de l'application reprend ce tableau.
 
 Le téléphone vérifie lui-même qu'un médicament du patient est toujours commercialisé, sans envoyer sa liste. Les liens vers le site de l'ANSM révèlent à l'ANSM la page consultée : l'application prévient avant de les ouvrir.
 
