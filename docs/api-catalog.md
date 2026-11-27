@@ -42,7 +42,9 @@ Les fichiers viennent de la [page de téléchargement de la BDPM](https://base-d
 
 `CIS_MITM.txt` liste les médicaments d'intérêt thérapeutique majeur avec leur code ATC. Les autres n'en ont pas : la classe thérapeutique n'est connue que pour 57 % des spécialités commercialisées, dont les traitements courants des MICI.
 
-Les spécialités qui ne sont plus commercialisées sont gardées : sans elles, l'application ne reconnaîtrait plus un médicament retiré que le patient a déjà enregistré.
+Les spécialités qui ne sont plus commercialisées sont gardées : sans elles, l'application ne reconnaîtrait plus un médicament retiré que le patient a déjà enregistré. Un import ne supprime jamais un CIS déjà connu, même si la BDPM ne le publie plus.
+
+Sur le téléphone, un traitement garde le CIS et aussi le nom du médicament. Il reste lisible quoi qu'il arrive au catalogue : pas encore téléchargé, remplacé ou abîmé.
 
 Sources non utilisées : les conditions de prescription (surtout des réserves hospitalières), les informations importantes de l'ANSM (des liens vers son site), les avis de la HAS, et le RUIM, dont le téléchargement demande un compte et qui n'apporte rien de plus pour la recherche.
 
