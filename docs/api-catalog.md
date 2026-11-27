@@ -141,4 +141,7 @@ Le catalogue n'est pas livré dans l'APK : l'application le télécharge au prem
 - Après chaque import réussi, le serveur génère les fichiers SQLite depuis PostgreSQL avec `org.xerial:sqlite-jdbc`, qui contient FTS5, puis calcule leur `sha256`.
 - Les fichiers sont rangés dans le dossier `CATALOG_FILES_DIR`, hors de la base.
 - Les deux routes sont exclues de `CallLogging`.
+- Les fichiers de la BDPM n'ont pas tous le même encodage (vérifié le 27/11/2026). L'import lit chacun avec le sien, et sépare les colonnes aux tabulations.
+  - `CIS_CIP_bdpm.txt` est en UTF-8, avec des fins de ligne LF. Lu en Windows-1252, il ne lève aucune erreur mais donne « comprimÃ© ».
+  - Les cinq autres sont en Windows-1252, avec des fins de ligne CRLF. Ce n'est pas du Latin-1 : `CIS_COMPO_bdpm.txt` contient par exemple l'apostrophe `’` (octet `0x92`, « 100 unités d’insuline asparte »), qui n'existe pas en Latin-1.
 - Dans la BDPM, les prix utilisent la virgule pour les milliers et pour les décimales : `1,466,29` vaut 1 466,29 €. Seule la dernière virgule est la décimale.
