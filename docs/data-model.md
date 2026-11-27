@@ -6,7 +6,7 @@ Ce document décrit les données que le serveur gardera : ce qui sera créé en 
 
 Le serveur ne stocke que le catalogue public des médicaments (source initiale : BDPM), dans PostgreSQL 18. Il ne contient aucune donnée de santé et aucun compte (QO-1, décision provisoire). Le client garde, pour chaque traitement, le code CIS et le nom du médicament : le traitement reste lisible quoi qu'il arrive au catalogue.
 
-Le serveur ne stocke aucune donnée de santé. La façon dont le client interroge le catalogue est décidée dans mici_server#29 « Define the medication catalog API » (QO-3). Si l'option (b) est retenue, le client enverra ses recherches au serveur : les routes de recherche ne devront alors pas être journalisées.
+Le serveur ne stocke aucune donnée de santé. QO-3 est décidée dans mici_server#29 : le téléphone télécharge le catalogue complet et fait toutes les recherches en local. Le serveur n'a pas de route de recherche (voir [api-catalog.md](api-catalog.md)).
 
 Le schéma sera créé par la migration Flyway `V001__init_catalogue.sql`, dans un prochain ticket. Les tables du catalogue seront remplies par un import depuis la source, jamais par le client. Une table de traçabilité (`catalogue_import`) donnera la date de mise à jour de la source, que l'application doit afficher.
 
@@ -113,7 +113,7 @@ Le schéma complet sera écrit dans la migration `V001__init_catalogue.sql`, qui
 - `cis_code` : identifiant officiel, unique, de 8 chiffres. `id` reste un `BIGSERIAL` technique.
 - `authorization_status` et `marketing_status` : valeurs stockées telles que publiées par la source, sans normalisation.
 - `last_seen_import_id` et `withdrawn_at` : l'import ne supprime jamais de ligne. Un médicament que la source ne publie plus est marqué avec `withdrawn_at`. L'alerte « médicament retiré » (CDC 2.5) pourra donc s'appuyer dessus sans migration.
-- Un index trigramme sur le nom (sans accent ni casse) sert la recherche et l'autocomplétion.
+- La recherche par nom se fait sur le téléphone, dans le fichier `catalog` : le serveur n'a pas d'index de recherche.
 
 **`product_presentation`** : une boîte vendue, identifiée par son code CIP13.
 
@@ -121,7 +121,7 @@ Le schéma complet sera écrit dans la migration `V001__init_catalogue.sql`, qui
 - `reimbursement_rate_percent` : de 0 à 100. `NULL` veut dire qu'aucun taux n'est publié.
 - `withdrawn_at` et `last_seen_import_id` : même logique que pour la spécialité.
 
-**`substance`** : une substance, avec son code officiel et son nom. Elle sert aux allergies (CDC 2.5) et aux interactions. Même index trigramme sur le nom.
+**`substance`** : une substance, avec son code officiel et son nom. Elle sert aux allergies (CDC 2.5) et aux interactions.
 
 **`product_substance`** : la composition d'une spécialité.
 
@@ -163,7 +163,6 @@ Le schéma complet sera écrit dans la migration `V001__init_catalogue.sql`, qui
 | Prix | `NUMERIC(10, 2)` | euros |
 | Liste fermée | `TEXT` + `CHECK` | statut d'import, nature, sévérité, type de générique |
 | Statut de la source | `TEXT` | valeur brute de la source, sans `CHECK` |
-| Recherche | index GIN `pg_trgm` | sur `immutable_unaccent(lower(name))` |
 
 Toutes les tables auront `created_at`, et celles qui peuvent changer auront `updated_at`, mis à jour par un trigger (`set_updated_at()`, défini une seule fois dans V001). Les noms de tables et de colonnes sont en anglais, en snake_case. Une clé étrangère n'a jamais `ON DELETE CASCADE` : l'import ne supprime rien.
 
