@@ -13,6 +13,7 @@ private const val SWAGGER_PATH = "/swagger"
 private const val SPECIFICATION_FILE = "openapi.json"
 private val TECHNICAL_PATHS = listOf("/_health")
 
+/** Serves the Swagger page and the OpenAPI specification, without the technical routes, unless apiDocs.enabled is false. */
 fun Application.configureApiDocs() {
     val isEnabled = environment.config.propertyOrNull("apiDocs.enabled")?.run { getString().toBooleanStrict() }
     if (isEnabled == false) return

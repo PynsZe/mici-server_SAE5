@@ -1,9 +1,9 @@
-# CI for mici_server: commit checks, lint, build, tests with coverage and mutation tests, releases.
+# CI for mici_server: commit checks, lint, build, tests with coverage and mutation tests, releases, weekly dependency scan.
 workflow:
   auto_cancel:
     on_new_commit: interruptible
   rules:
-    # Merge request pipelines, dev and main after each merge
+    # Merge request pipelines, dev and main after each merge, and the weekly scheduled pipeline of dev
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "dev"
     # A new merge on main never cancels the release or hotfix in progress
@@ -19,35 +19,49 @@ stages:
 
 include:
   # Shared CI components (mici_ci), exact version
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/commit-lint@1.7.1
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/secret-detection@1.7.1
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/release@1.7.1
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/commit-lint@1.12.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/secret-detection@1.12.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/release@1.12.0
     inputs:
       title: MICI Server
-  # .mici-gradle template of the Gradle jobs, lint job
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/gradle@1.7.1
-  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/kotlin-lint@1.7.1
+  # .mici-gradle template of the Gradle jobs, lint job, .mici-mutation template of the mutation job
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/gradle@1.12.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/kotlin-lint@1.12.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/mutation@1.12.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/docs@1.12.0
+  - component: $CI_SERVER_FQDN/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/dependency-scan@1.12.0
 
 variables:
-  no_proxy: "gitlab.univ-nantes.fr"
-  NO_PROXY: "gitlab.univ-nantes.fr"
   TEST_RESULTS_DIR: "build/test-results/test"
   TEST_REPORT_DIR: "build/reports/tests/test"
   JACOCO_REPORT_DIR: "build/reports/jacoco/test"
-  PITEST_REPORT_DIR: "build/reports/pitest"
   OPENAPI_SPEC_FILE: "build/openapi/openapi.json"
 
-# Stops the pipeline early when the code does not compile
+# Starts right away, next to the check jobs; the test jobs run only when the code compiles
 build:
   extends: .mici-gradle
   stage: build
+  needs: []
   script:
     - ./gradlew assemble testClasses integrationTestClasses
+
+# HTML documentation of the KDoc (Dokka), opened from the merge request; fails on any Dokka warning
+docs:
+  extends: [.mici-gradle, .mici-docs]
+  needs: []
+
+# Documentation of dev on GitLab Pages, from the artifact of docs: Gradle does not run twice
+pages:
+  extends: .mici-pages
 
 # Unit tests, with their results and the code coverage shown in the merge request
 test:
   extends: .mici-gradle
   stage: test
+  # After build, to reuse its compilation from the build cache
+  needs:
+    - job: build
+      artifacts: false
   script:
     - ./gradlew test
     - |
@@ -85,6 +99,9 @@ test:
 integration-test:
   extends: [.mici-gradle, .postgres-test]
   stage: test
+  needs:
+    - job: build
+      artifacts: false
   script:
     - ./gradlew integrationTest
   artifacts:
@@ -95,17 +112,10 @@ integration-test:
 
 # Mutation tests: checks that the tests, integration tests included, detect changes in the code
 mutation:
-  extends: [.mici-gradle, .postgres-test]
-  stage: test
-  script:
-    - ./gradlew pitest
-  artifacts:
-    when: always
-    expire_in: 1 week
-    # Link shown in the merge request
-    expose_as: "Rapport PIT"
-    paths:
-      - $PITEST_REPORT_DIR/
+  extends: [.mici-gradle, .mici-mutation, .postgres-test]
+  needs:
+    - job: build
+      artifacts: false
 
 # Publishes the fat jar of the release once the tests pass, only once when the job is retried, and gives its link to the release
 publish:
@@ -114,7 +124,13 @@ publish:
   interruptible: false
   needs:
     - version
-    # Optional: rules:changes can leave them out of the pipeline
+    # lint and docs too, so that a failed check still stops the release; optional: rules:changes can leave them out
+    - job: lint
+      artifacts: false
+      optional: true
+    - job: docs
+      artifacts: false
+      optional: true
     - job: test
       artifacts: false
       optional: true
@@ -122,7 +138,7 @@ publish:
       artifacts: false
       optional: true
   script:
-    - jar_url="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/maven/fr/univnantes/iut/info/mici-server/$VERSION/mici-server-$VERSION.jar"
+    - jar_url="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/maven/fr/univnantes/iut/info/mici/mici-server/$VERSION/mici-server-$VERSION.jar"
     - |
       if curl --fail --silent --location --retry 3 --retry-delay 5 --output /dev/null --header "JOB-TOKEN: $CI_JOB_TOKEN" "$jar_url"; then
         echo "mici-server $VERSION is already in the package registry, not published again"

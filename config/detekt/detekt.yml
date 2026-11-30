@@ -7,13 +7,23 @@ comments:
   # No license header in this project
   AbsentOrWrongFileLicense:
     active: false
-  # Application code, not a library: no KDoc required on public declarations
+  # Code called from another file has a KDoc (README, Documentation du code): production code only, plugins included;
+  # overrides inherit the KDoc of their interface
   UndocumentedPublicClass:
-    active: false
+    active: true
+    includes: ['**/src/main/kotlin/**']
+    ignoreDefaultCompanionObject: true
   UndocumentedPublicFunction:
-    active: false
+    active: true
+    includes: ['**/src/main/kotlin/**']
   UndocumentedPublicProperty:
-    active: false
+    active: true
+    includes: ['**/src/main/kotlin/**']
+  # A KDoc with @param or @property tags matches the parameters; use cases document their private
+  # constructor dependencies with @param
+  OutdatedDocumentation:
+    active: true
+    allowParamOnConstructorProperties: true
 
 # The default test excludes miss source sets like androidHostTest, konsistTest and integrationTest
 complexity:
