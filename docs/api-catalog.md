@@ -1,0 +1,158 @@
+# API du catalogue de médicaments
+
+Le téléphone télécharge le catalogue complet et fait toutes les recherches en local. Le serveur publie des fichiers : il n'a pas de route de recherche et ne reçoit jamais le nom d'un médicament.
+
+Les tables du serveur sont décrites dans [data-model.md](data-model.md).
+
+## Pourquoi la recherche reste sur le téléphone
+
+Un nom de médicament peut révéler une maladie : c'est une donnée de santé (RGPD, art. 9). Envoyé au serveur, il partirait avec l'adresse IP du téléphone et deviendrait identifiable. Le sujet de la SAE l'exclut :
+
+> « En termes de RGPD, les données personnelles doivent rester sur le smartphone (pas d'envoi sur serveur), donc traitement local autant que possible. »
+
+> « Est-ce que les données peuvent transiter sur un serveur ? Non dès lors que ce sont des données qui peuvent être identifiables. »
+
+Ne pas journaliser les recherches ne suffirait pas : le patient n'aurait aucun moyen de le vérifier. En local, la recherche marche aussi hors ligne.
+
+## Ce que le serveur voit
+
+| Le serveur reçoit | Le serveur ne reçoit jamais |
+|---|---|
+| L'adresse IP et l'heure de chaque requête | Un texte cherché |
+| La version du catalogue du téléphone (`If-None-Match`) | Un médicament du patient |
+| Le nom du fichier téléchargé | Un identifiant du téléphone ou de l'installation |
+| `User-Agent: MICI` | Le modèle ou la version du téléphone |
+
+Le serveur sait qu'une adresse IP utilise l'application, mais jamais quel médicament. Il ne conserve rien de ce qu'il reçoit. Le reverse proxy placé devant le serveur ne journalise pas les requêtes vers `/catalog`. L'écran « Confidentialité » de l'application reprend ce tableau.
+
+Le téléphone vérifie lui-même qu'un médicament du patient est toujours commercialisé, sans envoyer sa liste. Les liens vers le site de l'ANSM révèlent à l'ANSM la page consultée : l'application prévient avant de les ouvrir.
+
+## Données
+
+Les fichiers viennent de la [page de téléchargement de la BDPM](https://base-donnees-publique.medicaments.gouv.fr/telechargement). Leur contenu est décrit dans [Contenu et format des fichiers téléchargeables](https://base-donnees-publique.medicaments.gouv.fr/download/file/Contenu_et_format_des_fichiers_telechargeables_dans_la_BDM_v5.pdf).
+
+| Fichier source | Utilisé pour | Lignes (25/11/2026) |
+|---|---|---|
+| `CIS_bdpm.txt` | Nom, forme, voie, commercialisation | 15 845 |
+| `CIS_CIP_bdpm.txt` | Boîtes, prix, remboursement | 20 895 |
+| `CIS_COMPO_bdpm.txt` | Substances et dosages | 32 297 |
+| `CIS_GENER_bdpm.txt` | Groupes génériques | 10 745 |
+| `CIS_MITM.txt` | Classe thérapeutique (code ATC) | 7 855 |
+| `CIS_CIP_Dispo_Spec.txt` | Ruptures et arrêts de commercialisation | 725 |
+
+`CIS_MITM.txt` liste les médicaments d'intérêt thérapeutique majeur avec leur code ATC. Les autres n'en ont pas : la classe thérapeutique n'est connue que pour 57 % des spécialités commercialisées, dont les traitements courants des MICI.
+
+Les spécialités qui ne sont plus commercialisées sont gardées : sans elles, l'application ne reconnaîtrait plus un médicament retiré que le patient a déjà enregistré. Un import ne supprime jamais un CIS déjà connu, même si la BDPM ne le publie plus.
+
+Sur le téléphone, un traitement garde le CIS et aussi le nom du médicament. Il reste lisible quoi qu'il arrive au catalogue : pas encore téléchargé, remplacé ou abîmé.
+
+Sources non utilisées : les conditions de prescription (surtout des réserves hospitalières), les informations importantes de l'ANSM (des liens vers son site), les avis de la HAS, et le RUIM, dont le téléchargement demande un compte et qui n'apporte rien de plus pour la recherche.
+
+L'application ne vérifie pas l'âge minimal d'un médicament : aucune source ouverte ne le donne sous une forme exploitable, il n'apparaît qu'en texte libre dans les RCP.
+
+## Fichiers publiés
+
+| Fichier | Contenu | Sur le téléphone | Téléchargé (gzip) |
+|---|---|---|---|
+| `catalog` | Spécialités, présentations, substances, génériques, codes ATC, index de recherche | 17,1 Mo | 7,2 Mo |
+| `availability` | Disponibilité | 0,19 Mo | 15 ko |
+
+La disponibilité n'est pas publiée au même rythme que le reste de la BDPM : un fichier séparé évite de retélécharger tout le catalogue quand seule elle change.
+
+Chaque fichier est une base SQLite compressée en gzip (`.db.gz`), décompressée avec `java.util.zip`. Une table `catalog_info` donne `name`, `format`, `version`, `source_updated_on` et `generated_at`. Les tables reprennent les colonnes de [data-model.md](data-model.md), sans `id` technique : les codes officiels (CIS, CIP13, code de substance) servent de clés.
+
+- `catalog` : `medicinal_product`, `product_presentation`, `substance`, `product_substance`, `generic_group`, `generic_group_member`, `product_atc` et l'index `product_fts`.
+- `availability` : `availability`.
+
+Clés de `product_substance` et `availability`, vérifiées sur les fichiers du 27/11/2026 :
+
+- `product_substance` : (`cis_code`, `pharmaceutical_element`, `substance_code`, `link_number`). Le couple (CIS, code de substance) n'est pas unique : 1 527 couples reviennent plusieurs fois. Une même substance peut être dans plusieurs éléments pharmaceutiques d'une spécialité (granules et gouttes d'un médicament homéopathique), ou à deux dosages dans le même élément, avec deux numéros de liaison.
+- `availability` : `cip13` quand la ligne de la BDPM en donne un, sinon `cis_code` (`UNIQUE (cip13)` et `UNIQUE (cis_code) WHERE cip13 IS NULL`). Un `cip13` vide (`NULL`) veut dire que le statut vaut pour toutes les présentations du CIS : c'est le cas de 687 lignes sur 725. Aucun CIS n'a à la fois une ligne avec CIP13 et une ligne sans.
+- La source répète 25 clés de `availability` sur deux lignes : 21 ne diffèrent que par la date de mise à jour (dont 5 lignes identiques), 4 gardent un épisode plus ancien. L'import garde la ligne dont la date de mise à jour est la plus récente.
+
+`format` est la version du schéma. Le serveur l'écrit aussi dans `PRAGMA user_version` de chaque fichier : le téléphone refuse un fichier dont `user_version` n'est pas le format qu'il attend. Le format apparaît dans le chemin (`/catalog/v1/`) : un nouveau schéma est publié sous `/v2/`, à côté de `/v1/`, tant qu'une ancienne version de l'application en a besoin. `version` est la version du contenu, c'est-à-dire l'identifiant de l'import (`catalog_import`) qui a produit le fichier. Un import qui ne change rien ne crée pas de version.
+
+Le téléphone télécharge toujours le fichier complet, jamais une différence : un delta obligerait à calculer et appliquer des différences, avec un risque de catalogue incohérent si une étape échoue, pour un gain faible sur 7,2 Mo.
+
+## Routes
+
+Les routes sont publiques, sans authentification : elles ne servent que des fichiers publics et immuables, qui se mettent en cache. Risque accepté : sans limite par IP, un client peut télécharger les fichiers en boucle, car une limite obligerait le serveur à garder les adresses en mémoire. Aucune route ne reçoit de paramètre de requête, de cookie ou de corps.
+
+| Route | `operationId` | Réponses |
+|---|---|---|
+| `GET /catalog/v1/manifest` | `getCatalogManifest` | `200` ; `304` si le téléphone est à jour ; `503` si aucun fichier n'est encore généré |
+| `GET /catalog/v1/files/{fileName}` | `downloadCatalogFile` | `200` ; `404` si le nom n'est pas un fichier publié |
+
+### Manifeste
+
+Le manifeste est envoyé avec `Cache-Control: no-cache` : un cache peut le garder, mais doit le revalider auprès du serveur avant chaque usage.
+
+Le téléphone envoie `If-None-Match` avec l'`ETag` de sa dernière réponse, par exemple `"42-318"` (version de `catalog`, puis de `availability`). Si rien n'a changé, le serveur répond `304` sans corps. Sinon :
+
+```json
+{
+  "format": 1,
+  "files": [
+    {
+      "name": "catalog",
+      "version": 42,
+      "sourceUpdatedOn": "2026-11-20",
+      "path": "/catalog/v1/files/catalog-42.db.gz",
+      "sizeBytes": 7180000,
+      "sha256": "…"
+    },
+    {
+      "name": "availability",
+      "version": 318,
+      "sourceUpdatedOn": "2026-11-03",
+      "path": "/catalog/v1/files/availability-318.db.gz",
+      "sizeBytes": 15000,
+      "sha256": "…"
+    }
+  ]
+}
+```
+
+### Fichiers
+
+Le serveur répond avec `Content-Type: application/gzip` et `Cache-Control: public, max-age=31536000, immutable`, et garde les 3 dernières versions de chaque fichier.
+
+Il cherche `{fileName}` dans la liste des fichiers qu'il a publiés et ne construit jamais de chemin à partir de ce paramètre : un nom comme `../.env` reçoit `404` sans lecture du disque.
+
+### Documentation OpenAPI
+
+Chaque route est décrite avec `describe { }` (Ktor 3.6.0, module `routing-openapi`) : le compilateur vérifie la description, sans dépendance externe ni fichier `openapi.yaml` à garder d'accord avec le code.
+
+## Recherche sur le téléphone
+
+L'index `product_fts` est un index FTS5 avec le tokenizer `trigram` (`remove_diacritics 1`), sur le nom des spécialités et de leurs substances. À partir de 3 lettres, il trouve un médicament par n'importe quelle partie du nom, sans tenir compte des accents ni de la casse. Pour 1 ou 2 lettres, l'application cherche par début de nom.
+
+Les substances sont indexées parce que beaucoup de patients connaissent la molécule plutôt que le nom commercial : « adalimumab » n'apparaît dans aucun nom de spécialité, mais trouve HUMIRA.
+
+Le tokenizer `trigram` avec `remove_diacritics` demande SQLite 3.45 ou plus, des deux côtés. Le SQLite d'Android 7 (`minSdk = 24`) est en 3.9. Le catalogue est donc ouvert avec SQLCipher, que l'application embarque déjà, et une passphrase vide : il n'est pas chiffré, puisque ses données sont publiques. Il reste dans un fichier séparé de `mici.db`.
+
+| Côté | Bibliothèque | SQLite |
+|---|---|---|
+| Serveur, génération | `org.xerial:sqlite-jdbc` 3.54.1.0 | 3.54.1 |
+| Téléphone, recherche | SQLCipher 4.20.0 (`net.zetetic:sqlcipher-android`) | 3.54.1 |
+
+Les deux bibliothèques natives contiennent FTS5 et `remove_diacritics` (vérifié le 27/11/2026).
+
+## Mise à jour sur le téléphone
+
+Le catalogue n'est pas livré dans l'APK : l'application le télécharge au premier lancement. Sans réseau, elle ne bloque pas. Seules la recherche et la fiche d'un médicament affichent « Catalogue pas encore téléchargé », avec un bouton « Réessayer ».
+
+1. Au plus une fois par 24 heures, avec du réseau, l'application demande le manifeste.
+2. Elle télécharge chaque fichier dont la version est plus récente que la sienne.
+3. Elle vérifie la taille et le `sha256`, décompresse dans un fichier temporaire, vérifie `PRAGMA user_version` et `PRAGMA quick_check`. Elle ferme ensuite la connexion SQLCipher au catalogue, remplace l'ancien fichier par un renommage, puis rouvre la connexion. Pendant ce temps, une recherche attend la réouverture. Au moindre échec, elle garde l'ancien catalogue.
+4. Elle affiche la date de la source, par exemple « Catalogue mis à jour le 20/11/2026 ».
+
+## Génération sur le serveur
+
+- Après chaque import réussi, le serveur génère les fichiers SQLite depuis PostgreSQL avec `org.xerial:sqlite-jdbc`, qui contient FTS5, puis calcule leur `sha256`.
+- Les fichiers sont rangés dans le dossier `CATALOG_FILES_DIR`, hors de la base.
+- Les deux routes sont exclues de `CallLogging`.
+- Les fichiers de la BDPM n'ont pas tous le même encodage (vérifié le 27/11/2026). L'import lit chacun avec le sien, et sépare les colonnes aux tabulations.
+  - `CIS_CIP_bdpm.txt` est en UTF-8, avec des fins de ligne LF. Lu en Windows-1252, il ne lève aucune erreur mais donne « comprimÃ© ».
+  - Les cinq autres sont en Windows-1252, avec des fins de ligne CRLF. Ce n'est pas du Latin-1 : `CIS_COMPO_bdpm.txt` contient par exemple l'apostrophe `’` (octet `0x92`, « 100 unités d’insuline asparte »), qui n'existe pas en Latin-1.
+- Dans la BDPM, les prix utilisent la virgule pour les milliers et pour les décimales : `1,466,29` vaut 1 466,29 €. Seule la dernière virgule est la décimale.

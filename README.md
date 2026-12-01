@@ -219,7 +219,7 @@ Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` 
 | `check` | `secret-detection` | Aucun secret ni fichier de clés dans les commits de la merge request (composant `secret-detection` de mici_ci) |
 | `check` | `lint` | Le formatage, l'analyse statique et l'architecture du code Kotlin (ktlint, detekt, Konsist), voir [Qualité du code](#qualité-du-code) |
 | `check` | `code-quality` | Après `lint`, même en échec : met les problèmes de ktlint et detekt dans le widget « Code Quality » de la merge request ; ne bloque jamais la merge request |
-| `check` | `dependency-lockfiles` | Sur `dev` et dans le pipeline planifié seulement : écrit les versions résolues des dépendances livrées, celles du jar du serveur (`runtimeClasspath`) |
+| `check` | `dependency-lockfiles` | Sur `dev`, dans le pipeline planifié et dans les merge requests qui changent un fichier de versions : écrit les versions résolues des dépendances livrées, celles du jar du serveur (`runtimeClasspath`) |
 | `check` | `dependency-scan` | Après `dependency-lockfiles` : aucune faille connue dans ces versions (Trivy), voir [Failles des dépendances](#failles-des-dépendances) |
 | `build` | `build` | Le projet et les tests compilent |
 | `build` | `docs` | La documentation HTML du code se génère sans avertissement (Dokka), voir [Documentation du code](#documentation-du-code) |
@@ -239,7 +239,7 @@ Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` 
 
 `dependency-scan` cherche les failles connues des dépendances livrées : celles du jar du serveur (`runtimeClasspath`), publié par `publish`. Les outils de build (ktlint, detekt, Dokka, PIT…) ne sont pas analysés : ils ne sont pas dans le jar.
 
-- **Quand** : à chaque merge dans `dev`, où le job passe en orange s'il trouve une faille de gravité HIGH ou CRITICAL, sans bloquer ni envoyer de courriel ; et chaque semaine dans le pipeline planifié, où il échoue et GitLab envoie un courriel au propriétaire de la planification.
+- **Quand** : à chaque merge dans `dev`, et dans chaque merge request qui change un fichier de versions (`gradle/libs.versions.toml` ou un `*.gradle.kts`), où le job passe en orange s'il trouve une faille de gravité HIGH ou CRITICAL, sans bloquer ni envoyer de courriel ; et chaque semaine dans le pipeline planifié, où il échoue et GitLab envoie un courriel au propriétaire de la planification.
 - **Où lire le rapport** : dans le log du job, un résumé, puis chaque faille avec le paquet, la gravité, la version installée et la version corrigée ; le même rapport est dans les artefacts `dependency-scan.txt` et `dependency-scan.json`, gardés 4 semaines.
 - **Quoi faire** : monter la dépendance à la version corrigée, dans `gradle/libs.versions.toml`, ou dans `settings.gradle.kts` pour les bibliothèques Ktor (catalogue `ktorLibs`), ou par une contrainte pour une dépendance transitive ; ou écrire dans un ticket pourquoi on la garde. Une bibliothèque commune avec mici_client (Ktor par exemple) monte dans les deux dépôts.
 - **Ce qu'il ne voit pas** : Gradle lui-même, qui se vérifie à la main.
@@ -599,6 +599,8 @@ Les numéros sont communs avec [mici_client](https://gitlab.univ-nantes.fr/but-i
 | 22 à 28 | Conventions d'écran | prévues (mici_client#8) | réservées, propres au client |
 | 29 | Dans `domain` et `application`, une déclaration publique (hors `override`) a un `@param` ou `@property` par paramètre et un `@return` si elle ne renvoie pas `Unit` ; une fonction à corps expression écrit son type de retour | identique | identique |
 | 30 | Chaque paquet du code de production a son titre `# Package <nom>` dans le `Module.md` de Dokka | `shared/Module.md` | `config/dokka/Module.md` |
+| 31 | Le code de production n'utilise ni `java.util.Random` ni `kotlin.random.Random`, qui sont prévisibles : `java.security.SecureRandom` à la place | identique | identique |
+| 32 | Le code de production n'appelle jamais `exec` d'Exposed, qui exécute une chaîne SQL : le DSL passe les valeurs en paramètres | réservée, propre au serveur | vérifiée |
 
 ### Exceptions
 
@@ -620,6 +622,7 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/server
 | `LayerRulesTest.kt` | Règles entre couches |
 | `DomainRulesTest.kt` | Règles du domaine |
 | `ConventionRulesTest.kt` | Conventions de nommage et de placement |
+| `SecurityRulesTest.kt` | Règles de sécurité du code |
 
 `Architecture.kt` contient le vocabulaire commun : `ROOT_PACKAGE`, les noms des couches, les bibliothèques interdites, `layerOf`, `sliceOf`, `productionScope` (le code de `src/main`) et `ruleMessage`. `Allowlist.kt` contient les exceptions.
 
@@ -633,7 +636,7 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/server
            .filter { it.layer == APPLICATION }
            .assertFalse(
                additionalMessage = ruleMessage(
-                   number = "31",
+                   number = "33",
                    rule = "a class of $APPLICATION is not named XxxService",
                    fix = "name the use case after its action, for example CreateTreatment",
                ),
@@ -642,7 +645,7 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/server
    ```
 
 3. Utiliser les constantes (`ROOT_PACKAGE`, `API`, `DOMAIN`...) plutôt que des noms écrits en dur. Interdire une bibliothèque de plus dans le `domain`, c'est une ligne dans `DOMAIN_FORBIDDEN_LIBRARIES`.
-4. Prendre le numéro libre suivant, 31 ou plus : les numéros 20 à 28 sont pris par mici_client, et 29 et 30 par les règles de documentation. Si la règle vaut aussi pour mici_client, lui donner le même numéro des deux côtés.
+4. Prendre le numéro libre suivant, 33 ou plus : les numéros 20 à 28 sont pris par mici_client, 29 et 30 par les règles de documentation, et 31 et 32 par les règles de sécurité. Si la règle vaut aussi pour mici_client, lui donner le même numéro des deux côtés.
 5. Vérifier que la règle détecte bien une violation : créer un fichier fautif temporaire dans `src/main`, lancer `./gradlew konsistTest`, constater l'échec et son message, puis supprimer le fichier.
 6. Ajouter la règle au tableau [Règles vérifiées](#règles-vérifiées), et à celui de mici_client si elle est commune, puis lancer `./gradlew kotlinLint`.
 

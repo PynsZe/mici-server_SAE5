@@ -4,9 +4,9 @@ Ce document décrit les données que le serveur garde : ce qui existe déjà et 
 
 ## Où vivent les données
 
-Le serveur ne stocke que le catalogue public des médicaments (source initiale : BDPM), dans PostgreSQL 18. Il ne contient aucune donnée de santé et aucun compte (QO-1, décision provisoire). Le client ne garde qu'un code CIS par traitement.
+Le serveur ne stocke que le catalogue public des médicaments (source initiale : BDPM), dans PostgreSQL 18. Il ne contient aucune donnée de santé et aucun compte (QO-1, décision provisoire). Le client garde, pour chaque traitement, le code CIS et le nom du médicament : le traitement reste lisible quoi qu'il arrive au catalogue.
 
-Le serveur ne stocke aucune donnée de santé. La façon dont le client interroge le catalogue est décidée dans mici_server#29 « Define the medication catalog API » (QO-3). Si l'option (b) est retenue, le client enverra ses recherches au serveur : les routes de recherche ne devront alors pas être journalisées.
+Le serveur ne stocke aucune donnée de santé. QO-3 est décidée dans mici_server#29 : le téléphone télécharge le catalogue complet et fait toutes les recherches en local. Le serveur n'a pas de route de recherche (voir [api-catalog.md](api-catalog.md)).
 
 Le schéma est créé par la migration Flyway `V001__init_catalog.sql`. Les tables du catalogue sont remplies par un import depuis la source, jamais par le client. Une table de traçabilité (`catalog_import`) donne la date de mise à jour de la source, que l'application doit afficher.
 
@@ -79,6 +79,13 @@ erDiagram
         TEXT description
         TEXT source
     }
+    AVAILABILITY {
+        BIGSERIAL id PK
+        TEXT cis_code "code de la source"
+        TEXT cip13 "optionnel, NULL = tout le CIS"
+        SMALLINT status "1 a 4"
+        DATE updated_on
+    }
 
     CATALOG_IMPORT ||--o{ MEDICINAL_PRODUCT : "dernier import qui l'a vu"
     CATALOG_IMPORT ||--o{ PRODUCT_PRESENTATION : "dernier import qui l'a vue"
@@ -117,13 +124,22 @@ Le schéma complet est écrit dans la migration `src/main/resources/db/migration
 - `reimbursement_rate_percent` : de 0 à 100. `NULL` veut dire qu'aucun taux n'est publié.
 - `withdrawn_at` et `last_seen_import_id` : même logique que pour la spécialité.
 
-**`substance`** : une substance, avec son code officiel et son nom. Elle sert aux allergies (CDC 2.5) et aux interactions. Même index trigramme sur le nom.
+**`substance`** : une substance, avec son code officiel et son nom. Elle sert aux allergies (CDC 2.5) et aux interactions.
 
 **`product_substance`** : la composition d'une spécialité.
 
 - `nature` : `SA` (substance active) ou `FT` (fraction thérapeutique).
 - `pharmaceutical_element`, `dosage`, `dosage_reference` : texte de la source. `link_number` garde le lien SA/FT de la source.
-- Unicité sur (spécialité, substance, élément pharmaceutique, nature).
+- Unicité sur (spécialité, élément pharmaceutique, substance, `link_number`), avec `link_number` obligatoire : il n'est jamais vide dans la source. (spécialité, substance, élément pharmaceutique, nature) n'est pas unique : 17 clés en double dans le fichier du 27/11/2026. 16 sont des substances à deux dosages dans le même élément, chacun avec son numéro de liaison (scopolamine en dispositif transdermique, bétaméthasone injectable, homéopathies). La dernière est une substance publiée sous deux noms.
+
+**`availability`** : les ruptures, tensions et arrêts de commercialisation publiés par l'ANSM (`CIS_CIP_Dispo_Spec.txt`).
+
+- Clé : `cip13` quand la source en donne un, sinon `cis_code` (`UNIQUE (cip13)` et `UNIQUE (cis_code) WHERE cip13 IS NULL`). Un `cip13` `NULL` veut dire que le statut vaut pour toutes les présentations du CIS : 687 lignes sur 725 le 27/11/2026.
+- `cis_code` et `cip13` sont les codes de la source, sans clé étrangère : 26 CIS et 1 CIP13 de ce fichier n'existent pas dans `CIS_bdpm.txt` et `CIS_CIP_bdpm.txt`.
+- `status` : code de la source, de 1 à 4 (1 rupture de stock, 2 tension d'approvisionnement, 3 arrêt de commercialisation, 4 remise à disposition).
+- `started_on`, `updated_on` : dates de début et de mise à jour. `available_again_on` : date de remise à disposition, `NULL` si la source n'en donne pas. `ansm_url` : la page de l'ANSM.
+- La source répète certaines clés sur deux lignes : l'import garde celle dont `updated_on` est la plus récente.
+- `last_seen_import_id` : même logique que pour la spécialité.
 
 **`generic_group`** et **`generic_group_member`** : les groupes génériques, pour la redirection vers les génériques (CDC 2.5).
 
@@ -201,7 +217,7 @@ Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_a
 |---|---|---|
 | Interaction | remplir la table, avec une source fiable | QO-2 : décision provisoire (a) en v1, la table est prête pour la suite |
 | Excipient | remplir les deux tables | selon le spike : la source les fournit-elle ? |
-| Spécialité | informations importantes, disponibilité et ruptures | QO-5 : distinguer retrait définitif et rupture temporaire |
+| Spécialité | informations importantes | QO-5 : distinguer retrait définitif et rupture temporaire |
 | Source du catalogue | importer depuis Info Médicament (data.gouv) à la place de la BDPM | la BDPM devient Info Médicament en janvier 2027 |
 
 Chaque ajout passera par une migration Flyway (`V002__xxx.sql`, etc.). Une migration appliquée n'est jamais modifiée. L'import sera isolé derrière une interface (`CatalogueSource`) : changer de source ne devrait pas changer le schéma, tant que les codes CIS et CIP restent les mêmes.

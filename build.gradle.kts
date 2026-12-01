@@ -87,7 +87,7 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-val buildInfo by tasks.registering(WriteProperties::class) {
+val buildInfo = tasks.register<WriteProperties>("buildInfo") {
     destinationFile = layout.buildDirectory.file("generated/build-info/build-info.properties")
     property("name", rootProject.name)
     property("version", project.version)
@@ -288,7 +288,7 @@ detekt {
     source.from("src/konsistTest/kotlin", "src/integrationTest/kotlin")
 }
 
-val detektScripts by tasks.registering(Detekt::class) {
+val detektScripts = tasks.register<Detekt>("detektScripts") {
     description = "Runs detekt analysis on the Gradle build scripts"
     config.setFrom(detekt.config)
     buildUponDefaultConfig = detekt.buildUponDefaultConfig
@@ -297,7 +297,7 @@ val detektScripts by tasks.registering(Detekt::class) {
     setSource(fileTree(layout.projectDirectory) { include("*.gradle.kts") })
 }
 
-val kotlinLint by tasks.registering {
+val kotlinLint = tasks.register("kotlinLint") {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     description = "Runs ktlint, detekt with types and the architecture rules on all the Kotlin code, as the CI lint job"
     dependsOn(
