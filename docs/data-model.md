@@ -115,7 +115,7 @@ Le schéma complet est écrit dans la migration `src/main/resources/db/migration
 - `authorization_status` et `marketing_status` : codes normalisés en anglais, limités par un `CHECK`. L'import traduit les libellés de la source (voir « Correspondance des statuts BDPM ») et rejette toute valeur inconnue, plutôt que de stocker un libellé brut.
 - `last_seen_import_id` et `withdrawn_at` : l'import ne supprime jamais de ligne. Un médicament que la source ne publie plus est marqué avec `withdrawn_at`. L'alerte « médicament retiré » (CDC 2.5) peut donc s'appuyer dessus sans migration.
 - `withdrawn_at` ne doit pas être confondu avec `authorization_status = 'withdrawn'` : voir « `withdrawn` et `withdrawn_at` » ci-dessous.
-- Un index trigramme sur le nom (sans accent ni casse) sert la recherche et l'autocomplétion.
+- La recherche par nom se fait sur le téléphone, dans le fichier `catalog` (QO-3). V001 crée encore un index trigramme sur le nom de `medicinal_product` et de `substance` : il ne sert plus et sera retiré par une prochaine migration.
 
 **`product_presentation`** : une boîte vendue, identifiée par son code CIP13.
 
@@ -132,7 +132,7 @@ Le schéma complet est écrit dans la migration `src/main/resources/db/migration
 - `pharmaceutical_element`, `dosage`, `dosage_reference` : texte de la source. `link_number` garde le lien SA/FT de la source.
 - Unicité sur (spécialité, élément pharmaceutique, substance, `link_number`), avec `link_number` obligatoire : il n'est jamais vide dans la source. (spécialité, substance, élément pharmaceutique, nature) n'est pas unique : 17 clés en double dans le fichier du 27/11/2026. 16 sont des substances à deux dosages dans le même élément, chacun avec son numéro de liaison (scopolamine en dispositif transdermique, bétaméthasone injectable, homéopathies). La dernière est une substance publiée sous deux noms.
 
-**`availability`** : les ruptures, tensions et arrêts de commercialisation publiés par l'ANSM (`CIS_CIP_Dispo_Spec.txt`).
+**`availability`** : les ruptures, tensions et arrêts de commercialisation publiés par l'ANSM (`CIS_CIP_Dispo_Spec.txt`). Pas encore créée : elle viendra dans une prochaine migration (voir « Évolutions prévues »).
 
 - Clé : `cip13` quand la source en donne un, sinon `cis_code` (`UNIQUE (cip13)` et `UNIQUE (cis_code) WHERE cip13 IS NULL`). Un `cip13` `NULL` veut dire que le statut vaut pour toutes les présentations du CIS : 687 lignes sur 725 le 27/11/2026.
 - `cis_code` et `cip13` sont les codes de la source, sans clé étrangère : 26 CIS et 1 CIP13 de ce fichier n'existent pas dans `CIS_bdpm.txt` et `CIS_CIP_bdpm.txt`.
@@ -151,6 +151,7 @@ Le schéma complet est écrit dans la migration `src/main/resources/db/migration
 
 - Une paire de substances est stockée dans un ordre fixe (`substance_a_id < substance_b_id`) : l'import doit ordonner les identifiants, ce qui évite les doublons (a, b) et (b, a).
 - `severity` : `contraindicated`, `not_recommended`, `precaution` ou `consider`. Ces niveaux reprennent ceux du thésaurus de l'ANSM et seront revus selon la source retenue.
+- `source` et `source_ref` : d'où vient l'information. Elle n'est jamais présentée sans source.
 
 ### Correspondance des statuts BDPM
 
@@ -192,7 +193,6 @@ Ce sont deux informations différentes, qui peuvent se combiner :
 - `withdrawn_at` : **le serveur** a constaté qu'un import réussi ne contenait plus la spécialité (ou la présentation). C'est la date de ce constat, pas une date réglementaire. La source ne dit pas pourquoi elle ne publie plus la ligne.
 
 Une spécialité peut donc avoir `authorization_status = 'withdrawn'` et `withdrawn_at IS NULL` (retirée mais encore publiée), ou un autre statut et `withdrawn_at` renseigné (disparue des fichiers). Le statut garde la dernière valeur vue avant la disparition.
-- `source` et `source_ref` : d'où vient l'information. Elle n'est jamais présentée sans source.
 
 ## Conventions de stockage
 
@@ -207,7 +207,6 @@ Une spécialité peut donc avoir `authorization_status = 'withdrawn'` et `withdr
 | Prix | `NUMERIC(10, 2)` | euros |
 | Liste fermée | `TEXT` + `CHECK` | statut d'import, nature, sévérité, type de générique |
 | Statut de la source | `TEXT` + `CHECK` | code normalisé, traduit à l'import depuis le libellé de la source |
-| Recherche | index GIN `pg_trgm` | sur `immutable_unaccent(lower(name))` |
 
 Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_at`, mis à jour par un trigger (`set_updated_at()`, défini une seule fois dans V001). Les noms de tables et de colonnes sont en anglais, en snake_case. Une clé étrangère n'a jamais `ON DELETE CASCADE` : l'import ne supprime rien.
 
@@ -215,6 +214,8 @@ Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_a
 
 | Entité | Champs | Pourquoi |
 |---|---|---|
+| Disponibilité | créer la table `availability` décrite plus haut | publiée dans le fichier `availability` (api-catalog.md) |
+| Recherche | retirer les index trigramme, `immutable_unaccent`, `pg_trgm` et `unaccent` | QO-3 : la recherche se fait sur le téléphone |
 | Interaction | remplir la table, avec une source fiable | QO-2 : décision provisoire (a) en v1, la table est prête pour la suite |
 | Excipient | remplir les deux tables | selon le spike : la source les fournit-elle ? |
 | Spécialité | informations importantes | QO-5 : distinguer retrait définitif et rupture temporaire |
