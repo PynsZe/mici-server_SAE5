@@ -76,7 +76,7 @@ internal object ProductSubstanceTable : Table("product_substance") {
     val nature = text("nature")
     val dosage = text("dosage").nullable()
     val dosageReference = text("dosage_reference").nullable()
-    val linkNumber = short("link_number").nullable()
+    val linkNumber = short("link_number")
 
     override val primaryKey = PrimaryKey(id)
 }

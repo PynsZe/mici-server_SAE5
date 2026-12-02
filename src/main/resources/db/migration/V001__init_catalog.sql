@@ -107,6 +107,8 @@ CREATE TRIGGER trg_product_presentation_updated_at
 -- ---------------------------------------------------------------------------
 -- Composition: substances of a product
 -- nature: SA = active substance, FT = therapeutic fraction
+-- Key: (product, element, substance, link_number). The same substance can appear twice in one element
+-- with two dosages, each with its own link_number (see data-model.md).
 -- ---------------------------------------------------------------------------
 CREATE TABLE product_substance (
     id                     BIGSERIAL   PRIMARY KEY,
@@ -116,11 +118,11 @@ CREATE TABLE product_substance (
     nature                 TEXT        NOT NULL CHECK (nature IN ('SA', 'FT')),
     dosage                 TEXT,
     dosage_reference       TEXT,
-    link_number            SMALLINT,
+    link_number            SMALLINT    NOT NULL,
     created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX uq_product_substance
-    ON product_substance (product_id, substance_id, pharmaceutical_element, nature);
+    ON product_substance (product_id, pharmaceutical_element, substance_id, link_number);
 CREATE INDEX idx_product_substance_substance ON product_substance (substance_id);
 
 -- ---------------------------------------------------------------------------

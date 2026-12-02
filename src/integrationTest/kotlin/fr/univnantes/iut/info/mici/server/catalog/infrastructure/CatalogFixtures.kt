@@ -63,14 +63,19 @@ internal fun insertPresentation(productId: Long, importId: Long, presentation: P
         row[lastSeenImportId] = importId
     }[ProductPresentationTable.id]
 
-internal fun insertProductSubstance(productId: Long, substanceId: Long, nature: String = "SA"): Long =
-    ProductSubstanceTable.insert { row ->
-        row[ProductSubstanceTable.productId] = productId
-        row[ProductSubstanceTable.substanceId] = substanceId
-        row[pharmaceuticalElement] = "comprimé"
-        row[ProductSubstanceTable.nature] = nature
-        row[dosage] = "500 mg"
-    }[ProductSubstanceTable.id]
+internal fun insertProductSubstance(
+    productId: Long,
+    substanceId: Long,
+    nature: String = "SA",
+    linkNumber: Short = 1,
+): Long = ProductSubstanceTable.insert { row ->
+    row[ProductSubstanceTable.productId] = productId
+    row[ProductSubstanceTable.substanceId] = substanceId
+    row[pharmaceuticalElement] = "comprimé"
+    row[ProductSubstanceTable.nature] = nature
+    row[dosage] = "500 mg"
+    row[ProductSubstanceTable.linkNumber] = linkNumber
+}[ProductSubstanceTable.id]
 
 internal fun insertExcipient(name: String = "amidon de maïs"): Long =
     ExcipientTable.insert { row -> row[ExcipientTable.name] = name }[ExcipientTable.id]

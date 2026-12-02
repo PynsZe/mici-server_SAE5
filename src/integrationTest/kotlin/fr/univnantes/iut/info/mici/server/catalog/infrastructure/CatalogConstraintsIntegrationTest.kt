@@ -165,9 +165,18 @@ class CatalogConstraintsIntegrationTest {
     fun `a substance nature is SA or FT`() = assertRejected(Violation.CHECK) { composition(nature = "XX") }
 
     @Test
-    fun `the same substance is listed once per element and nature of a product`() = assertRejected(Violation.UNIQUE) {
-        composition()
-        composition()
+    fun `the same substance is listed once per element and link number of a product`() =
+        assertRejected(Violation.UNIQUE) {
+            composition()
+            composition()
+        }
+
+    @Test
+    fun `the same substance can have two dosages in one element with distinct link numbers`() {
+        transaction {
+            composition(linkNumber = 1)
+            composition(linkNumber = 2)
+        }
     }
 
     @Test
@@ -313,8 +322,12 @@ class CatalogConstraintsIntegrationTest {
     private fun presentation(presentation: Presentation = Presentation()) =
         insertPresentation(productId = seed.productId, importId = seed.importId, presentation = presentation)
 
-    private fun composition(nature: String = "SA") =
-        insertProductSubstance(productId = seed.productId, substanceId = seed.substanceIds.first, nature = nature)
+    private fun composition(nature: String = "SA", linkNumber: Short = 1) = insertProductSubstance(
+        productId = seed.productId,
+        substanceId = seed.substanceIds.first,
+        nature = nature,
+        linkNumber = linkNumber,
+    )
 
     private fun groupMember(genericType: Short) =
         insertGenericGroupMember(groupId = seed.groupId, productId = seed.productId, genericType = genericType)
