@@ -1,6 +1,6 @@
 # Modèle de données du serveur
 
-Ce document décrit les données que le serveur gardera : ce qui sera créé en premier et ce qui est prévu ensuite.
+Ce document décrit les données que le serveur garde : ce qui existe déjà et ce qui est prévu ensuite.
 
 ## Où vivent les données
 
@@ -26,8 +26,8 @@ erDiagram
         BIGSERIAL id PK
         TEXT cis_code UK
         TEXT name
-        TEXT authorization_status "valeur de la source"
-        TEXT marketing_status "valeur de la source"
+        TEXT authorization_status "code normalise"
+        TEXT marketing_status "code normalise"
         BIGINT last_seen_import_id FK
         TIMESTAMPTZ withdrawn_at "optionnel"
     }
@@ -35,6 +35,7 @@ erDiagram
         BIGSERIAL id PK
         BIGINT product_id FK
         TEXT cip13 UK
+        TEXT marketing_status "code normalise"
         SMALLINT reimbursement_rate_percent "optionnel"
         NUMERIC price_eur "optionnel"
         NUMERIC price_with_fees_eur "optionnel"
@@ -99,9 +100,9 @@ erDiagram
     SUBSTANCE ||..o{ INTERACTION : "substance B"
 ```
 
-## Tables à créer
+## Tables actuelles
 
-Le schéma complet sera écrit dans la migration `V001__init_catalogue.sql`, qui deviendra la source de vérité. Ci-dessous, ce que chaque table représentera et les choix qui ne se liront pas dans le SQL.
+Le schéma complet est écrit dans la migration `src/main/resources/db/migration/V001__init_catalog.sql`, qui est la source de vérité. Ci-dessous, ce que chaque table représente et les choix qui ne se lisent pas dans le SQL.
 
 **`catalog_import`** : une ligne par import du catalogue.
 
@@ -111,12 +112,14 @@ Le schéma complet sera écrit dans la migration `V001__init_catalogue.sql`, qui
 **`medicinal_product`** : une spécialité, identifiée par son code CIS.
 
 - `cis_code` : identifiant officiel, unique, de 8 chiffres. `id` reste un `BIGSERIAL` technique.
-- `authorization_status` et `marketing_status` : valeurs stockées telles que publiées par la source, sans normalisation.
-- `last_seen_import_id` et `withdrawn_at` : l'import ne supprime jamais de ligne. Un médicament que la source ne publie plus est marqué avec `withdrawn_at`. L'alerte « médicament retiré » (CDC 2.5) pourra donc s'appuyer dessus sans migration.
-- La recherche par nom se fait sur le téléphone, dans le fichier `catalog` : le serveur n'a pas d'index de recherche.
+- `authorization_status` et `marketing_status` : codes normalisés en anglais, limités par un `CHECK`. L'import traduit les libellés de la source (voir « Correspondance des statuts BDPM ») et rejette toute valeur inconnue, plutôt que de stocker un libellé brut.
+- `last_seen_import_id` et `withdrawn_at` : l'import ne supprime jamais de ligne. Un médicament que la source ne publie plus est marqué avec `withdrawn_at`. L'alerte « médicament retiré » (CDC 2.5) peut donc s'appuyer dessus sans migration.
+- `withdrawn_at` ne doit pas être confondu avec `authorization_status = 'withdrawn'` : voir « `withdrawn` et `withdrawn_at` » ci-dessous.
+- La recherche par nom se fait sur le téléphone, dans le fichier `catalog` (QO-3). V001 crée encore un index trigramme sur le nom de `medicinal_product` et de `substance` : il ne sert plus et sera retiré par une prochaine migration.
 
 **`product_presentation`** : une boîte vendue, identifiée par son code CIP13.
 
+- `marketing_status` : code normalisé (`declared`, `discontinued`, `suspended`, `resumed`), traduit à l'import comme pour la spécialité.
 - `price_eur`, `price_with_fees_eur`, `dispensing_fee_eur` : `NULL` si la source n'en donne pas (dispensation hospitalière). L'application l'indique clairement (CDC 2.5).
 - `reimbursement_rate_percent` : de 0 à 100. `NULL` veut dire qu'aucun taux n'est publié.
 - `withdrawn_at` et `last_seen_import_id` : même logique que pour la spécialité.
@@ -129,7 +132,7 @@ Le schéma complet sera écrit dans la migration `V001__init_catalogue.sql`, qui
 - `pharmaceutical_element`, `dosage`, `dosage_reference` : texte de la source. `link_number` garde le lien SA/FT de la source.
 - Unicité sur (spécialité, élément pharmaceutique, substance, `link_number`), avec `link_number` obligatoire : il n'est jamais vide dans la source. (spécialité, substance, élément pharmaceutique, nature) n'est pas unique : 17 clés en double dans le fichier du 27/11/2026. 16 sont des substances à deux dosages dans le même élément, chacun avec son numéro de liaison (scopolamine en dispositif transdermique, bétaméthasone injectable, homéopathies). La dernière est une substance publiée sous deux noms.
 
-**`availability`** : les ruptures, tensions et arrêts de commercialisation publiés par l'ANSM (`CIS_CIP_Dispo_Spec.txt`).
+**`availability`** : les ruptures, tensions et arrêts de commercialisation publiés par l'ANSM (`CIS_CIP_Dispo_Spec.txt`). Pas encore créée : elle viendra dans une prochaine migration (voir « Évolutions prévues »).
 
 - Clé : `cip13` quand la source en donne un, sinon `cis_code` (`UNIQUE (cip13)` et `UNIQUE (cis_code) WHERE cip13 IS NULL`). Un `cip13` `NULL` veut dire que le statut vaut pour toutes les présentations du CIS : 687 lignes sur 725 le 27/11/2026.
 - `cis_code` et `cip13` sont les codes de la source, sans clé étrangère : 26 CIS et 1 CIP13 de ce fichier n'existent pas dans `CIS_bdpm.txt` et `CIS_CIP_bdpm.txt`.
@@ -142,13 +145,54 @@ Le schéma complet sera écrit dans la migration `V001__init_catalogue.sql`, qui
 
 - `generic_type` : de 0 à 4 (0 = princeps, 1 = générique, les autres valeurs sont à confirmer avec les fichiers réels).
 
-**`excipient`** et **`product_excipient`** : vides au début. Elles serviront à gérer les intolérances aux excipients (CDC 2.5). La composition de la source ne les liste probablement pas : à vérifier.
+**`excipient`** et **`product_excipient`** : vides au début. Elles servent à gérer les intolérances aux excipients (CDC 2.5). La composition de la source ne les liste probablement pas : à vérifier.
 
-**`interaction`** : restera vide tant qu'aucune source fiable n'est identifiée (QO-2).
+**`interaction`** : reste vide tant qu'aucune source fiable n'est identifiée (QO-2).
 
 - Une paire de substances est stockée dans un ordre fixe (`substance_a_id < substance_b_id`) : l'import doit ordonner les identifiants, ce qui évite les doublons (a, b) et (b, a).
 - `severity` : `contraindicated`, `not_recommended`, `precaution` ou `consider`. Ces niveaux reprennent ceux du thésaurus de l'ANSM et seront revus selon la source retenue.
 - `source` et `source_ref` : d'où vient l'information. Elle n'est jamais présentée sans source.
+
+### Correspondance des statuts BDPM
+
+L'import traduit les libellés de la BDPM en codes. Un libellé absent de ces tableaux fait échouer l'import (`status = 'failed'`) : il faut alors l'ajouter ici et dans une migration.
+
+`medicinal_product.authorization_status` (fichier `CIS_bdpm.txt`, statut administratif de l'AMM) :
+
+| Libellé BDPM | Code |
+|---|---|
+| Autorisation active | `active` |
+| Autorisation abrogée | `abrogated` |
+| Autorisation suspendue | `suspended` |
+| Autorisation retirée | `withdrawn` |
+| Autorisation archivée | `archived` |
+
+`medicinal_product.marketing_status` (fichier `CIS_bdpm.txt`, état de commercialisation) :
+
+| Libellé BDPM | Code |
+|---|---|
+| Commercialisée | `marketed` |
+| Non commercialisée | `not_marketed` |
+
+`product_presentation.marketing_status` (fichier `CIS_CIP_bdpm.txt`, état de commercialisation de la présentation) :
+
+| Libellé BDPM | Code |
+|---|---|
+| Déclaration de commercialisation | `declared` |
+| Déclaration d'arrêt de commercialisation | `discontinued` |
+| Déclaration de suspension de commercialisation | `suspended` |
+| Reprise de commercialisation | `resumed` |
+
+Les libellés exacts (accents, apostrophes, espaces) sont à vérifier sur les fichiers réels au spike.
+
+### `withdrawn` et `withdrawn_at`
+
+Ce sont deux informations différentes, qui peuvent se combiner :
+
+- `authorization_status = 'withdrawn'` : **la source** publie la spécialité avec le statut « Autorisation retirée ». C'est une décision réglementaire (l'AMM a été retirée), et la ligne est toujours présente dans les fichiers.
+- `withdrawn_at` : **le serveur** a constaté qu'un import réussi ne contenait plus la spécialité (ou la présentation). C'est la date de ce constat, pas une date réglementaire. La source ne dit pas pourquoi elle ne publie plus la ligne.
+
+Une spécialité peut donc avoir `authorization_status = 'withdrawn'` et `withdrawn_at IS NULL` (retirée mais encore publiée), ou un autre statut et `withdrawn_at` renseigné (disparue des fichiers). Le statut garde la dernière valeur vue avant la disparition.
 
 ## Conventions de stockage
 
@@ -162,15 +206,17 @@ Le schéma complet sera écrit dans la migration `V001__init_catalogue.sql`, qui
 | Instant | `TIMESTAMPTZ` | UTC |
 | Prix | `NUMERIC(10, 2)` | euros |
 | Liste fermée | `TEXT` + `CHECK` | statut d'import, nature, sévérité, type de générique |
-| Statut de la source | `TEXT` | valeur brute de la source, sans `CHECK` |
+| Statut de la source | `TEXT` + `CHECK` | code normalisé, traduit à l'import depuis le libellé de la source |
 
-Toutes les tables auront `created_at`, et celles qui peuvent changer auront `updated_at`, mis à jour par un trigger (`set_updated_at()`, défini une seule fois dans V001). Les noms de tables et de colonnes sont en anglais, en snake_case. Une clé étrangère n'a jamais `ON DELETE CASCADE` : l'import ne supprime rien.
+Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_at`, mis à jour par un trigger (`set_updated_at()`, défini une seule fois dans V001). Les noms de tables et de colonnes sont en anglais, en snake_case. Une clé étrangère n'a jamais `ON DELETE CASCADE` : l'import ne supprime rien.
 
 ## Évolutions prévues
 
 | Entité | Champs | Pourquoi |
 |---|---|---|
-| Interaction | remplir la table, avec une source fiable | QO-2 : décision provisoire (a) en v1, la table sera prête pour la suite |
+| Disponibilité | créer la table `availability` décrite plus haut | publiée dans le fichier `availability` (api-catalog.md) |
+| Recherche | retirer les index trigramme, `immutable_unaccent`, `pg_trgm` et `unaccent` | QO-3 : la recherche se fait sur le téléphone |
+| Interaction | remplir la table, avec une source fiable | QO-2 : décision provisoire (a) en v1, la table est prête pour la suite |
 | Excipient | remplir les deux tables | selon le spike : la source les fournit-elle ? |
 | Spécialité | informations importantes | QO-5 : distinguer retrait définitif et rupture temporaire |
 | Source du catalogue | importer depuis Info Médicament (data.gouv) à la place de la BDPM | la BDPM devient Info Médicament en janvier 2027 |
@@ -187,9 +233,9 @@ Prioritaires :
 
 Autres :
 
-4. Valeurs réelles de `authorization_status` et `marketing_status` : à lister au spike pour décider d'un `CHECK` ou d'une normalisation.
+4. Libellés réels des statuts dans les fichiers de la BDPM : à vérifier au spike pour confirmer la correspondance avec les codes. Un libellé nouveau fera échouer l'import.
 5. Valeurs de `generic_type` : 0 à 4 sont à confirmer.
 6. Format des nouveaux fichiers d'Info Médicament : l'import en dépendra.
 7. Sources à ajouter pour ces deux dates : la BDPM devient Info Médicament en janvier 2027, et le thésaurus de l'ANSM disparaît en juin 2027.
 
-Décidé : les colonnes de la source que l'application n'utilise pas aujourd'hui (`cip7`, `link_number`, `dispensing_fee_eur`, `sort_order`, etc.) seront conservées dans V001, leur impact est faible. L'import ne supprime jamais de ligne.
+Décidé : les colonnes de la source que l'application n'utilise pas aujourd'hui (`cip7`, `link_number`, `dispensing_fee_eur`, `sort_order`, etc.) sont conservées dans V001, leur impact est faible. L'import ne supprime jamais de ligne.

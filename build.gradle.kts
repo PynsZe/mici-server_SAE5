@@ -73,6 +73,7 @@ dependencies {
     implementation(libs.postgresql)
     implementation(libs.exposed.core)
     implementation(libs.exposed.jdbc)
+    implementation(libs.exposed.java.time)
     implementation(libs.hikari)
     implementation(libs.flyway.core)
     implementation(libs.flyway.postgresql)
@@ -153,6 +154,10 @@ testing {
                 implementation(ktorLibs.server.testHost)
                 implementation(libs.exposed.jdbc)
                 implementation(libs.flyway.core)
+            }
+            // Like src/test, sees the internal declarations of main (the Exposed tables of each slice)
+            kotlin.target.compilations.named(name) {
+                associateWith(kotlin.target.compilations.getByName("main"))
             }
             targets.configureEach {
                 testTask.configure {
