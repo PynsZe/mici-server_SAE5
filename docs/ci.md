@@ -47,7 +47,7 @@ La planification se crée une fois, par un Maintainer : CI/CD > Planifications >
 - **Lint** : le widget « Code Quality » liste chaque problème de ktlint et detekt, par exemple « detekt MagicNumber: … », avec le fichier et la ligne ; le log du job `lint` donne en plus la commande pour corriger. En CI, le build écrit pour ce widget les rapports SARIF de ktlint et detekt (`build.gradle.kts`).
 - **Tests** : la synthèse indique les tests en échec, et ceux dont le résultat a changé par rapport à `dev`, y compris les règles d'architecture (Konsist, suite `lint`).
 - **Couverture** : le pourcentage de lignes couvertes par les tests est affiché sous le pipeline.
-- **Spécification OpenAPI** : `build/openapi/openapi.json`, dans les artefacts du job `test` (voir [Documentation de l'API](../README.md#documentation-de-lapi)).
+- **Spécification OpenAPI** : `build/openapi/openapi.json`, dans les artefacts du job `test` (voir [Documentation de l'API](api-docs.md#documentation-de-lapi)).
 - **Rapport PIT** : le lien « Rapport PIT », dans les artefacts exposés, ouvre le rapport des mutations.
 - **Documentation du code** : le lien « Documentation KDoc », dans les artefacts exposés, gardé une semaine ; ouvrir `index.html`.
 

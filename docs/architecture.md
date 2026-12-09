@@ -149,7 +149,7 @@ Exemple pour une tranche `catalog` (le référentiel des médicaments), sur le m
    - `DrugResponse` (`@Serializable`), et la conversion `fun Drug.toResponse()` ;
    - si une route reçoit un corps : `XxxRequest` (`@Serializable`) et `fun RequestValidationConfig.catalogValidation()`, qui refuse les requêtes invalides (réponse 400) ;
    - `fun Route.catalogRoutes(listDrugs: ListDrugs, findDrug: FindDrug)`.
-6. **Documenter les routes** : au-dessus de chaque route, un résumé, `OperationId:` (le nom du cas d'usage), `Tag: catalog` et une ligne `Response:` par code d'erreur (voir [Documenter une route](../README.md#documenter-une-route)).
+6. **Documenter les routes** : au-dessus de chaque route, un résumé, `OperationId:` (le nom du cas d'usage), `Tag: catalog` et une ligne `Response:` par code d'erreur (voir [Documenter une route](api-docs.md#documenter-une-route)).
 7. **Branchement** :
    - si la tranche valide des requêtes, dans `plugins/RequestValidation.kt`, appeler `catalogValidation()` ;
    - dans `plugins/Routing.kt`, après la route `/_health`, ajouter le bloc de la tranche. `configureRouting(database)` reçoit un `AppDatabase`, le repository seulement `database.exposed` :
@@ -173,4 +173,4 @@ Exemple pour une tranche `catalog` (le référentiel des médicaments), sur le m
 
 ### Ajouter un cas d'usage
 
-Dans `application/` de la tranche, créer une classe nommée par l'action (`DeleteTreatment`). Elle reçoit le repository dans son constructeur et n'a qu'une fonction publique, `operator fun invoke(...)` ; les autres fonctions sont privées. Si le cas d'usage a besoin d'une nouvelle opération de stockage, l'ajouter à l'interface `XxxRepository` du domaine, puis à son implémentation. Le créer dans le bloc de la tranche dans `plugins/Routing.kt`, le passer à la fonction de routes, puis l'appeler depuis la route : `deleteTreatment(id)`. Si le cas d'usage a sa propre route, la documenter (voir [Documenter une route](../README.md#documenter-une-route)).
+Dans `application/` de la tranche, créer une classe nommée par l'action (`DeleteTreatment`). Elle reçoit le repository dans son constructeur et n'a qu'une fonction publique, `operator fun invoke(...)` ; les autres fonctions sont privées. Si le cas d'usage a besoin d'une nouvelle opération de stockage, l'ajouter à l'interface `XxxRepository` du domaine, puis à son implémentation. Le créer dans le bloc de la tranche dans `plugins/Routing.kt`, le passer à la fonction de routes, puis l'appeler depuis la route : `deleteTreatment(id)`. Si le cas d'usage a sa propre route, la documenter (voir [Documenter une route](api-docs.md#documenter-une-route)).
