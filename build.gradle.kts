@@ -57,7 +57,6 @@ dependencies {
     implementation(ktorLibs.server.netty)
     implementation(ktorLibs.server.config.yaml)
     implementation(ktorLibs.server.callId)
-    implementation(ktorLibs.server.callLogging)
     implementation(ktorLibs.server.contentNegotiation)
     implementation(ktorLibs.server.requestValidation)
     implementation(ktorLibs.server.resources)
