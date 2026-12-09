@@ -573,7 +573,7 @@ Les règles sont des tests [Konsist](https://docs.konsist.lemonappdev.com/), dan
 
 Elles tournent aussi dans `./gradlew kotlinLint`, donc au `git push` (hook `pre-push`) et dans le job `lint` du pipeline. Chaque échec donne le numéro de la règle, les fichiers ou déclarations en cause, la correction et un lien vers cette section.
 
-Les numéros sont communs avec [mici_client](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_client/-/blob/dev/README.md#architecture) : une même règle porte le même numéro et le même message, seuls les noms de couches et de bibliothèques changent.
+Les numéros sont communs avec [mici_client](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_client/-/blob/dev/docs/architecture.md#architecture) : une même règle porte le même numéro et le même message, seuls les noms de couches et de bibliothèques changent.
 
 | # | Règle | Client | Serveur |
 |---|---|---|---|
