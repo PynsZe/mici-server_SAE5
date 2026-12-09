@@ -76,6 +76,20 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | `TEST_DB_URL` / `TEST_DB_USER` / `TEST_DB_PASSWORD` | Base des tests d'intégration : à définir seulement en CI ; en local, les valeurs par défaut visent `postgres-test` |
 | `API_DOCS_ENABLED` | `false` désactive la page Swagger et la spécification OpenAPI (activées par défaut) |
 
+## Documentation
+
+| Fichier | Contenu |
+|---|---|
+| [docs/code-quality.md](docs/code-quality.md) | ktlint, detekt, Konsist, KDoc et Dokka, les trois niveaux de contrôle, lire et corriger une erreur |
+| [docs/testing.md](docs/testing.md) | Tests d'intégration sur `postgres-test`, tester une route, tests de mutation |
+| [docs/ci.md](docs/ci.md) | Jobs du pipeline, failles des dépendances, résultats dans une merge request, versions et releases |
+| [docs/architecture.md](docs/architecture.md) | Tranches et couches, règles d'architecture, ajouter une règle, une tranche ou un cas d'usage |
+| [docs/database.md](docs/database.md) | Lancer la base, ajouter une migration, accéder aux données |
+| [docs/api-docs.md](docs/api-docs.md) | Swagger et spécification OpenAPI, documenter une route, ce que vérifient les tests |
+| [docs/stack.md](docs/stack.md) | Outils et bibliothèques du serveur |
+| [docs/data-model.md](docs/data-model.md) | Modèle des données gardées par le serveur |
+| [docs/api-catalog.md](docs/api-catalog.md) | API du catalogue de médicaments : fichiers publiés, routes, recherche sur le téléphone |
+
 ## Contribuer
 
 Les règles de l'équipe (tickets, branches, commits, MR) sont dans le [guide de contribution](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/gitlab-profile/-/blob/main/CONTRIBUTING.md).
