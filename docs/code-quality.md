@@ -1,6 +1,6 @@
 # Qualité du code
 
-Le code Kotlin est formaté par [ktlint](https://pinterest.github.io/ktlint/) et analysé par [detekt](https://detekt.dev/). Son architecture est vérifiée par [Konsist](https://docs.konsist.lemonappdev.com/) (voir [Architecture](../README.md#architecture)). Le code appelé depuis un autre fichier est documenté en KDoc (voir [Documentation du code](#documentation-du-code)). Aucun problème n'est toléré : le moindre écart bloque le commit, le push ou le pipeline.
+Le code Kotlin est formaté par [ktlint](https://pinterest.github.io/ktlint/) et analysé par [detekt](https://detekt.dev/). Son architecture est vérifiée par [Konsist](https://docs.konsist.lemonappdev.com/) (voir [Architecture](architecture.md#architecture)). Le code appelé depuis un autre fichier est documenté en KDoc (voir [Documentation du code](#documentation-du-code)). Aucun problème n'est toléré : le moindre écart bloque le commit, le push ou le pipeline.
 
 ## Règles
 
@@ -46,7 +46,7 @@ Les KDoc s'écrivent en anglais, courtes : elles disent ce que la classe garanti
 |---|---|
 | detekt (`UndocumentedPublicClass`, `UndocumentedPublicFunction`, `UndocumentedPublicProperty`) | Chaque classe, fonction et propriété publique de `src/main/kotlin` a une KDoc, `plugins` compris, `override` exceptées |
 | detekt (`OutdatedDocumentation`) | Les `@param` et `@property` d'une KDoc correspondent aux paramètres, dès qu'elle en a un, dans tout le code |
-| Konsist, règle 29 | Dans `domain` et `application`, chaque paramètre a son `@param` ou `@property`, le résultat son `@return`, et une fonction à corps expression écrit son type de retour, voir [Règles vérifiées](../README.md#règles-vérifiées) |
+| Konsist, règle 29 | Dans `domain` et `application`, chaque paramètre a son `@param` ou `@property`, le résultat son `@return`, et une fonction à corps expression écrit son type de retour, voir [Règles vérifiées](architecture.md#règles-vérifiées) |
 | Konsist, règle 30 | Chaque paquet a sa description dans `config/dokka/Module.md` |
 | La relecture | Ce que dit la KDoc : une garantie utile, pas le nom de la classe reformulé |
 
