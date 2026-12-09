@@ -2,7 +2,7 @@
 
 Server of the MICI project, which gives the catalogue of medicines to the app and stores no personal data of the
 patients. The code is split into vertical slices, each in four layers: api, application, domain and infrastructure, as
-described in the [README, section Architecture](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/blob/dev/README.md#architecture).
+described in the [docs/architecture.md, section Architecture](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/blob/dev/docs/architecture.md#architecture).
 
 # Package fr.univnantes.iut.info.mici.server
 

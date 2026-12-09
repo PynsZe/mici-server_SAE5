@@ -25,7 +25,7 @@ if ! ./gradlew --console=plain --warn --continue kotlinLint -PnoLintReports; the
   echo "[ERREUR] La vérification complète (ktlint, detekt avec types, règles d'architecture) a échoué (détail ci-dessus : fichier:ligne:colonne, message, règle)"
   echo "  Formatage (ktlint), corrigé automatiquement : ./gradlew ktlintFormat, puis commiter le résultat"
   echo "  Analyse (detekt), à corriger à la main : https://detekt.dev/docs/rules/"
-  echo "  Architecture (Konsist), à corriger à la main : voir le message de la règle et la section Architecture du README"
+  echo "  Architecture (Konsist), à corriger à la main : voir le message de la règle et la section Architecture de docs/architecture.md"
   echo "  Vérifier de nouveau : ./gradlew kotlinLint"
   echo "  En dernier recours : git push --no-verify"
   exit 1

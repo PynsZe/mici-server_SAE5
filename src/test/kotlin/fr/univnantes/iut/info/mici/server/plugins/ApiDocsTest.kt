@@ -202,8 +202,8 @@ class ApiDocsTest {
         const val SPECIFICATION_ARTIFACT = "build/openapi/openapi.json"
         const val JSON_CONTENT_TYPE = "application/json"
         const val DOC_URL =
-            "https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/blob/dev/README.md" +
-                "#documentation-de-lapi"
+            "https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/blob/dev/docs/" +
+                "api-docs.md#documentation-de-lapi"
 
         // Routes left out of the specification on purpose
         val TECHNICAL_ROUTES = setOf(

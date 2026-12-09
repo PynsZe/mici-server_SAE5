@@ -7,7 +7,7 @@ comments:
   # No license header in this project
   AbsentOrWrongFileLicense:
     active: false
-  # Code called from another file has a KDoc (README, Documentation du code): production code only, plugins included;
+  # Code called from another file has a KDoc (docs/code-quality.md, Documentation du code): production code only, plugins included;
   # overrides inherit the KDoc of their interface
   UndocumentedPublicClass:
     active: true
