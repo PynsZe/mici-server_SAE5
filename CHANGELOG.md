@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.4.0 (2026-12-11)
+
+Jalon : [Sprint 4](https://gitlab.univ-nantes.fr/groups/but-info-etu/info3/e2627/sae5/eq1-2/-/milestones?search_title=Sprint%204&state=all) · [Comparer v0.3.0...v0.4.0](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/compare/v0.3.0...v0.4.0)
+
+### Nouveautés
+
+- Create the catalog tables (!45), par Mathis TONG--HATET
+
+### Technique
+
+- Move to mici_ci 1.13.0 with the issues of the scheduled dependency scan (!62), par Niels PLU
+- Remove the unused CallLogging dependency (!65), par Niels PLU
+
+### Documentation
+
+- Point the links to the client docs after the README split (!63), par Niels PLU
+- Split the server README into topic files in docs (!64), par Niels PLU
+
+### Tickets livrés
+
+- [#46 Split the server README into topic files in docs](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/46)
+- [#47 Remove the unused CallLogging dependency](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/47)
+
 ## 0.3.0 (2026-11-30)
 
 Jalon : [Sprint 3](https://gitlab.univ-nantes.fr/groups/but-info-etu/info3/e2627/sae5/eq1-2/-/milestones?search_title=Sprint%203&state=all) · [Comparer v0.2.0...v0.3.0](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/compare/v0.2.0...v0.3.0)
@@ -30,18 +53,12 @@ Jalon : [Sprint 3](https://gitlab.univ-nantes.fr/groups/but-info-etu/info3/e2627
 
 ### Tickets livrés
 
-- [#14 Share the mutation testing job](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/-/work_items/14)
-- [#18 Align architecture rules with the client](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/18)
-- [#24 Run the dependency scan in merge requests that change versions](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_ci/-/work_items/24)
-- [#24 Remove the Ktor sample code and stop receiving treatments](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/24)
 - [#29 Define the medication catalog API](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/29)
 - [#30 Document the public API with KDoc](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/30)
 - [#35 Start each server job as soon as its inputs are ready](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/35)
 - [#38 Do not send the exception text in a 500 response](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/38)
 - [#39 Verify the Gradle distribution checksum](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/39)
-- [#42 Serve the catalog manifest](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/42)
 - [#44 Forbid predictable random and raw SQL in production code](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/44)
-- #48
 
 ## 0.2.0 (2026-11-15)
 

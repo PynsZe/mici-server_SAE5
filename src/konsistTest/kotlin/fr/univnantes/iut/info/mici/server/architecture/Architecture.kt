@@ -13,7 +13,7 @@ const val EXPOSED_PACKAGE = "org.jetbrains.exposed"
 const val EXPOSED_TRANSACTIONS_PACKAGE = "org.jetbrains.exposed.v1.jdbc.transactions"
 const val TRANSACTIONS_FILE = "$ROOT_PACKAGE.shared.infrastructure.Transactions"
 const val ARCHITECTURE_DOC =
-    "https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/blob/dev/README.md#architecture"
+    "https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/blob/dev/docs/architecture.md#architecture"
 
 const val SHARED = "shared"
 const val API = "api"
