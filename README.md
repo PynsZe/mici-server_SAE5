@@ -78,6 +78,8 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 
 ## Documentation
 
+[Documentation du code (version de dev)](https://mici-server-e18b17.univ-nantes.io/) : la KDoc publiée sur GitLab Pages à chaque fusion dans `dev` qui touche le code.
+
 | Fichier | Contenu |
 |---|---|
 | [docs/code-quality.md](docs/code-quality.md) | ktlint, detekt, Konsist, KDoc et Dokka, les trois niveaux de contrôle, lire et corriger une erreur |
