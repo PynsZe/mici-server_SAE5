@@ -48,9 +48,12 @@ Glisser l'image directement ici. À supprimer si rien à montrer.
 <!-- Rempli automatiquement avec la liste des commits de la branche, rien à faire. -->
 
 ## Avant de merger
-<!-- À cocher par l'auteur. Le relecteur vérifie avant de cliquer sur "Fusionner". -->
-- [ ] Les commits suivent le format type(scope): description
-- [ ] C'est testé (et des tests ont été ajoutés si besoin)
-- [ ] Le code appelé par un autre fichier a une KDoc
+<!--
+À cocher par l'auteur.
+Le PO relit et approuve les MR des autres membres, un autre membre de l'équipe celles du PO.
+Puis le PO fusionne, avec le commentaire d'acceptation (CONTRIBUTING.md de gitlab-profile, section 7).
+-->
+- [ ] Le pipeline est vert
+- [ ] Les critères du ticket sont remplis
 - [ ] Aucune donnée personnelle n'est envoyée au serveur
-- [ ] Le ticket est à jour : cases cochées, temps passé ajouté avec /spend
+- [ ] Le ticket est à jour (cases cochées, temps passé)

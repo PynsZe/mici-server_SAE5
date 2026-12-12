@@ -16,5 +16,12 @@ Closes #
 1. Suivre les étapes « Pour reproduire » du ticket : le bug ne doit plus se produire.
 
 ## Avant de merger
+<!--
+À cocher par l'auteur.
+Le PO relit et approuve les MR des autres membres, un autre membre de l'équipe celles du PO.
+Puis le PO fusionne, avec le commentaire d'acceptation (CONTRIBUTING.md de gitlab-profile, section 7).
+-->
+- [ ] Le pipeline est vert
 - [ ] La correction est minimale (pas d'autre changement)
-- [ ] Le code appelé par un autre fichier a une KDoc
+- [ ] Aucune donnée personnelle n'est envoyée au serveur
+- [ ] Le ticket est à jour (cases cochées, temps passé)
