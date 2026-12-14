@@ -22,9 +22,9 @@ Ne pas journaliser les recherches ne suffirait pas : le patient n'aurait aucun m
 | La version du catalogue du téléphone (`If-None-Match`) | Un médicament du patient |
 | Le nom du fichier téléchargé | Un identifiant du téléphone ou de l'installation |
 | `User-Agent: MICI` | Le modèle ou la version du téléphone |
-| Les numéros des lots de notice demandés (toujours un groupe entier de 4) | |
+| Les numéros des lots de notice demandés (toujours un groupe entier de 4, le même pour un téléphone) | |
 
-Le serveur sait qu'une adresse IP utilise l'application, mais jamais quel médicament. Il ne conserve rien de ce qu'il reçoit. Le reverse proxy placé devant le serveur ne journalise pas les requêtes vers `/catalog`. L'écran « Confidentialité » de l'application reprend ce tableau.
+Le serveur sait qu'une adresse IP utilise l'application, mais jamais quel médicament. Il ne conserve rien de ce qu'il reçoit. Le reverse proxy placé devant le serveur ne journalise pas les requêtes vers `/catalog`. Le téléphone n'envoie aucun identifiant, mais son groupe de lots de notice, toujours le même, permet de relier ses demandes entre elles, même depuis deux adresses IP : voir « Risques restants », dans « Notice ». L'écran « Confidentialité » de l'application reprend ce tableau.
 
 Le téléphone vérifie lui-même qu'un médicament du patient est toujours commercialisé, sans envoyer sa liste. Les liens vers le site de l'ANSM révèlent à l'ANSM la page consultée : l'application prévient avant de les ouvrir.
 
@@ -58,7 +58,7 @@ L'application ne vérifie pas l'âge minimal d'un médicament : aucune source ou
 | `catalog` | Spécialités, présentations, substances, génériques, codes ATC, index de recherche | 17,1 Mo | 7,2 Mo |
 | `availability` | Disponibilité | 0,19 Mo | 15 ko |
 | `notice-common` | Conservation de toutes les spécialités, rubriques 2 à 4 des traitements des MICI | 11 Mo | 2,8 Mo |
-| `notice-{lot}` | Rubriques 2 à 4 des autres spécialités, 512 lots | Seulement les groupes lus | 83 ko (médiane) |
+| `notice-{lot}` | Rubriques 2 à 4 des autres spécialités, 512 lots | Seulement les groupes lus | 90 ko (médiane estimée) |
 
 La disponibilité n'est pas publiée au même rythme que le reste de la BDPM : un fichier séparé évite de retélécharger tout le catalogue quand seule elle change.
 
@@ -126,23 +126,25 @@ Les corticoïdes, le méthotrexate et la ciclosporine servent aussi pour d'autre
 
 ### Conseils et effets indésirables des autres médicaments : par lots
 
-Les rubriques 2 à 4 font en moyenne 14 500 caractères par spécialité, 175 Mo en tout : trop pour un fichier téléchargé par tous. Le serveur publie celles des 11 840 autres spécialités en 512 lots. Le lot d'une spécialité est son CIS modulo 512 ; un lot contient environ 23 spécialités.
+Les rubriques 2 à 4 font en moyenne 14 500 caractères par spécialité, 175 Mo en tout : trop pour un fichier téléchargé par tous. Le serveur publie celles des autres spécialités en 512 lots : 11 840 notices du jeu ANSM et 1 432 lues sur la BDPM, soit 13 272 (les 4 autres notices de la BDPM traitent les MICI et vont dans `notice-common`). Le lot d'une spécialité est son CIS modulo 512 ; un lot contient environ 26 spécialités.
 
-| Lot compressé (mesuré le 14/12/2026) | Médiane | Maximum |
+| Lot compressé (estimé le 14/12/2026) | Médiane | Maximum |
 |---|---|---|
-| Texte seul | 83 ko | 149 ko |
-| Avec paragraphes et listes | 104 ko | 187 ko |
+| Texte seul | 90 ko | 171 ko |
+| Avec paragraphes et listes | environ 25 % de plus | |
+
+Les notices de la BDPM ne sont pas encore lues : pour l'estimation, chacune est remplacée par une notice nationale du jeu ANSM tirée au hasard. Sans elles, la médiane mesurée est de 81 ko.
 
 - Chaque téléphone répartit une seule fois les 512 lots en 128 groupes de 4, au hasard, à partir d'un secret qu'il garde. Ouvrir un médicament demande toujours le groupe entier de son lot : les 4 requêtes partent en parallèle, dans un ordre mélangé.
 - Les 4 lots d'un groupe donnent exactement la même requête : ouvrir des médicaments de plusieurs lots du même groupe ne fait ressortir aucun lot.
 - Les lots restent sur le téléphone jusqu'à la version suivante des notices.
-- Le serveur voit un groupe de 4 lots, sans savoir lequel est lu, ni quelle spécialité de ce lot (environ 23 par lot).
+- Le serveur voit un groupe de 4 lots, sans savoir lequel est lu, ni quelle spécialité de ce lot (environ 26 par lot).
 - Le lien « Lire la notice complète » reste en dernier recours (notice absente, lot indisponible), après l'avertissement : le site de l'ANSM ou de l'EMA saura quel médicament est consulté.
 
 Risques restants, acceptés :
 
 - Une adresse IP qui utilise l'application est probablement celle d'un patient MICI : les lots n'y changent rien.
-- Un groupe couvre environ 92 spécialités, mais elles ne sont pas toutes aussi probables : un médicament souvent pris avec une MICI (fer, vitamine D, antidouleur) rend son lot plus probable que les trois autres. Cette probabilité n'est pas chiffrée.
+- Un groupe couvre environ 104 spécialités, mais elles ne sont pas toutes aussi probables : un médicament souvent pris avec une MICI (fer, vitamine D, antidouleur) rend son lot plus probable que les trois autres. Cette probabilité n'est pas chiffrée.
 - La répartition en groupes est propre à chaque téléphone et ne change pas : deux demandes du même groupe viennent probablement du même téléphone, même depuis deux adresses IP. Le groupe ne dit toujours pas quel médicament est lu.
 - Une substance des MICI qui n'est pas dans la liste passe par les lots jusqu'à ce qu'on l'ajoute.
 
