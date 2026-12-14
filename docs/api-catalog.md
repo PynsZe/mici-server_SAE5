@@ -85,16 +85,19 @@ Décision du 14/12/2026 (#52). La fiche d'un médicament montre le texte de la n
 
 | Source | Utilisée pour | Conditions |
 |---|---|---|
-| [RCP et notices de médicaments en HTML — Info Médicament](https://www.data.gouv.fr/datasets/rcp-et-notices-de-medicaments-en-html-info-medicament) (ANSM) | Notices de 12 083 des 13 631 spécialités commercialisées, produits européens compris (export du 08/12/2026) | Licence non indiquée : réutilisation libre des informations publiées par une administration (CRPA, titre II du livre III), sans altération, avec la source et la date (analyse de l'équipe) |
-| Pages de la BDPM | Notices absentes du jeu ANSM | Licence ouverte |
-| Notice de l'EMA | Produits européens absents des deux | Reproduction autorisée, source citée |
+| [RCP et notices de médicaments en HTML — Info Médicament](https://www.data.gouv.fr/datasets/rcp-et-notices-de-medicaments-en-html-info-medicament) (ANSM) | Notices de 12 083 des 13 631 spécialités commercialisées, dont 2 014 des 2 126 produits européens (export du 08/12/2026) | Licence non indiquée : réutilisation libre des informations publiées par une administration (CRPA, titre II du livre III), sans altération, avec la source et la date (analyse de l'équipe) |
+| Pages de la BDPM | Notices des 1 436 autres spécialités absentes du jeu ANSM | Licence ouverte |
 
 Dans tous les cas, le texte n'est ni modifié ni résumé, et la source et la date de mise à jour sont affichées. La date est celle de la notice ; si la source n'en donne pas, c'est celle de l'export.
+
+Les 112 produits européens absents du jeu ANSM n'ont pas de texte. Pour eux, la BDPM ne donne que le lien vers l'information produit de l'EMA : un PDF qui réunit le RCP et la notice, dans toutes les langues. En extraire les rubriques sans altérer le texte serait trop fragile : la fiche montre le lien « Lire la notice complète », après l'avertissement.
 
 ### Mise à jour
 
 - Chaque semaine, le serveur lit le manifeste du jeu ANSM (2 ko). Il ne télécharge les notices (267 Mo) que si l'export a changé, et vérifie leur `sha256`.
 - Le jeu n'annonce pas de fréquence de mise à jour : il a été créé le 03/12/2026 et mis à jour une fois, le 08/12/2026. Si aucun nouvel export n'arrive pendant 2 mois, l'import prend toutes les notices sur la BDPM.
+- La BDPM ne propose pas les notices en fichier : le secours lit les pages une par une, au plus une par seconde, une fois par mois (le rythme de la BDPM). Cela fait 1 436 pages aujourd'hui (environ 25 minutes), et 11 505 si tout passe sur la BDPM (environ 3 h 15). Dans ce dernier cas, les 2 126 produits européens n'ont plus que le lien vers l'EMA.
+- Les pages sont aujourd'hui à l'adresse `/medicament/{CIS}/extrait`, vers laquelle l'ancienne adresse `affichageDoc.php` redirige. Info Médicament doit remplacer la BDPM : si les adresses changent, l'import garde les notices déjà importées et le signale (#54).
 - Les notices n'ont pas le rythme de la BDPM. `notice-common` et les lots ont donc leur propre version dans le manifeste, comme `availability` : une notice modifiée est publiée sans nouveau catalogue, et un nouveau catalogue ne fait pas retélécharger les notices. Les entrées du manifeste, l'`ETag` et les routes des lots sont précisés dans #53 à #56.
 
 ### Fichier commun : conservation et traitements des MICI
