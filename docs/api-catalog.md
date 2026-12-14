@@ -22,7 +22,7 @@ Ne pas journaliser les recherches ne suffirait pas : le patient n'aurait aucun m
 | La version du catalogue du téléphone (`If-None-Match`) | Un médicament du patient |
 | Le nom du fichier téléchargé | Un identifiant du téléphone ou de l'installation |
 | `User-Agent: MICI` | Le modèle ou la version du téléphone |
-| Les numéros des lots de notice demandés (le vrai parmi 3 leurres) | |
+| Les numéros des lots de notice demandés (toujours un groupe entier de 4) | |
 
 Le serveur sait qu'une adresse IP utilise l'application, mais jamais quel médicament. Il ne conserve rien de ce qu'il reçoit. Le reverse proxy placé devant le serveur ne journalise pas les requêtes vers `/catalog`. L'écran « Confidentialité » de l'application reprend ce tableau.
 
@@ -108,9 +108,10 @@ Les rubriques 2 à 4 font en moyenne 14 500 caractères par spécialité, 175 Mo
 | Texte seul | 83 Ko | 149 Ko |
 | Avec paragraphes et listes | 104 Ko | 187 Ko |
 
-- Le téléphone demande le lot du médicament et 3 lots leurres. Un lot a toujours les mêmes leurres sur un téléphone : relire la même fiche ne réduit pas les possibilités.
+- Chaque téléphone répartit une seule fois les 512 lots en 128 groupes de 4, au hasard, à partir d'un secret qu'il garde. Ouvrir un médicament demande toujours le groupe entier de son lot : les 4 requêtes partent en parallèle, dans un ordre mélangé.
+- Les 4 lots d'un groupe donnent exactement la même requête : ouvrir des médicaments de plusieurs lots du même groupe ne fait ressortir aucun lot.
 - Les lots restent sur le téléphone jusqu'à la version suivante du catalogue.
-- Le serveur voit 4 numéros de lot : une chance sur 4 de deviner le bon lot, puis environ 24 spécialités possibles dans ce lot.
+- Le serveur voit un groupe de 4 lots, sans savoir lequel est lu, ni quelle spécialité de ce lot (environ 24 par lot).
 - Le lien « Lire la notice complète » reste en dernier recours (notice absente, lot indisponible), après l'avertissement : le site de l'ANSM ou de l'EMA saura quel médicament est consulté.
 
 ## Routes
