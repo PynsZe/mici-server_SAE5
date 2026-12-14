@@ -9,6 +9,26 @@ described in the [docs/architecture.md, section Architecture](https://gitlab.uni
 Entry point of the server: the Ktor module named in application.yaml, which opens the database and installs the plugins
 and the slices.
 
+# Package fr.univnantes.iut.info.mici.server.catalog.application
+
+Use case that imports the catalog from a source: it records the import, stores what the source publishes, then marks
+the import as succeeded, or as failed without changing the catalog.
+
+# Package fr.univnantes.iut.info.mici.server.catalog.domain
+
+Vocabulary shared by the whole catalog slice, whatever the source: official codes (CIS, CIP13) and normalized
+statuses.
+
+# Package fr.univnantes.iut.info.mici.server.catalog.domain.ingestion
+
+Imports of the catalog: their identifier, their summary, the check that refuses an empty or truncated source, and the
+repository that stores an import in one transaction.
+
+# Package fr.univnantes.iut.info.mici.server.catalog.domain.source
+
+What a catalog source publishes, line by line, and the interface the import reads it through: a new source (Info
+Médicament) implements it without changing the import.
+
 # Package fr.univnantes.iut.info.mici.server.catalog.infrastructure
 
 Storage of the medicine catalog in PostgreSQL: the Exposed mapping of the tables created by the Flyway migrations. It

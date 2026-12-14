@@ -107,6 +107,7 @@ Le schéma complet est écrit dans la migration `src/main/resources/db/migration
 **`catalog_import`** : une ligne par import du catalogue.
 
 - `source` : nom de la source (`bdpm`). `source_updated_on` : date de mise à jour publiée par la source. C'est la « date de dernière mise à jour du catalogue » à afficher (licence de réutilisation, QO-5).
+- Les fichiers de la BDPM ne contiennent pas cette date : elle est donnée en paramètre de l'import (#32). Une source qui la publie, comme Info Médicament, pourra la lire elle-même, sans changer l'import.
 - `status` : `running`, `succeeded` ou `failed`. Seuls les imports réussis comptent pour la date affichée.
 
 **`medicinal_product`** : une spécialité, identifiée par son code CIS.
@@ -131,6 +132,7 @@ Le schéma complet est écrit dans la migration `src/main/resources/db/migration
 - `nature` : `SA` (substance active) ou `FT` (fraction thérapeutique).
 - `pharmaceutical_element`, `dosage`, `dosage_reference` : texte de la source. `link_number` garde le lien SA/FT de la source.
 - Unicité sur (spécialité, élément pharmaceutique, substance, `link_number`), avec `link_number` obligatoire : il n'est jamais vide dans la source. (spécialité, substance, élément pharmaceutique, nature) n'est pas unique : 17 clés en double dans le fichier du 27/11/2026. 16 sont des substances à deux dosages dans le même élément, chacun avec son numéro de liaison (scopolamine en dispositif transdermique, bétaméthasone injectable, homéopathies). La dernière est une substance publiée sous deux noms.
+- Exception à « l'import ne supprime rien » : la composition d'une spécialité présente dans l'import est supprimée puis réinsérée (#32). Sinon, une substance retirée par la source resterait liée à la spécialité et donnerait de fausses alertes d'allergie. Rien ne référence cette table, et la spécialité elle-même n'est jamais supprimée.
 
 **`availability`** : les ruptures, tensions et arrêts de commercialisation publiés par l'ANSM (`CIS_CIP_Dispo_Spec.txt`). Pas encore créée : elle viendra dans une prochaine migration (voir « Évolutions prévues »).
 
@@ -144,6 +146,7 @@ Le schéma complet est écrit dans la migration `src/main/resources/db/migration
 **`generic_group`** et **`generic_group_member`** : les groupes génériques, pour la redirection vers les génériques (CDC 2.5).
 
 - `generic_type` : de 0 à 4 (0 = princeps, 1 = générique, les autres valeurs sont à confirmer avec les fichiers réels).
+- Comme pour la composition, les membres d'un groupe présent dans l'import sont supprimés puis réinsérés (#32) ; le groupe lui-même n'est jamais supprimé.
 
 **`excipient`** et **`product_excipient`** : vides au début. Elles servent à gérer les intolérances aux excipients (CDC 2.5). La composition de la source ne les liste probablement pas : à vérifier.
 
@@ -208,7 +211,7 @@ Une spécialité peut donc avoir `authorization_status = 'withdrawn'` et `withdr
 | Liste fermée | `TEXT` + `CHECK` | statut d'import, nature, sévérité, type de générique |
 | Statut de la source | `TEXT` + `CHECK` | code normalisé, traduit à l'import depuis le libellé de la source |
 
-Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_at`, mis à jour par un trigger (`set_updated_at()`, défini une seule fois dans V001). Les noms de tables et de colonnes sont en anglais, en snake_case. Une clé étrangère n'a jamais `ON DELETE CASCADE` : l'import ne supprime rien.
+Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_at`, mis à jour par un trigger (`set_updated_at()`, défini une seule fois dans V001). Les noms de tables et de colonnes sont en anglais, en snake_case. Une clé étrangère n'a jamais `ON DELETE CASCADE` : l'import ne supprime rien, sauf les lignes de `product_substance` et de `generic_group_member`, remplacées à chaque import.
 
 ## Évolutions prévues
 
@@ -238,4 +241,4 @@ Autres :
 6. Format des nouveaux fichiers d'Info Médicament : l'import en dépendra.
 7. Sources à ajouter pour ces deux dates : la BDPM devient Info Médicament en janvier 2027, et le thésaurus de l'ANSM disparaît en juin 2027.
 
-Décidé : les colonnes de la source que l'application n'utilise pas aujourd'hui (`cip7`, `link_number`, `dispensing_fee_eur`, `sort_order`, etc.) sont conservées dans V001, leur impact est faible. L'import ne supprime jamais de ligne.
+Décidé : les colonnes de la source que l'application n'utilise pas aujourd'hui (`cip7`, `link_number`, `dispensing_fee_eur`, `sort_order`, etc.) sont conservées dans V001, leur impact est faible. L'import ne supprime jamais de ligne, sauf la composition et les membres des groupes génériques, remplacés à chaque import (#32).
