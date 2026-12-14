@@ -57,8 +57,8 @@ L'application ne vérifie pas l'âge minimal d'un médicament : aucune source ou
 |---|---|---|---|
 | `catalog` | Spécialités, présentations, substances, génériques, codes ATC, index de recherche | 17,1 Mo | 7,2 Mo |
 | `availability` | Disponibilité | 0,19 Mo | 15 ko |
-| `notice-common` | Rubriques 2 à 4 des traitements des MICI | 3,5 Mo | 0,78 Mo |
-| `notice-{lot}` | Rubriques 2 à 4 des autres spécialités, 512 lots | En cache jusqu'à la version suivante | 83 Ko (médiane) |
+| `notice-common` | Conservation de toutes les spécialités, rubriques 2 à 4 des traitements des MICI | 11 Mo | 2,8 Mo |
+| `notice-{lot}` | Rubriques 2 à 4 des autres spécialités, 512 lots | Seulement les groupes lus | 83 ko (médiane) |
 
 La disponibilité n'est pas publiée au même rythme que le reste de la BDPM : un fichier séparé évite de retélécharger tout le catalogue quand seule elle change.
 
@@ -93,16 +93,16 @@ Dans tous les cas, le texte n'est ni modifié ni résumé, et la source et la da
 
 ### Mise à jour
 
-- Chaque semaine, le serveur lit le manifeste du jeu ANSM (2 Ko). Il ne télécharge les notices (267 Mo) que si l'export a changé, et vérifie leur `sha256`.
+- Chaque semaine, le serveur lit le manifeste du jeu ANSM (2 ko). Il ne télécharge les notices (267 Mo) que si l'export a changé, et vérifie leur `sha256`.
 - Le jeu n'annonce pas de fréquence de mise à jour : il a été créé le 03/12/2026 et mis à jour une fois, le 08/12/2026. Si aucun nouvel export n'arrive pendant 2 mois, l'import prend toutes les notices sur la BDPM.
+- Les notices n'ont pas le rythme de la BDPM. `notice-common` et les lots ont donc leur propre version dans le manifeste, comme `availability` : une notice modifiée est publiée sans nouveau catalogue, et un nouveau catalogue ne fait pas retélécharger les notices. Les entrées du manifeste, l'`ETag` et les routes des lots sont précisés dans #53 à #56.
 
-### Conservation : dans le catalogue
+### Fichier commun : conservation et traitements des MICI
 
-La rubrique 5 de la notice (« Comment conserver ») est dans le fichier `catalog` : 644 caractères en moyenne, environ 2 Mo compressés en plus. Tout le monde télécharge le même fichier : le serveur ne sait pas quelle conservation est lue.
+Le fichier `notice-common` est téléchargé par tous : le serveur ne sait pas quelle notice y est lue. Il contient :
 
-### Traitements des MICI : dans un fichier commun
-
-L'application est faite pour les patients MICI : si les notices de leurs traitements étaient dans des lots, ces lots seraient presque toujours les vrais. Les rubriques 2 à 4 des 243 spécialités commercialisées qui traitent les MICI sont donc dans le fichier `notice-common`, téléchargé par tous : 0,78 Mo compressé. Le serveur ne sait pas laquelle est lue.
+- la rubrique 5 (« Comment conserver ») de toutes les spécialités : 644 caractères en moyenne, environ 2 Mo compressés ;
+- les rubriques 2 à 4 des 243 spécialités commercialisées qui traitent les MICI : 0,78 Mo compressé. L'application est faite pour les patients MICI : si ces notices étaient dans des lots, ces lots seraient presque toujours les vrais.
 
 Liste établie d'après le [guide ALD 24 de la HAS](https://www.has-sante.fr/upload/docs/application/pdf/2008-06/lap_crohn_web.pdf) et ses avis sur les biothérapies (par exemple [Stelara](https://www.has-sante.fr/jcms/p_3473772)), avec les codes de l'[index ATC de l'OMS](https://atcddd.fhi.no/atc_ddd_index/). Le code ATC n'est connu que pour 57 % des spécialités : la liste est faite par substance, et le code sert à la vérifier.
 
@@ -127,12 +127,12 @@ Les rubriques 2 à 4 font en moyenne 14 500 caractères par spécialité, 175 Mo
 
 | Lot compressé (mesuré le 14/12/2026) | Médiane | Maximum |
 |---|---|---|
-| Texte seul | 83 Ko | 149 Ko |
-| Avec paragraphes et listes | 104 Ko | 187 Ko |
+| Texte seul | 83 ko | 149 ko |
+| Avec paragraphes et listes | 104 ko | 187 ko |
 
 - Chaque téléphone répartit une seule fois les 512 lots en 128 groupes de 4, au hasard, à partir d'un secret qu'il garde. Ouvrir un médicament demande toujours le groupe entier de son lot : les 4 requêtes partent en parallèle, dans un ordre mélangé.
 - Les 4 lots d'un groupe donnent exactement la même requête : ouvrir des médicaments de plusieurs lots du même groupe ne fait ressortir aucun lot.
-- Les lots restent sur le téléphone jusqu'à la version suivante du catalogue.
+- Les lots restent sur le téléphone jusqu'à la version suivante des notices.
 - Le serveur voit un groupe de 4 lots, sans savoir lequel est lu, ni quelle spécialité de ce lot (environ 23 par lot).
 - Le lien « Lire la notice complète » reste en dernier recours (notice absente, lot indisponible), après l'avertissement : le site de l'ANSM ou de l'EMA saura quel médicament est consulté.
 
