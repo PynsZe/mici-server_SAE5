@@ -22,6 +22,7 @@ Ne pas journaliser les recherches ne suffirait pas : le patient n'aurait aucun m
 | La version du catalogue du téléphone (`If-None-Match`) | Un médicament du patient |
 | Le nom du fichier téléchargé | Un identifiant du téléphone ou de l'installation |
 | `User-Agent: MICI` | Le modèle ou la version du téléphone |
+| Les numéros des lots de notice demandés (le vrai parmi 3 leurres) | |
 
 Le serveur sait qu'une adresse IP utilise l'application, mais jamais quel médicament. Il ne conserve rien de ce qu'il reçoit. Le reverse proxy placé devant le serveur ne journalise pas les requêtes vers `/catalog`. L'écran « Confidentialité » de l'application reprend ce tableau.
 
@@ -56,6 +57,7 @@ L'application ne vérifie pas l'âge minimal d'un médicament : aucune source ou
 |---|---|---|---|
 | `catalog` | Spécialités, présentations, substances, génériques, codes ATC, index de recherche | 17,1 Mo | 7,2 Mo |
 | `availability` | Disponibilité | 0,19 Mo | 15 ko |
+| `notice-{lot}` | Rubriques 2 à 4 de la notice, 512 lots | En cache jusqu'à la version suivante | 83 Ko (médiane) |
 
 La disponibilité n'est pas publiée au même rythme que le reste de la BDPM : un fichier séparé évite de retélécharger tout le catalogue quand seule elle change.
 
@@ -73,6 +75,43 @@ Clés de `product_substance` et `availability`, vérifiées sur les fichiers du 
 `format` est la version du schéma. Le serveur l'écrit aussi dans `PRAGMA user_version` de chaque fichier : le téléphone refuse un fichier dont `user_version` n'est pas le format qu'il attend. Le format apparaît dans le chemin (`/catalog/v1/`) : un nouveau schéma est publié sous `/v2/`, à côté de `/v1/`, tant qu'une ancienne version de l'application en a besoin. `version` est la version du contenu, c'est-à-dire l'identifiant de l'import (`catalog_import`) qui a produit le fichier. Un import qui ne change rien ne crée pas de version.
 
 Le téléphone télécharge toujours le fichier complet, jamais une différence : un delta obligerait à calculer et appliquer des différences, avec un risque de catalogue incohérent si une étape échoue, pour un gain faible sur 7,2 Mo.
+
+## Notice : conservation, conseils et effets indésirables
+
+Décision du 14/12/2026 (#52). La fiche d'un médicament montre le texte de la notice tel quel, sans résumé de l'équipe (CDC 2.8), avec sa source et sa date.
+
+### Sources
+
+| Source | Utilisée pour | Conditions |
+|---|---|---|
+| [RCP et notices de médicaments en HTML — Info Médicament](https://www.data.gouv.fr/datasets/rcp-et-notices-de-medicaments-en-html-info-medicament) (ANSM) | Notices de 12 083 des 13 631 spécialités commercialisées, produits européens compris (export du 08/12/2026) | Licence non indiquée : réutilisation libre des informations publiées par une administration (CRPA, titre II du livre III), sans altération, avec la source et la date (analyse de l'équipe) |
+| Pages de la BDPM | Notices absentes du jeu ANSM | Licence ouverte |
+| Notice de l'EMA | Produits européens absents des deux | Reproduction autorisée, source citée |
+
+Dans tous les cas, le texte n'est ni modifié ni résumé, et la source et la date de mise à jour sont affichées. La date est celle de la notice ; si la source n'en donne pas, c'est celle de l'export.
+
+### Mise à jour
+
+- Chaque semaine, le serveur lit le manifeste du jeu ANSM (2 Ko). Il ne télécharge les notices (267 Mo) que si l'export a changé, et vérifie leur `sha256`.
+- Le jeu n'annonce pas de fréquence de mise à jour : il a été créé le 03/12/2026 et mis à jour une fois, le 08/12/2026. Si aucun nouvel export n'arrive pendant 2 mois, l'import prend toutes les notices sur la BDPM.
+
+### Conservation : dans le catalogue
+
+La rubrique 5 de la notice (« Comment conserver ») est dans le fichier `catalog` : 644 caractères en moyenne, environ 2 Mo compressés en plus. Tout le monde télécharge le même fichier : le serveur ne sait pas quelle conservation est lue.
+
+### Conseils et effets indésirables : par lots
+
+Les rubriques 2 à 4 font en moyenne 14 500 caractères par spécialité, 175 Mo en tout : trop pour le catalogue. Le serveur les publie en 512 lots. Le lot d'une spécialité est son CIS modulo 512 ; un lot contient environ 24 spécialités.
+
+| Lot compressé (mesuré le 14/12/2026) | Médiane | Maximum |
+|---|---|---|
+| Texte seul | 83 Ko | 149 Ko |
+| Avec paragraphes et listes | 104 Ko | 187 Ko |
+
+- Le téléphone demande le lot du médicament et 3 lots leurres. Un lot a toujours les mêmes leurres sur un téléphone : relire la même fiche ne réduit pas les possibilités.
+- Les lots restent sur le téléphone jusqu'à la version suivante du catalogue.
+- Le serveur voit 4 numéros de lot : une chance sur 4 de deviner le bon lot, puis environ 24 spécialités possibles dans ce lot.
+- Le lien « Lire la notice complète » reste en dernier recours (notice absente, lot indisponible), après l'avertissement : le site de l'ANSM ou de l'EMA saura quel médicament est consulté.
 
 ## Routes
 
