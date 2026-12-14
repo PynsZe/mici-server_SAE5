@@ -105,11 +105,11 @@ Les 112 produits européens absents du jeu ANSM n'ont pas de texte. Pour eux, la
 Le fichier `notice-common` est téléchargé par tous : le serveur ne sait pas quelle notice y est lue. Il contient :
 
 - la rubrique 5 (« Comment conserver ») de toutes les spécialités : 644 caractères en moyenne, environ 2 Mo compressés ;
-- les rubriques 2 à 4 des 243 spécialités commercialisées qui traitent les MICI : 0,78 Mo compressé. L'application est faite pour les patients MICI : si ces notices étaient dans des lots, ces lots seraient presque toujours les vrais.
+- les rubriques 2 à 4 des 247 spécialités commercialisées qui traitent les MICI et ont une notice : 243 du jeu ANSM et 4 lues sur la BDPM ; 0,78 Mo compressé, mesuré sur les 243. L'application est faite pour les patients MICI : si ces notices étaient dans des lots, ces lots seraient presque toujours les vrais.
 
 Liste établie d'après le [guide ALD 24 de la HAS](https://www.has-sante.fr/upload/docs/application/pdf/2008-06/lap_crohn_web.pdf) et ses avis sur les biothérapies (par exemple [Stelara](https://www.has-sante.fr/jcms/p_3473772)), avec les codes de l'[index ATC de l'OMS](https://atcddd.fhi.no/atc_ddd_index/). Le code ATC n'est connu que pour 57 % des spécialités : la liste est faite par substance, et le code sert à la vérifier.
 
-| Classe | Substances | Code ATC | Spécialités avec notice |
+| Classe | Substances | Code ATC | Spécialités avec notice dans le jeu ANSM |
 |---|---|---|---|
 | Aminosalicylés | mésalazine, sulfasalazine, olsalazine | A07EC | 22 |
 | Corticoïde à action locale | budésonide, voie orale ou rectale | A07EA06 | 9 |
