@@ -57,7 +57,8 @@ L'application ne vérifie pas l'âge minimal d'un médicament : aucune source ou
 |---|---|---|---|
 | `catalog` | Spécialités, présentations, substances, génériques, codes ATC, index de recherche | 17,1 Mo | 7,2 Mo |
 | `availability` | Disponibilité | 0,19 Mo | 15 ko |
-| `notice-{lot}` | Rubriques 2 à 4 de la notice, 512 lots | En cache jusqu'à la version suivante | 83 Ko (médiane) |
+| `notice-common` | Rubriques 2 à 4 des traitements des MICI | 3,5 Mo | 0,78 Mo |
+| `notice-{lot}` | Rubriques 2 à 4 des autres spécialités, 512 lots | En cache jusqu'à la version suivante | 83 Ko (médiane) |
 
 La disponibilité n'est pas publiée au même rythme que le reste de la BDPM : un fichier séparé évite de retélécharger tout le catalogue quand seule elle change.
 
@@ -99,9 +100,30 @@ Dans tous les cas, le texte n'est ni modifié ni résumé, et la source et la da
 
 La rubrique 5 de la notice (« Comment conserver ») est dans le fichier `catalog` : 644 caractères en moyenne, environ 2 Mo compressés en plus. Tout le monde télécharge le même fichier : le serveur ne sait pas quelle conservation est lue.
 
-### Conseils et effets indésirables : par lots
+### Traitements des MICI : dans un fichier commun
 
-Les rubriques 2 à 4 font en moyenne 14 500 caractères par spécialité, 175 Mo en tout : trop pour le catalogue. Le serveur les publie en 512 lots. Le lot d'une spécialité est son CIS modulo 512 ; un lot contient environ 24 spécialités.
+L'application est faite pour les patients MICI : si les notices de leurs traitements étaient dans des lots, ces lots seraient presque toujours les vrais. Les rubriques 2 à 4 des 243 spécialités commercialisées qui traitent les MICI sont donc dans le fichier `notice-common`, téléchargé par tous : 0,78 Mo compressé. Le serveur ne sait pas laquelle est lue.
+
+Liste établie d'après le [guide ALD 24 de la HAS](https://www.has-sante.fr/upload/docs/application/pdf/2008-06/lap_crohn_web.pdf) et ses avis sur les biothérapies (par exemple [Stelara](https://www.has-sante.fr/jcms/p_3473772)), avec les codes de l'[index ATC de l'OMS](https://atcddd.fhi.no/atc_ddd_index/). Le code ATC n'est connu que pour 57 % des spécialités : la liste est faite par substance, et le code sert à la vérifier.
+
+| Classe | Substances | Code ATC | Spécialités avec notice |
+|---|---|---|---|
+| Aminosalicylés | mésalazine, sulfasalazine, olsalazine | A07EC | 22 |
+| Corticoïde à action locale | budésonide, voie orale ou rectale | A07EA06 | 9 |
+| Anti-TNF | infliximab, adalimumab, golimumab | L04AB | 48 |
+| Anti-intégrine | védolizumab | L04AG05 | 3 |
+| Anti-interleukines | ustékinumab, risankizumab, guselkumab, mirikizumab | L04AC | 37 |
+| Inhibiteurs de JAK | tofacitinib, upadacitinib, filgotinib | L04AF | 8 |
+| Modulateurs S1P | ozanimod, étrasimod | L04AE | 1 |
+| Thiopurines | azathioprine, mercaptopurine | L04AX01, L01BB02 | 8 |
+| Autres immunosuppresseurs | méthotrexate, ciclosporine (hors collyre) | L04AX03, L01BA01, L04AD01 | 65 |
+| Corticoïdes | prednisone, prednisolone, méthylprednisolone par voie orale ; hydrocortisone, bétaméthasone par voie rectale | H02AB, A07EA | 42 |
+
+Les corticoïdes, le méthotrexate et la ciclosporine servent aussi pour d'autres maladies, mais les laisser dans les lots ferait ressortir les patients MICI qui les prennent.
+
+### Conseils et effets indésirables des autres médicaments : par lots
+
+Les rubriques 2 à 4 font en moyenne 14 500 caractères par spécialité, 175 Mo en tout : trop pour un fichier téléchargé par tous. Le serveur publie celles des 11 840 autres spécialités en 512 lots. Le lot d'une spécialité est son CIS modulo 512 ; un lot contient environ 23 spécialités.
 
 | Lot compressé (mesuré le 14/12/2026) | Médiane | Maximum |
 |---|---|---|
@@ -111,8 +133,15 @@ Les rubriques 2 à 4 font en moyenne 14 500 caractères par spécialité, 175 Mo
 - Chaque téléphone répartit une seule fois les 512 lots en 128 groupes de 4, au hasard, à partir d'un secret qu'il garde. Ouvrir un médicament demande toujours le groupe entier de son lot : les 4 requêtes partent en parallèle, dans un ordre mélangé.
 - Les 4 lots d'un groupe donnent exactement la même requête : ouvrir des médicaments de plusieurs lots du même groupe ne fait ressortir aucun lot.
 - Les lots restent sur le téléphone jusqu'à la version suivante du catalogue.
-- Le serveur voit un groupe de 4 lots, sans savoir lequel est lu, ni quelle spécialité de ce lot (environ 24 par lot).
+- Le serveur voit un groupe de 4 lots, sans savoir lequel est lu, ni quelle spécialité de ce lot (environ 23 par lot).
 - Le lien « Lire la notice complète » reste en dernier recours (notice absente, lot indisponible), après l'avertissement : le site de l'ANSM ou de l'EMA saura quel médicament est consulté.
+
+Risques restants, acceptés :
+
+- Une adresse IP qui utilise l'application est probablement celle d'un patient MICI : les lots n'y changent rien.
+- Un groupe couvre environ 92 spécialités, mais elles ne sont pas toutes aussi probables : un médicament souvent pris avec une MICI (fer, vitamine D, antidouleur) rend son lot plus probable que les trois autres. Cette probabilité n'est pas chiffrée.
+- La répartition en groupes est propre à chaque téléphone et ne change pas : deux demandes du même groupe viennent probablement du même téléphone, même depuis deux adresses IP. Le groupe ne dit toujours pas quel médicament est lu.
+- Une substance des MICI qui n'est pas dans la liste passe par les lots jusqu'à ce qu'on l'ajoute.
 
 ## Routes
 
