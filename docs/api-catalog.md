@@ -22,8 +22,9 @@ Ne pas journaliser les recherches ne suffirait pas : le patient n'aurait aucun m
 | La version du catalogue du téléphone (`If-None-Match`) | Un médicament du patient |
 | Le nom du fichier téléchargé | Un identifiant du téléphone ou de l'installation |
 | `User-Agent: MICI` | Le modèle ou la version du téléphone |
+| Les numéros des lots de notice demandés (toujours un groupe entier de 4, le même pour un téléphone) | |
 
-Le serveur sait qu'une adresse IP utilise l'application, mais jamais quel médicament. Il ne conserve rien de ce qu'il reçoit. Le reverse proxy placé devant le serveur ne journalise pas les requêtes vers `/catalog`. L'écran « Confidentialité » de l'application reprend ce tableau.
+Le serveur sait qu'une adresse IP utilise l'application, mais jamais quel médicament. Il ne conserve rien de ce qu'il reçoit. Le reverse proxy placé devant le serveur ne journalise pas les requêtes vers `/catalog`. Le téléphone n'envoie aucun identifiant, mais son groupe de lots de notice, toujours le même, permet de relier ses demandes entre elles, même depuis deux adresses IP : voir « Risques restants », dans « Notice ». L'écran « Confidentialité » de l'application reprend ce tableau.
 
 Le téléphone vérifie lui-même qu'un médicament du patient est toujours commercialisé, sans envoyer sa liste. Les liens vers le site de l'ANSM révèlent à l'ANSM la page consultée : l'application prévient avant de les ouvrir.
 
@@ -56,6 +57,8 @@ L'application ne vérifie pas l'âge minimal d'un médicament : aucune source ou
 |---|---|---|---|
 | `catalog` | Spécialités, présentations, substances, génériques, codes ATC, index de recherche | 17,1 Mo | 7,2 Mo |
 | `availability` | Disponibilité | 0,19 Mo | 15 ko |
+| `notice-common` | Conservation de toutes les spécialités, rubriques 2 à 4 des traitements des MICI | 11 Mo | 2,8 Mo |
+| `notice-{lot}` | Rubriques 2 à 4 des autres spécialités, 512 lots | Seulement les groupes lus | 90 ko (médiane estimée) |
 
 La disponibilité n'est pas publiée au même rythme que le reste de la BDPM : un fichier séparé évite de retélécharger tout le catalogue quand seule elle change.
 
@@ -73,6 +76,77 @@ Clés de `product_substance` et `availability`, vérifiées sur les fichiers du 
 `format` est la version du schéma. Le serveur l'écrit aussi dans `PRAGMA user_version` de chaque fichier : le téléphone refuse un fichier dont `user_version` n'est pas le format qu'il attend. Le format apparaît dans le chemin (`/catalog/v1/`) : un nouveau schéma est publié sous `/v2/`, à côté de `/v1/`, tant qu'une ancienne version de l'application en a besoin. `version` est la version du contenu, c'est-à-dire l'identifiant de l'import (`catalog_import`) qui a produit le fichier. Un import qui ne change rien ne crée pas de version.
 
 Le téléphone télécharge toujours le fichier complet, jamais une différence : un delta obligerait à calculer et appliquer des différences, avec un risque de catalogue incohérent si une étape échoue, pour un gain faible sur 7,2 Mo.
+
+## Notice : conservation, conseils et effets indésirables
+
+Décision du 14/12/2026 (#52). La fiche d'un médicament montre le texte de la notice tel quel, sans résumé de l'équipe (CDC 2.8), avec sa source et sa date.
+
+### Sources
+
+| Source | Utilisée pour | Conditions |
+|---|---|---|
+| [RCP et notices de médicaments en HTML — Info Médicament](https://www.data.gouv.fr/datasets/rcp-et-notices-de-medicaments-en-html-info-medicament) (ANSM) | Notices de 12 083 des 13 631 spécialités commercialisées, dont 2 014 des 2 126 produits européens (export du 08/12/2026) | Licence non indiquée : réutilisation libre des informations publiées par une administration (CRPA, titre II du livre III), sans altération, avec la source et la date (analyse de l'équipe) |
+| Pages de la BDPM | Notices des 1 436 autres spécialités absentes du jeu ANSM | Licence ouverte |
+
+Dans tous les cas, le texte n'est ni modifié ni résumé, et la source et la date de mise à jour sont affichées. La date est celle de la notice ; si la source n'en donne pas, c'est celle de l'export.
+
+Les 112 produits européens absents du jeu ANSM n'ont pas de texte. Pour eux, la BDPM ne donne que le lien vers l'information produit de l'EMA : un PDF qui réunit le RCP et la notice, dans toutes les langues. En extraire les rubriques sans altérer le texte serait trop fragile : la fiche montre le lien « Lire la notice complète », après l'avertissement.
+
+### Mise à jour
+
+- Chaque semaine, le serveur lit le manifeste du jeu ANSM (2 ko). Il ne télécharge les notices (267 Mo) que si l'export a changé, et vérifie leur `sha256`.
+- Le jeu n'annonce pas de fréquence de mise à jour : il a été créé le 03/12/2026 et mis à jour une fois, le 08/12/2026. Si aucun nouvel export n'arrive pendant 2 mois, l'import prend toutes les notices sur la BDPM.
+- La BDPM ne propose pas les notices en fichier : le secours lit les pages une par une, au plus une par seconde, une fois par mois (le rythme de la BDPM). Cela fait 1 436 pages aujourd'hui (environ 25 minutes), et 11 505 si tout passe sur la BDPM (environ 3 h 15). Dans ce dernier cas, les 2 126 produits européens n'ont plus que le lien vers l'EMA.
+- Les pages sont aujourd'hui à l'adresse `/medicament/{CIS}/extrait`, vers laquelle l'ancienne adresse `affichageDoc.php` redirige. Info Médicament doit remplacer la BDPM : si les adresses changent, l'import garde les notices déjà importées et le signale (#54).
+- Les notices n'ont pas le rythme de la BDPM. `notice-common` et les lots ont donc leur propre version dans le manifeste, comme `availability` : une notice modifiée est publiée sans nouveau catalogue, et un nouveau catalogue ne fait pas retélécharger les notices. Les entrées du manifeste, l'`ETag` et les routes des lots sont précisés dans #53 à #56.
+
+### Fichier commun : conservation et traitements des MICI
+
+Le fichier `notice-common` est téléchargé par tous : le serveur ne sait pas quelle notice y est lue. Il contient :
+
+- la rubrique 5 (« Comment conserver ») de toutes les spécialités : 644 caractères en moyenne, environ 2 Mo compressés ;
+- les rubriques 2 à 4 des 247 spécialités commercialisées qui traitent les MICI et ont une notice : 243 du jeu ANSM et 4 lues sur la BDPM ; 0,78 Mo compressé, mesuré sur les 243. L'application est faite pour les patients MICI : si ces notices étaient dans des lots, ces lots seraient presque toujours les vrais.
+
+Liste établie d'après le [guide ALD 24 de la HAS](https://www.has-sante.fr/upload/docs/application/pdf/2008-06/lap_crohn_web.pdf) et ses avis sur les biothérapies (par exemple [Stelara](https://www.has-sante.fr/jcms/p_3473772)), avec les codes de l'[index ATC de l'OMS](https://atcddd.fhi.no/atc_ddd_index/). Le code ATC n'est connu que pour 57 % des spécialités : la liste est faite par substance, et le code sert à la vérifier.
+
+| Classe | Substances | Code ATC | Spécialités avec notice dans le jeu ANSM |
+|---|---|---|---|
+| Aminosalicylés | mésalazine, sulfasalazine, olsalazine | A07EC | 22 |
+| Corticoïde à action locale | budésonide, voie orale ou rectale | A07EA06 | 9 |
+| Anti-TNF | infliximab, adalimumab, golimumab | L04AB | 48 |
+| Anti-intégrine | védolizumab | L04AG05 | 3 |
+| Anti-interleukines | ustékinumab, risankizumab, guselkumab, mirikizumab | L04AC | 37 |
+| Inhibiteurs de JAK | tofacitinib, upadacitinib, filgotinib | L04AF | 8 |
+| Modulateurs S1P | ozanimod, étrasimod | L04AE | 1 |
+| Thiopurines | azathioprine, mercaptopurine | L04AX01, L01BB02 | 8 |
+| Autres immunosuppresseurs | méthotrexate, ciclosporine (hors collyre) | L04AX03, L01BA01, L04AD01 | 65 |
+| Corticoïdes | prednisone, prednisolone, méthylprednisolone par voie orale ; hydrocortisone, bétaméthasone par voie rectale | H02AB, A07EA | 42 |
+
+Les corticoïdes, le méthotrexate et la ciclosporine servent aussi pour d'autres maladies, mais les laisser dans les lots ferait ressortir les patients MICI qui les prennent.
+
+### Conseils et effets indésirables des autres médicaments : par lots
+
+Les rubriques 2 à 4 font en moyenne 14 500 caractères par spécialité, 175 Mo en tout : trop pour un fichier téléchargé par tous. Le serveur publie celles des autres spécialités en 512 lots : 11 840 notices du jeu ANSM et 1 432 lues sur la BDPM, soit 13 272 (les 4 autres notices de la BDPM traitent les MICI et vont dans `notice-common`). Le lot d'une spécialité est son CIS modulo 512 ; un lot contient environ 26 spécialités.
+
+| Lot compressé (estimé le 14/12/2026) | Médiane | Maximum |
+|---|---|---|
+| Texte seul | 90 ko | 171 ko |
+| Avec paragraphes et listes | environ 25 % de plus | |
+
+Les notices de la BDPM ne sont pas encore lues : pour l'estimation, chacune est remplacée par une notice nationale du jeu ANSM tirée au hasard. Sans elles, la médiane mesurée est de 81 ko.
+
+- Chaque téléphone répartit une seule fois les 512 lots en 128 groupes de 4, au hasard, à partir d'un secret qu'il garde. Ouvrir un médicament demande toujours le groupe entier de son lot : les 4 requêtes partent en parallèle, dans un ordre mélangé.
+- Les 4 lots d'un groupe donnent exactement la même requête : ouvrir des médicaments de plusieurs lots du même groupe ne fait ressortir aucun lot.
+- Les lots restent sur le téléphone jusqu'à la version suivante des notices.
+- Le serveur voit un groupe de 4 lots, sans savoir lequel est lu, ni quelle spécialité de ce lot (environ 26 par lot).
+- Le lien « Lire la notice complète » reste en dernier recours (notice absente, lot indisponible), après l'avertissement : le site de l'ANSM ou de l'EMA saura quel médicament est consulté.
+
+Risques restants, acceptés :
+
+- Une adresse IP qui utilise l'application est probablement celle d'un patient MICI : les lots n'y changent rien.
+- Un groupe couvre environ 104 spécialités, mais elles ne sont pas toutes aussi probables : un médicament souvent pris avec une MICI (fer, vitamine D, antidouleur) rend son lot plus probable que les trois autres. Cette probabilité n'est pas chiffrée.
+- La répartition en groupes est propre à chaque téléphone et ne change pas : deux demandes du même groupe viennent probablement du même téléphone, même depuis deux adresses IP. Le groupe ne dit toujours pas quel médicament est lu.
+- Une substance des MICI qui n'est pas dans la liste passe par les lots jusqu'à ce qu'on l'ajoute.
 
 ## Routes
 
