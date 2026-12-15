@@ -55,7 +55,7 @@ L'application ne vérifie pas l'âge minimal d'un médicament : aucune source ou
 
 | Fichier | Contenu | Sur le téléphone | Téléchargé (gzip) |
 |---|---|---|---|
-| `catalog` | Spécialités, présentations, substances, génériques, codes ATC | 14,1 Mo, index compris | 1,35 Mo |
+| `catalog` | Spécialités, présentations, substances, génériques, codes ATC | 13,6 Mo, index compris | 1,26 Mo |
 | `availability` | Disponibilité | 0,19 Mo | 15 ko |
 | `notice-common` | Conservation de toutes les spécialités, rubriques 2 à 4 des traitements des MICI | 11 Mo | 2,8 Mo |
 | `notice-{lot}` | Rubriques 2 à 4 des autres spécialités, 512 lots | Seulement les groupes lus | 90 ko (médiane estimée) |
@@ -81,11 +81,11 @@ La BDPM ne donne pas le libellé des classes ATC : l'équipe tient ceux utiles �
 Ce qui n'est pas publié, et pourquoi :
 
 - le prix sans honoraires et les honoraires : l'application affiche le prix payé en pharmacie, honoraires compris ;
-- le dosage et sa référence : aucun écran ne les affiche, et le dosage seul coûterait 177 ko compressés. S'il faut l'afficher un jour, il sera ajouté au format ;
+- le dosage et sa référence : aucun écran ne les affiche, et le dosage seul coûterait 128 ko compressés. S'il faut l'afficher un jour, il sera ajouté au format ;
 - l'élément pharmaceutique et le numéro de liaison : ils ne servent qu'à la clé du serveur ;
 - le libellé et l'ordre des groupes génériques, le CIP7 et la date d'autorisation : aucun écran ne les affiche.
 
-Dans `catalog`, la clé de `product_substance` est (`cis_code`, `substance_code`, `nature`). Les lignes qui ne diffèrent que par les colonnes retirées sont fusionnées : sur la BDPM du 14/12/2026, 1 215 couples (spécialité, substance, nature) avaient plusieurs dosages, et n'ont plus qu'une ligne.
+Dans `catalog`, la clé de `product_substance` est (`cis_code`, `substance_code`, `nature`). Les lignes qui ne diffèrent que par les colonnes retirées sont fusionnées : sur la BDPM du 14/12/2026, 1 214 couples (spécialité, substance, nature) avaient plusieurs dosages, et n'ont plus qu'une ligne.
 
 Les présentations retirées (`withdrawn_at` renseigné) ne sont pas publiées. Les spécialités retirées le sont, avec leur `withdrawn_at`, pour l'alerte « médicament retiré » (QO-5). Une spécialité retirée peut donc n'avoir aucune présentation, ni prix : la fiche doit le prévoir.
 
@@ -101,7 +101,7 @@ Clés de `product_substance` sur le serveur et de `availability`, vérifiées su
 
 `format` est la version du schéma. Le serveur l'écrit aussi dans `PRAGMA user_version` de chaque fichier : le téléphone refuse un fichier dont `user_version` n'est pas le format qu'il attend. Le format apparaît dans le chemin (`/catalog/v1/`) : un nouveau schéma est publié sous `/v2/`, à côté de `/v1/`, tant qu'une ancienne version de l'application en a besoin. `version` est la version du contenu, c'est-à-dire l'identifiant de l'import (`catalog_import`) qui a produit le fichier. Un import qui ne change rien ne crée pas de version.
 
-Le téléphone télécharge toujours le fichier complet, jamais une différence : un delta obligerait à calculer et appliquer des différences, avec un risque de catalogue incohérent si une étape échoue, pour un gain faible sur 1,35 Mo.
+Le téléphone télécharge toujours le fichier complet, jamais une différence : un delta obligerait à calculer et appliquer des différences, avec un risque de catalogue incohérent si une étape échoue, pour un gain faible sur 1,26 Mo.
 
 ## Notice : conservation, conseils et effets indésirables
 
@@ -198,7 +198,7 @@ Le téléphone envoie `If-None-Match` avec l'`ETag` de sa dernière réponse, pa
       "version": 42,
       "sourceUpdatedOn": "2026-11-20",
       "path": "/catalog/v1/files/catalog-42.db.gz",
-      "sizeBytes": 1350000,
+      "sizeBytes": 1260000,
       "sha256": "…"
     },
     {
@@ -229,14 +229,18 @@ L'index `product_fts` est un index FTS5 avec le tokenizer `trigram` (`remove_dia
 
 Les substances sont indexées parce que beaucoup de patients connaissent la molécule plutôt que le nom commercial : « adalimumab » n'apparaît dans aucun nom de spécialité, mais trouve HUMIRA.
 
-Le téléphone construit aussi les index par CIS et par substance. Mesures sur la BDPM du 14/12/2026, avec les colonnes de « Fichiers publiés » :
+Le téléphone construit aussi les index secondaires : présentations et génériques par CIS, composition par substance. Mesures sur la BDPM du 14/12/2026 :
 
 | Index | Téléchargé (gzip) | Sur le téléphone |
 |---|---|---|
-| Publiés dans `catalog` | 6,18 Mo | 13,6 Mo |
-| Construits sur le téléphone | 1,35 Mo | 14,1 Mo |
+| Publiés dans `catalog` | 6,01 Mo | 13,0 Mo |
+| Construits sur le téléphone | 1,26 Mo | 13,6 Mo |
 
-L'index trigramme se compresse mal : le publier multiplierait le téléchargement par 4,6, pour la même place sur le téléphone. La construction prend 0,4 s sur un PC. Sur un téléphone Android 7, elle est estimée à 2 à 5 s, une fois par version.
+L'index trigramme se compresse mal : le publier multiplierait le téléchargement par 4,8. Sur le téléphone, le fichier est plus gros de 0,55 Mo, parce que le serveur passe un `VACUUM` sur ce qu'il publie, et que le téléphone n'en passe pas après la construction : le `VACUUM` peut demander jusqu'à deux fois la taille du fichier en place libre, pour 4 % de gain.
+
+La construction prend 0,3 s sur un PC. Sur un téléphone Android 7, elle prendrait 2 à 5 s : c'est une estimation au jugé, pour un PC 5 à 10 fois plus rapide. Elle se fait en arrière-plan, jamais sur le thread de l'interface, une fois par version.
+
+Méthode de mesure et script : voir #41.
 
 Le tokenizer `trigram` avec `remove_diacritics` demande SQLite 3.45 ou plus. Le SQLite d'Android 7 (`minSdk = 24`) est en 3.9. Le catalogue est donc ouvert avec SQLCipher, que l'application embarque déjà, et une passphrase vide : il n'est pas chiffré, puisque ses données sont publiques. Il reste dans un fichier séparé de `mici.db`.
 
@@ -248,8 +252,10 @@ Le catalogue n'est pas livré dans l'APK : l'application le télécharge au prem
 
 1. Au plus une fois par 24 heures, avec du réseau, l'application demande le manifeste.
 2. Elle télécharge chaque fichier dont la version est plus récente que la sienne.
-3. Elle vérifie la taille et le `sha256`, décompresse dans un fichier temporaire, vérifie `PRAGMA user_version` et `PRAGMA quick_check`, puis construit les index et `product_fts` dans ce fichier. Elle ferme ensuite la connexion SQLCipher au catalogue, remplace l'ancien fichier par un renommage, puis rouvre la connexion. Pendant ce temps, une recherche attend la réouverture. Au moindre échec, elle garde l'ancien catalogue.
+3. Elle vérifie la taille et le `sha256`, décompresse dans un fichier temporaire, vérifie `PRAGMA user_version` et `PRAGMA quick_check`, puis construit les index et `product_fts` dans ce fichier. Elle ferme ensuite la connexion SQLCipher au catalogue, remplace l'ancien fichier par un renommage, puis rouvre la connexion. Pendant ce temps, une recherche attend la réouverture. Au moindre échec, y compris par manque de place, elle supprime le fichier temporaire et garde l'ancien catalogue.
 4. Elle affiche la date de la source, par exemple « Catalogue mis à jour le 20/11/2026 ».
+
+Pendant la mise à jour, le téléphone garde à la fois l'ancien catalogue, le fichier téléchargé et le fichier temporaire : environ 28 Mo au pic.
 
 ## Génération sur le serveur
 
