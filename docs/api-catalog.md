@@ -229,6 +229,26 @@ L'index `product_fts` est un index FTS5 avec le tokenizer `trigram` (`remove_dia
 
 Les substances sont indexées parce que beaucoup de patients connaissent la molécule plutôt que le nom commercial : « adalimumab » n'apparaît dans aucun nom de spécialité, mais trouve HUMIRA.
 
+`product_fts` est sans contenu (`content=''`) : il garde l'index mais pas le texte, et son `rowid` est le CIS en entier. Ses colonnes sont vides à la lecture, et un `LIKE` sur elles ne trouve rien. La recherche relit donc le nom dans `medicinal_product`.
+
+À partir de 3 lettres, le texte tapé est passé à `MATCH` entre guillemets, par exemple `"praz"`, avec chaque guillemet tapé doublé. Il est alors cherché tel quel, même s'il contient `AND`, `OR`, `NOT` ou un caractère spécial de FTS5.
+
+```sql
+SELECT m.cis_code, m.name
+FROM product_fts f
+JOIN medicinal_product m ON m.cis_code = printf('%08d', f.rowid)
+WHERE product_fts MATCH ?
+ORDER BY m.name;
+```
+
+Pour 1 ou 2 lettres, la recherche porte sur le début du nom. Le texte tapé y est passé avec `%`, `_` et `\` précédés d'un `\`, pour qu'ils soient cherchés tels quels et non comme des jokers de `LIKE` :
+
+```sql
+SELECT cis_code, name FROM medicinal_product WHERE name LIKE ? || '%' ESCAPE '\' ORDER BY name;
+```
+
+Sur la BDPM du 14/12/2026, « praz » (335 résultats), « adalimumab » (46) et « humira » (5) donnent les mêmes résultats qu'avec un index qui garde le texte. Aucun nom ne commence par une lettre accentuée : le début de nom n'a pas besoin d'ignorer les accents.
+
 Le téléphone construit aussi les index secondaires : présentations et génériques par CIS, composition par substance. Mesures sur la BDPM du 14/12/2026 :
 
 | Index | Téléchargé (gzip) | Sur le téléphone |
