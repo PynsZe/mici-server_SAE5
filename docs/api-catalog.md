@@ -55,7 +55,7 @@ L'application ne vérifie pas l'âge minimal d'un médicament : aucune source ou
 
 | Fichier | Contenu | Sur le téléphone | Téléchargé (gzip) |
 |---|---|---|---|
-| `catalog` | Spécialités, présentations, substances, génériques, codes ATC, index de recherche | 17,1 Mo | 7,2 Mo |
+| `catalog` | Spécialités, présentations, substances, génériques, codes ATC | 14,1 Mo, index compris | 1,35 Mo |
 | `availability` | Disponibilité | 0,19 Mo | 15 ko |
 | `notice-common` | Conservation de toutes les spécialités, rubriques 2 à 4 des traitements des MICI | 11 Mo | 2,8 Mo |
 | `notice-{lot}` | Rubriques 2 à 4 des autres spécialités, 512 lots | Seulement les groupes lus | 90 ko (médiane estimée) |
@@ -95,7 +95,7 @@ Clés de `product_substance` sur le serveur et de `availability`, vérifiées su
 
 `format` est la version du schéma. Le serveur l'écrit aussi dans `PRAGMA user_version` de chaque fichier : le téléphone refuse un fichier dont `user_version` n'est pas le format qu'il attend. Le format apparaît dans le chemin (`/catalog/v1/`) : un nouveau schéma est publié sous `/v2/`, à côté de `/v1/`, tant qu'une ancienne version de l'application en a besoin. `version` est la version du contenu, c'est-à-dire l'identifiant de l'import (`catalog_import`) qui a produit le fichier. Un import qui ne change rien ne crée pas de version.
 
-Le téléphone télécharge toujours le fichier complet, jamais une différence : un delta obligerait à calculer et appliquer des différences, avec un risque de catalogue incohérent si une étape échoue, pour un gain faible sur 7,2 Mo.
+Le téléphone télécharge toujours le fichier complet, jamais une différence : un delta obligerait à calculer et appliquer des différences, avec un risque de catalogue incohérent si une étape échoue, pour un gain faible sur 1,35 Mo.
 
 ## Notice : conservation, conseils et effets indésirables
 
@@ -192,7 +192,7 @@ Le téléphone envoie `If-None-Match` avec l'`ETag` de sa dernière réponse, pa
       "version": 42,
       "sourceUpdatedOn": "2026-11-20",
       "path": "/catalog/v1/files/catalog-42.db.gz",
-      "sizeBytes": 7180000,
+      "sizeBytes": 1350000,
       "sha256": "…"
     },
     {
@@ -219,18 +219,22 @@ Chaque route est décrite avec `describe { }` (Ktor 3.6.0, module `routing-opena
 
 ## Recherche sur le téléphone
 
-L'index `product_fts` est un index FTS5 avec le tokenizer `trigram` (`remove_diacritics 1`), sur le nom des spécialités et de leurs substances. À partir de 3 lettres, il trouve un médicament par n'importe quelle partie du nom, sans tenir compte des accents ni de la casse. Pour 1 ou 2 lettres, l'application cherche par début de nom.
+L'index `product_fts` est un index FTS5 avec le tokenizer `trigram` (`remove_diacritics 1`), sur le nom des spécialités et de leurs substances. Le téléphone le construit lui-même : il n'est pas dans le fichier `catalog`. À partir de 3 lettres, il trouve un médicament par n'importe quelle partie du nom, sans tenir compte des accents ni de la casse. Pour 1 ou 2 lettres, l'application cherche par début de nom.
 
 Les substances sont indexées parce que beaucoup de patients connaissent la molécule plutôt que le nom commercial : « adalimumab » n'apparaît dans aucun nom de spécialité, mais trouve HUMIRA.
 
-Le tokenizer `trigram` avec `remove_diacritics` demande SQLite 3.45 ou plus, des deux côtés. Le SQLite d'Android 7 (`minSdk = 24`) est en 3.9. Le catalogue est donc ouvert avec SQLCipher, que l'application embarque déjà, et une passphrase vide : il n'est pas chiffré, puisque ses données sont publiques. Il reste dans un fichier séparé de `mici.db`.
+Le téléphone construit aussi les index par CIS et par substance. Mesures sur la BDPM du 14/12/2026, avec les colonnes de « Fichiers publiés » :
 
-| Côté | Bibliothèque | SQLite |
+| Index | Téléchargé (gzip) | Sur le téléphone |
 |---|---|---|
-| Serveur, génération | `org.xerial:sqlite-jdbc` 3.54.1.0 | 3.54.1 |
-| Téléphone, recherche | SQLCipher 4.20.0 (`net.zetetic:sqlcipher-android`) | 3.54.1 |
+| Publiés dans `catalog` | 6,18 Mo | 13,6 Mo |
+| Construits sur le téléphone | 1,35 Mo | 14,1 Mo |
 
-Les deux bibliothèques natives contiennent FTS5 et `remove_diacritics` (vérifié le 27/11/2026).
+L'index trigramme se compresse mal : le publier multiplierait le téléchargement par 4,6, pour la même place sur le téléphone. La construction prend 0,4 s sur un PC. Sur un téléphone Android 7, elle est estimée à 2 à 5 s, une fois par version.
+
+Le tokenizer `trigram` avec `remove_diacritics` demande SQLite 3.45 ou plus. Le SQLite d'Android 7 (`minSdk = 24`) est en 3.9. Le catalogue est donc ouvert avec SQLCipher, que l'application embarque déjà, et une passphrase vide : il n'est pas chiffré, puisque ses données sont publiques. Il reste dans un fichier séparé de `mici.db`.
+
+SQLCipher 4.20.0 (`net.zetetic:sqlcipher-android`) embarque SQLite 3.54.1, avec FTS5 et `remove_diacritics` (vérifié le 27/11/2026).
 
 ## Mise à jour sur le téléphone
 
@@ -238,12 +242,12 @@ Le catalogue n'est pas livré dans l'APK : l'application le télécharge au prem
 
 1. Au plus une fois par 24 heures, avec du réseau, l'application demande le manifeste.
 2. Elle télécharge chaque fichier dont la version est plus récente que la sienne.
-3. Elle vérifie la taille et le `sha256`, décompresse dans un fichier temporaire, vérifie `PRAGMA user_version` et `PRAGMA quick_check`. Elle ferme ensuite la connexion SQLCipher au catalogue, remplace l'ancien fichier par un renommage, puis rouvre la connexion. Pendant ce temps, une recherche attend la réouverture. Au moindre échec, elle garde l'ancien catalogue.
+3. Elle vérifie la taille et le `sha256`, décompresse dans un fichier temporaire, vérifie `PRAGMA user_version` et `PRAGMA quick_check`, puis construit les index et `product_fts` dans ce fichier. Elle ferme ensuite la connexion SQLCipher au catalogue, remplace l'ancien fichier par un renommage, puis rouvre la connexion. Pendant ce temps, une recherche attend la réouverture. Au moindre échec, elle garde l'ancien catalogue.
 4. Elle affiche la date de la source, par exemple « Catalogue mis à jour le 20/11/2026 ».
 
 ## Génération sur le serveur
 
-- Après chaque import réussi, le serveur génère les fichiers SQLite depuis PostgreSQL avec `org.xerial:sqlite-jdbc`, qui contient FTS5, puis calcule leur `sha256`.
+- Après chaque import réussi, le serveur génère les fichiers SQLite depuis PostgreSQL avec `org.xerial:sqlite-jdbc`, sans index de recherche, puis calcule leur `sha256`.
 - Les fichiers sont rangés dans le dossier `CATALOG_FILES_DIR`, hors de la base.
 - Le serveur ne journalise pas les deux routes.
 - Les fichiers de la BDPM n'ont pas tous le même encodage (vérifié le 27/11/2026). L'import lit chacun avec le sien, et sépare les colonnes aux tabulations.
