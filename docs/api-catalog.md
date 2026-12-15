@@ -150,7 +150,9 @@ Risques restants, acceptés :
 
 ## Routes
 
-Les routes sont publiques, sans authentification : elles ne servent que des fichiers publics et immuables, qui se mettent en cache. Risque accepté : sans limite par IP, un client peut télécharger les fichiers en boucle, car une limite obligerait le serveur à garder les adresses en mémoire. Aucune route ne reçoit de paramètre de requête, de cookie ou de corps.
+Les routes sont publiques, sans authentification : elles ne servent que des fichiers publics et immuables, qui se mettent en cache. Aucune route ne reçoit de paramètre de requête, de cookie ou de corps.
+
+Une limite par adresse IP est décidée (QO-1 du cahier des charges), à implémenter dans #58 : au-delà d'environ 60 requêtes par minute, le serveur répond `429` avec `Retry-After`. Le compteur reste en mémoire sur une fenêtre d'une minute et n'est jamais écrit (ni log, ni fichier, ni base). La limite est large, car plusieurs téléphones peuvent partager une IP (4G). Risque accepté : une attaque DDoS menée depuis plusieurs machines n'est pas arrêtée par cette limite, et reste à la charge de l'hébergeur.
 
 | Route | `operationId` | Réponses |
 |---|---|---|
