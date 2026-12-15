@@ -81,10 +81,13 @@ La BDPM ne donne pas le libellé des classes ATC : l'équipe tient ceux utiles �
 Ce qui n'est pas publié, et pourquoi :
 
 - le prix sans honoraires et les honoraires : l'application affiche le prix payé en pharmacie, honoraires compris ;
-- le dosage et sa référence : le dosage est déjà dans le nom de la spécialité (« HUMIRA 40 mg ») ;
-- l'élément pharmaceutique et le numéro de liaison : ils ne servent qu'à la clé du serveur. Sans eux, les lignes identiques de `product_substance` sont fusionnées ;
-- le libellé et l'ordre des groupes génériques, le CIP7 et la date d'autorisation : aucun écran ne les affiche ;
-- les présentations retirées (`withdrawn_at`).
+- le dosage et sa référence : aucun écran ne les affiche, et le dosage seul coûterait 177 ko compressés. S'il faut l'afficher un jour, il sera ajouté au format ;
+- l'élément pharmaceutique et le numéro de liaison : ils ne servent qu'à la clé du serveur ;
+- le libellé et l'ordre des groupes génériques, le CIP7 et la date d'autorisation : aucun écran ne les affiche.
+
+Dans `catalog`, la clé de `product_substance` est (`cis_code`, `substance_code`, `nature`). Les lignes qui ne diffèrent que par les colonnes retirées sont fusionnées : sur la BDPM du 14/12/2026, 1 215 couples (spécialité, substance, nature) avaient plusieurs dosages, et n'ont plus qu'une ligne.
+
+Les présentations retirées (`withdrawn_at` renseigné) ne sont pas publiées. Les spécialités retirées le sont, avec leur `withdrawn_at`, pour l'alerte « médicament retiré » (QO-5). Une spécialité retirée peut donc n'avoir aucune présentation, ni prix : la fiche doit le prévoir.
 
 Les conditions de délivrance seront ajoutées par #51. Tant qu'aucun fichier n'est publié (#41), le format 1 peut encore changer sans passer à `/v2/`.
 
