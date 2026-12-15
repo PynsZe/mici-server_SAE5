@@ -145,7 +145,7 @@ Le schéma complet est écrit dans la migration `src/main/resources/db/migration
 
 **`generic_group`** et **`generic_group_member`** : les groupes génériques, pour la redirection vers les génériques (CDC 2.5).
 
-- `generic_type` : de 0 à 4 (0 = princeps, 1 = générique, les autres valeurs sont à confirmer avec les fichiers réels).
+- `generic_type` : de 0 à 4 (0 = princeps, 1 = générique). Le 15/12/2026, les fichiers contiennent 0, 1, 2 et 4, jamais 3.
 - Comme pour la composition, les membres d'un groupe présent dans l'import sont supprimés puis réinsérés (#32) ; le groupe lui-même n'est jamais supprimé.
 
 **`excipient`** et **`product_excipient`** : vides au début. Elles servent à gérer les intolérances aux excipients (CDC 2.5). La composition de la source ne les liste probablement pas : à vérifier.
@@ -185,8 +185,22 @@ L'import traduit les libellés de la BDPM en codes. Un libellé absent de ces ta
 | Déclaration d'arrêt de commercialisation | `discontinued` |
 | Déclaration de suspension de commercialisation | `suspended` |
 | Reprise de commercialisation | `resumed` |
+| Arrêt de commercialisation (le médicament n'a plus d'autorisation) | `discontinued` |
 
-Les libellés exacts (accents, apostrophes, espaces) sont à vérifier sur les fichiers réels au spike.
+Le dernier libellé n'était pas prévu : 165 présentations le 15/12/2026, dont 164 d'une spécialité qui n'a plus d'autorisation active. Il est traduit par `discontinued`, sans nouveau code : la perte d'autorisation se lit déjà dans `authorization_status` de la spécialité. « Reprise de commercialisation » n'apparaît dans aucune ligne ce jour-là, mais reste reconnu.
+
+### Fichiers de la BDPM (spike du 15/12/2026)
+
+Les fichiers réels ont été lus en entier par le lecteur de l'import (`catalog.infrastructure.bdpm`), sans aucune ligne refusée : 15 884 spécialités, 20 950 présentations, 32 379 lignes de composition, 10 702 membres de groupes génériques.
+
+- Encodage : `CIS_CIP_bdpm.txt` est en UTF-8 avec des fins de ligne LF ; les trois autres sont en Windows-1252 (et non en Latin-1 : ils contiennent `’` et `–`) avec des fins de ligne CRLF. Le lecteur lit un fichier en UTF-8 s'il est valide, en Windows-1252 sinon.
+- Colonnes séparées par des tabulations, sans en-tête : 12 pour `CIS_bdpm.txt`, 13 pour `CIS_CIP_bdpm.txt`, 8 pour `CIS_COMPO_bdpm.txt`, 5 pour `CIS_GENER_bdpm.txt`. Un autre nombre fait échouer l'import. Plus de 2 400 champs ont des espaces au début ou à la fin : le lecteur les retire.
+- Taux de remboursement écrits `65%` ou `65 %`. Prix : 514 présentations ont une virgule pour les milliers (`1,466,29`) ; le plus cher vaut 66 596,25 €, ce qui tient dans `NUMERIC(10, 2)`.
+- Dosage et référence de dosage vides sur 2 853 lignes de composition : stockés à `NULL`.
+- Pour l'écriture en base (#32), trois écarts entre fichiers :
+  - 5 présentations ont un CIS absent de `CIS_bdpm.txt` ;
+  - 2 501 lignes de `CIS_GENER_bdpm.txt` (sur 10 702) ont un CIS absent de `CIS_bdpm.txt` ;
+  - 519 codes de substance ont plusieurs noms dans `CIS_COMPO_bdpm.txt` (par exemple `TRAMADOL (CHLORHYDRATE DE)` et `CHLORHYDRATE DE TRAMADOL`), alors que `substance` n'en garde qu'un.
 
 ### `withdrawn` et `withdrawn_at`
 
@@ -236,8 +250,8 @@ Prioritaires :
 
 Autres :
 
-4. Libellés réels des statuts dans les fichiers de la BDPM : à vérifier au spike pour confirmer la correspondance avec les codes. Un libellé nouveau fera échouer l'import.
-5. Valeurs de `generic_type` : 0 à 4 sont à confirmer.
+4. Résolu au spike du 15/12/2026 : les libellés réels sont ceux des tableaux de « Correspondance des statuts BDPM », plus un libellé d'arrêt de commercialisation traduit par `discontinued`. Un libellé nouveau fera échouer l'import.
+5. Résolu au spike du 15/12/2026 : `generic_type` vaut 0, 1, 2 ou 4 (aucun 3) ; le sens de 2 et 4 reste à documenter.
 6. Format des nouveaux fichiers d'Info Médicament : l'import en dépendra.
 7. Sources à ajouter pour ces deux dates : la BDPM devient Info Médicament en janvier 2027, et le thésaurus de l'ANSM disparaît en juin 2027.
 
