@@ -62,12 +62,32 @@ L'application ne vérifie pas l'âge minimal d'un médicament : aucune source ou
 
 La disponibilité n'est pas publiée au même rythme que le reste de la BDPM : un fichier séparé évite de retélécharger tout le catalogue quand seule elle change.
 
-Chaque fichier est une base SQLite compressée en gzip (`.db.gz`), décompressée avec `java.util.zip`. Une table `catalog_info` donne `name`, `format`, `version`, `source_updated_on` et `generated_at`. Les tables reprennent les colonnes de [data-model.md](data-model.md), sans `id` technique : les codes officiels (CIS, CIP13, code de substance) servent de clés.
+Chaque fichier est une base SQLite compressée en gzip (`.db.gz`), décompressée avec `java.util.zip`. Une table `catalog_info` donne `name`, `format`, `version`, `source_updated_on` et `generated_at`. Les codes officiels (CIS, CIP13, code de substance, code du groupe générique) servent de clés, sans `id` technique.
 
-- `catalog` : `medicinal_product`, `product_presentation`, `substance`, `product_substance`, `generic_group`, `generic_group_member`, `product_atc` et l'index `product_fts`.
-- `availability` : `availability`.
+`catalog` ne garde que les colonnes dont l'application se sert. Les autres restent dans la base du serveur ([data-model.md](data-model.md)).
 
-Clés de `product_substance` et `availability`, vérifiées sur les fichiers du 27/11/2026 :
+| Table | Colonnes | Utilisées pour |
+|---|---|---|
+| `medicinal_product` | `cis_code`, `name`, `pharmaceutical_form`, `administration_routes`, `authorization_status`, `marketing_status`, `withdrawn_at` | La recherche et la fiche ; « commercialisé en France » ; l'alerte « médicament retiré » (QO-5) |
+| `product_presentation` | `cip13`, `cis_code`, `label`, `marketing_status`, `reimbursement_rate_percent`, `price_with_fees_eur` | Le prix et le remboursement de chaque boîte (F-TRAIT-3) ; le lien avec `availability` |
+| `substance` | `substance_code`, `name` | La recherche par molécule ; les allergies (F-TRAIT-4) |
+| `product_substance` | `cis_code`, `substance_code`, `nature` | La substance de la fiche ; les allergies |
+| `generic_group_member` | `group_code`, `cis_code`, `generic_type` | La redirection vers les génériques (F-TRAIT-5) |
+| `product_atc` | `cis_code`, `atc_code` | La classe thérapeutique sous chaque résultat et sur la fiche (#50) |
+
+Ce qui n'est pas publié, et pourquoi :
+
+- le prix sans honoraires et les honoraires : l'application affiche le prix payé en pharmacie, honoraires compris ;
+- le dosage et sa référence : le dosage est déjà dans le nom de la spécialité (« HUMIRA 40 mg ») ;
+- l'élément pharmaceutique et le numéro de liaison : ils ne servent qu'à la clé du serveur. Sans eux, les lignes identiques de `product_substance` sont fusionnées ;
+- le libellé et l'ordre des groupes génériques, le CIP7 et la date d'autorisation : aucun écran ne les affiche ;
+- les présentations retirées (`withdrawn_at`).
+
+Les conditions de délivrance seront ajoutées par #51. Tant qu'aucun fichier n'est publié (#41), le format 1 peut encore changer sans passer à `/v2/`.
+
+`availability` contient la table `availability`.
+
+Clés de `product_substance` sur le serveur et de `availability`, vérifiées sur les fichiers du 27/11/2026 :
 
 - `product_substance` : (`cis_code`, `pharmaceutical_element`, `substance_code`, `link_number`). Le couple (CIS, code de substance) n'est pas unique : 1 527 couples reviennent plusieurs fois. Une même substance peut être dans plusieurs éléments pharmaceutiques d'une spécialité (granules et gouttes d'un médicament homéopathique), ou à deux dosages dans le même élément, avec deux numéros de liaison.
 - `availability` : `cip13` quand la ligne de la BDPM en donne un, sinon `cis_code` (`UNIQUE (cip13)` et `UNIQUE (cis_code) WHERE cip13 IS NULL`). Un `cip13` vide (`NULL`) veut dire que le statut vaut pour toutes les présentations du CIS : c'est le cas de 687 lignes sur 725. Aucun CIS n'a à la fois une ligne avec CIP13 et une ligne sans.
