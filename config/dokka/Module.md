@@ -34,6 +34,11 @@ Médicament) implements it without changing the import.
 Storage of the medicine catalog in PostgreSQL: the Exposed mapping of the tables created by the Flyway migrations. It
 never creates or changes the schema.
 
+# Package fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm
+
+Catalog source that reads the files of the BDPM: their columns, their encodings (UTF-8 or Windows-1252, depending on
+the file), the formats of their values and the translation of their status labels.
+
 # Package fr.univnantes.iut.info.mici.server.plugins
 
 Ktor configuration and composition root: the plugins, the database connection and its migrations, and the routing
