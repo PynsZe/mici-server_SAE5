@@ -73,7 +73,10 @@ Chaque fichier est une base SQLite compressée en gzip (`.db.gz`), décompressé
 | `substance` | `substance_code`, `name` | La recherche par molécule ; les allergies (F-TRAIT-4) |
 | `product_substance` | `cis_code`, `substance_code`, `nature` | La substance de la fiche ; les allergies |
 | `generic_group_member` | `group_code`, `cis_code`, `generic_type` | La redirection vers les génériques (F-TRAIT-5) |
-| `product_atc` | `cis_code`, `atc_code` | La classe thérapeutique sous chaque résultat et sur la fiche (#50) |
+| `product_atc` | `cis_code`, `atc_code` | Le code ATC de chaque spécialité, qui donne sa classe dans `atc_class` |
+| `atc_class` | `atc_prefix`, `label`, `is_biotherapy` | La classe sous chaque résultat et sur la fiche, et l'étiquette « Biothérapie » (#50) |
+
+La BDPM ne donne pas le libellé des classes ATC : l'équipe tient ceux utiles à MICI (#50). Le téléphone prend la ligne de `atc_class` dont `atc_prefix` est le plus long début du code ATC. Sans ligne, il n'affiche ni classe ni étiquette.
 
 Ce qui n'est pas publié, et pourquoi :
 
