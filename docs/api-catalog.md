@@ -18,13 +18,13 @@ Ne pas journaliser les recherches ne suffirait pas : le patient n'aurait aucun m
 
 | Le serveur reçoit | Le serveur ne reçoit jamais |
 |---|---|
-| L'adresse IP et l'heure de chaque requête | Un texte cherché |
+| L'adresse IP et l'heure de chaque requête (l'adresse IP reste en mémoire au plus une minute, pour la limite de requêtes, sans jamais être écrite) | Un texte cherché |
 | La version du catalogue du téléphone (`If-None-Match`) | Un médicament du patient |
 | Le nom du fichier téléchargé | Un identifiant du téléphone ou de l'installation |
 | `User-Agent: MICI` | Le modèle ou la version du téléphone |
 | Les numéros des lots de notice demandés (toujours un groupe entier de 4, le même pour un téléphone) | |
 
-Le serveur sait qu'une adresse IP utilise l'application, mais jamais quel médicament. Il ne conserve rien de ce qu'il reçoit. Le reverse proxy placé devant le serveur ne journalise pas les requêtes vers `/catalog`. Le téléphone n'envoie aucun identifiant, mais son groupe de lots de notice, toujours le même, permet de relier ses demandes entre elles, même depuis deux adresses IP : voir « Risques restants », dans « Notice ». L'écran « Confidentialité » de l'application reprend ce tableau.
+Le serveur sait qu'une adresse IP utilise l'application, mais jamais quel médicament. Il n'écrit rien de ce qu'il reçoit (ni log, ni fichier, ni base). Le reverse proxy placé devant le serveur ne journalise pas les requêtes vers `/catalog`. Le téléphone n'envoie aucun identifiant, mais son groupe de lots de notice, toujours le même, permet de relier ses demandes entre elles, même depuis deux adresses IP : voir « Risques restants », dans « Notice ». L'écran « Confidentialité » de l'application reprend ce tableau.
 
 Le téléphone vérifie lui-même qu'un médicament du patient est toujours commercialisé, sans envoyer sa liste. Les liens vers le site de l'ANSM révèlent à l'ANSM la page consultée : l'application prévient avant de les ouvrir.
 
@@ -165,7 +165,7 @@ Les notices de la BDPM ne sont pas encore lues : pour l'estimation, chacune est 
 - Les 4 lots d'un groupe donnent exactement la même requête : ouvrir des médicaments de plusieurs lots du même groupe ne fait ressortir aucun lot.
 - Les lots restent sur le téléphone jusqu'à la version suivante des notices.
 - Le serveur voit un groupe de 4 lots, sans savoir lequel est lu, ni quelle spécialité de ce lot (environ 26 par lot).
-- Le lien « Lire la notice complète » reste en dernier recours (notice absente, lot indisponible), après l'avertissement : le site de l'ANSM ou de l'EMA saura quel médicament est consulté.
+- Le lien « Lire la notice complète » reste en dernier recours (notice absente, lot indisponible, jamais sur un `429` : voir « Routes »), après l'avertissement : le site de l'ANSM ou de l'EMA saura quel médicament est consulté.
 
 Risques restants, acceptés :
 
@@ -176,12 +176,18 @@ Risques restants, acceptés :
 
 ## Routes
 
-Les routes sont publiques, sans authentification : elles ne servent que des fichiers publics et immuables, qui se mettent en cache. Risque accepté : sans limite par IP, un client peut télécharger les fichiers en boucle, car une limite obligerait le serveur à garder les adresses en mémoire. Aucune route ne reçoit de paramètre de requête, de cookie ou de corps.
+Les routes sont publiques, sans authentification : elles ne servent que des fichiers publics et immuables, qui se mettent en cache. Aucune route ne reçoit de paramètre de requête, de cookie ou de corps.
+
+Une limite par adresse IP est décidée (QO-1 du cahier des charges), à implémenter dans #58 : au-delà d'environ 60 requêtes par minute, le serveur répond `429` avec `Retry-After`. Le compteur reste en mémoire sur une fenêtre d'une minute et n'est jamais écrit (ni log, ni fichier, ni base). Risque accepté : une attaque DDoS menée depuis plusieurs machines n'est pas arrêtée par cette limite, et reste à la charge de l'hébergeur.
+
+Le chiffre de 60 est un point de départ : ouvrir une fiche demande un groupe de 4 lots, donc 4 requêtes, et en 4G l'opérateur peut mettre beaucoup de téléphones derrière la même adresse IP (CGNAT). Il sera ajusté après le déploiement : #58 le rend réglable.
+
+Sur un `429`, le téléphone attend le nombre de secondes de `Retry-After`, puis réessaie. Un `429` n'est jamais traité comme un lot indisponible : il n'ouvre jamais le lien « Lire la notice complète », car le site de l'ANSM apprendrait quel médicament est consulté.
 
 | Route | `operationId` | Réponses |
 |---|---|---|
-| `GET /catalog/v1/manifest` | `getCatalogManifest` | `200` ; `304` si le téléphone est à jour ; `503` si aucun fichier n'est encore généré |
-| `GET /catalog/v1/files/{fileName}` | `downloadCatalogFile` | `200` ; `404` si le nom n'est pas un fichier publié |
+| `GET /catalog/v1/manifest` | `getCatalogManifest` | `200` ; `304` si le téléphone est à jour ; `503` si aucun fichier n'est encore généré ; `429` au-delà de la limite par adresse IP (à partir de #58) |
+| `GET /catalog/v1/files/{fileName}` | `downloadCatalogFile` | `200` ; `404` si le nom n'est pas un fichier publié ; `429` au-delà de la limite par adresse IP (à partir de #58) |
 
 ### Manifeste
 
