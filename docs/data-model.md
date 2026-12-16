@@ -146,7 +146,7 @@ Le schéma complet est écrit dans la migration `src/main/resources/db/migration
 **`generic_group`** et **`generic_group_member`** : les groupes génériques, pour la redirection vers les génériques (CDC 2.5).
 
 - `generic_type` : de 0 à 4 (0 = princeps, 1 = générique). Le 15/12/2026, les fichiers contiennent 0, 1, 2 et 4, jamais 3.
-- Comme pour la composition, les membres d'un groupe présent dans l'import sont supprimés puis réinsérés (#32) ; le groupe lui-même n'est jamais supprimé.
+- Comme pour la composition, les appartenances des spécialités présentes dans l'import sont supprimées puis réinsérées (#32) ; le groupe lui-même n'est jamais supprimé. Une spécialité retirée garde ses groupes : on peut encore proposer ses génériques (QO-5).
 
 **`excipient`** et **`product_excipient`** : vides au début. Elles servent à gérer les intolérances aux excipients (CDC 2.5). La composition de la source ne les liste probablement pas : à vérifier.
 
@@ -197,10 +197,10 @@ Les fichiers réels ont été lus en entier par le lecteur de l'import (`catalog
 - Colonnes séparées par des tabulations, sans en-tête : 12 pour `CIS_bdpm.txt`, 13 pour `CIS_CIP_bdpm.txt`, 8 pour `CIS_COMPO_bdpm.txt`, 5 pour `CIS_GENER_bdpm.txt`. Un autre nombre fait échouer l'import. Plus de 2 400 champs ont des espaces au début ou à la fin : le lecteur les retire.
 - Taux de remboursement écrits `65%` ou `65 %`. Prix : 514 présentations ont une virgule pour les milliers (`1,466,29`) ; le plus cher vaut 66 596,25 €, ce qui tient dans `NUMERIC(10, 2)`.
 - Dosage et référence de dosage vides sur 2 853 lignes de composition : stockés à `NULL`.
-- Pour l'écriture en base (#32), trois écarts entre fichiers :
-  - 5 présentations ont un CIS absent de `CIS_bdpm.txt` ;
-  - 2 501 lignes de `CIS_GENER_bdpm.txt` (sur 10 702) ont un CIS absent de `CIS_bdpm.txt` ;
-  - 519 codes de substance ont plusieurs noms dans `CIS_COMPO_bdpm.txt` (par exemple `TRAMADOL (CHLORHYDRATE DE)` et `CHLORHYDRATE DE TRAMADOL`), alors que `substance` n'en garde qu'un.
+- Trois écarts entre fichiers, et ce qu'en fait l'import (#32) :
+  - 5 présentations ont un CIS absent de `CIS_bdpm.txt` : elles sont ignorées, et leur nombre est journalisé en `WARN`.
+  - 2 501 lignes de `CIS_GENER_bdpm.txt` (sur 10 702) ont un CIS absent de `CIS_bdpm.txt` : ces membres sont ignorés et journalisés en `WARN`. Les 1 700 groupes sont tous créés, y compris les 153 qui n'ont alors aucun membre : un groupe existe toujours pour son code, pour une future recherche groupe → spécialités.
+  - 519 codes de substance ont plusieurs noms dans `CIS_COMPO_bdpm.txt` (mots inversés comme `TRAMADOL (CHLORHYDRATE DE)` et `CHLORHYDRATE DE TRAMADOL`, variantes d'orthographe, précision de forme comme `METFORMINE BASE`), alors que `substance` n'en garde qu'un. L'import garde le nom le plus fréquent ; en cas d'égalité (85 codes), le nom sans parenthèses, puis le premier dans l'ordre des caractères. Deux imports de la même source donnent donc le même nom.
 
 ### `withdrawn` et `withdrawn_at`
 
