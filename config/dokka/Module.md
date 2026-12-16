@@ -31,8 +31,8 @@ Médicament) implements it without changing the import.
 
 # Package fr.univnantes.iut.info.mici.server.catalog.infrastructure
 
-Storage of the medicine catalog in PostgreSQL: the Exposed mapping of the tables created by the Flyway migrations. It
-never creates or changes the schema.
+Storage of the medicine catalog in PostgreSQL: the Exposed mapping of the tables created by the Flyway migrations, and
+the import that writes a source into them in one transaction. It never creates or changes the schema.
 
 # Package fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm
 
