@@ -41,8 +41,8 @@ the file), the formats of their values and the translation of their status label
 
 # Package fr.univnantes.iut.info.mici.server.plugins
 
-Ktor configuration and composition root: the plugins, the database connection and its migrations, and the routing
-where the slices are wired. Nothing depends on it.
+Ktor configuration and composition root: the plugins, the database connection and its migrations, the routing where
+the slices are wired, and the command that imports the catalog outside the server. Nothing depends on it.
 
 # Package fr.univnantes.iut.info.mici.server.shared.infrastructure
 

@@ -30,17 +30,28 @@ ktor {
     }
 }
 
-// ./gradlew run reads .env like scripts/runServer.sh, on every system; a variable already set in the shell wins
-tasks.named<JavaExec>("run") {
-    val dotEnv = layout.projectDirectory.file(".env").asFile
-    if (dotEnv.exists()) {
-        dotEnv
-            .readLines()
-            .map(String::trim)
-            .filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
-            .map { it.substringBefore('=').trim() to it.substringAfter('=').trim().removeSurrounding("\"") }
-            .filter { (name, _) -> System.getenv(name) == null }
-            .forEach { (name, value) -> environment(name, value) }
+// ./gradlew importCatalog --args="<folder of the BDPM files> <date of the BDPM, yyyy-MM-dd>"
+val importCatalog = tasks.register<JavaExec>("importCatalog") {
+    group = "application"
+    description = "Imports the BDPM files of a folder into the catalog of the database of .env"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "fr.univnantes.iut.info.mici.server.plugins.CatalogImportCommandKt"
+}
+
+// ./gradlew run and importCatalog read .env like scripts/runServer.sh, on every system; a variable already set in the
+// shell wins
+listOf(tasks.named<JavaExec>("run"), importCatalog).forEach { task ->
+    task.configure {
+        val dotEnv = layout.projectDirectory.file(".env").asFile
+        if (dotEnv.exists()) {
+            dotEnv
+                .readLines()
+                .map(String::trim)
+                .filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
+                .map { it.substringBefore('=').trim() to it.substringAfter('=').trim().removeSurrounding("\"") }
+                .filter { (name, _) -> System.getenv(name) == null }
+                .forEach { (name, value) -> environment(name, value) }
+        }
     }
 }
 
