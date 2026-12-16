@@ -55,19 +55,45 @@ L'application ne vérifie pas l'âge minimal d'un médicament : aucune source ou
 
 | Fichier | Contenu | Sur le téléphone | Téléchargé (gzip) |
 |---|---|---|---|
-| `catalog` | Spécialités, présentations, substances, génériques, codes ATC, index de recherche | 17,1 Mo | 7,2 Mo |
+| `catalog` | Spécialités, présentations, substances, génériques, codes ATC | 13,6 Mo, index compris | 1,26 Mo |
 | `availability` | Disponibilité | 0,19 Mo | 15 ko |
 | `notice-common` | Conservation de toutes les spécialités, rubriques 2 à 4 des traitements des MICI | 11 Mo | 2,8 Mo |
 | `notice-{lot}` | Rubriques 2 à 4 des autres spécialités, 512 lots | Seulement les groupes lus | 90 ko (médiane estimée) |
 
 La disponibilité n'est pas publiée au même rythme que le reste de la BDPM : un fichier séparé évite de retélécharger tout le catalogue quand seule elle change.
 
-Chaque fichier est une base SQLite compressée en gzip (`.db.gz`), décompressée avec `java.util.zip`. Une table `catalog_info` donne `name`, `format`, `version`, `source_updated_on` et `generated_at`. Les tables reprennent les colonnes de [data-model.md](data-model.md), sans `id` technique : les codes officiels (CIS, CIP13, code de substance) servent de clés.
+Chaque fichier est une base SQLite compressée en gzip (`.db.gz`), décompressée avec `java.util.zip`. Une table `catalog_info` donne `name`, `format`, `version`, `source_updated_on` et `generated_at`. Les codes officiels (CIS, CIP13, code de substance, code du groupe générique) servent de clés, sans `id` technique.
 
-- `catalog` : `medicinal_product`, `product_presentation`, `substance`, `product_substance`, `generic_group`, `generic_group_member`, `product_atc` et l'index `product_fts`.
-- `availability` : `availability`.
+`catalog` ne garde que les colonnes dont l'application se sert. Les autres restent dans la base du serveur ([data-model.md](data-model.md)).
 
-Clés de `product_substance` et `availability`, vérifiées sur les fichiers du 27/11/2026 :
+| Table | Colonnes | Utilisées pour |
+|---|---|---|
+| `medicinal_product` | `cis_code`, `name`, `pharmaceutical_form`, `administration_routes`, `authorization_status`, `marketing_status`, `withdrawn_at` | La recherche et la fiche ; « commercialisé en France » ; l'alerte « médicament retiré » (QO-5) |
+| `product_presentation` | `cip13`, `cis_code`, `label`, `marketing_status`, `reimbursement_rate_percent`, `price_with_fees_eur` | Le prix et le remboursement de chaque boîte (F-TRAIT-3) ; le lien avec `availability` |
+| `substance` | `substance_code`, `name` | La recherche par molécule ; les allergies (F-TRAIT-4) |
+| `product_substance` | `cis_code`, `substance_code`, `nature` | La substance de la fiche ; les allergies |
+| `generic_group_member` | `group_code`, `cis_code`, `generic_type` | La redirection vers les génériques (F-TRAIT-5) |
+| `product_atc` | `cis_code`, `atc_code` | Le code ATC de chaque spécialité, qui donne sa classe dans `atc_class` |
+| `atc_class` | `atc_prefix`, `label`, `is_biotherapy` | La classe sous chaque résultat et sur la fiche, et l'étiquette « Biothérapie » (#50) |
+
+La BDPM ne donne pas le libellé des classes ATC : l'équipe tient ceux utiles à MICI (#50). Le téléphone prend la ligne de `atc_class` dont `atc_prefix` est le plus long début du code ATC. Sans ligne, il n'affiche ni classe ni étiquette.
+
+Ce qui n'est pas publié, et pourquoi :
+
+- le prix sans honoraires et les honoraires : l'application affiche le prix payé en pharmacie, honoraires compris ;
+- le dosage et sa référence : aucun écran ne les affiche, et le dosage seul coûterait 128 ko compressés. S'il faut l'afficher un jour, il sera ajouté au format ;
+- l'élément pharmaceutique et le numéro de liaison : ils ne servent qu'à la clé du serveur ;
+- le libellé et l'ordre des groupes génériques, le CIP7 et la date d'autorisation : aucun écran ne les affiche.
+
+Dans `catalog`, la clé de `product_substance` est (`cis_code`, `substance_code`, `nature`). Les lignes qui ne diffèrent que par les colonnes retirées sont fusionnées : sur la BDPM du 14/12/2026, 1 214 couples (spécialité, substance, nature) avaient plusieurs dosages, et n'ont plus qu'une ligne.
+
+Les présentations retirées (`withdrawn_at` renseigné) ne sont pas publiées. Les spécialités retirées le sont, avec leur `withdrawn_at`, pour l'alerte « médicament retiré » (QO-5). Une spécialité retirée peut donc n'avoir aucune présentation, ni prix : la fiche doit le prévoir.
+
+Les conditions de délivrance seront ajoutées par #51. Tant qu'aucun fichier n'est publié (#41), le format 1 peut encore changer sans passer à `/v2/`.
+
+`availability` contient la table `availability`.
+
+Clés de `product_substance` sur le serveur et de `availability`, vérifiées sur les fichiers du 27/11/2026 :
 
 - `product_substance` : (`cis_code`, `pharmaceutical_element`, `substance_code`, `link_number`). Le couple (CIS, code de substance) n'est pas unique : 1 527 couples reviennent plusieurs fois. Une même substance peut être dans plusieurs éléments pharmaceutiques d'une spécialité (granules et gouttes d'un médicament homéopathique), ou à deux dosages dans le même élément, avec deux numéros de liaison.
 - `availability` : `cip13` quand la ligne de la BDPM en donne un, sinon `cis_code` (`UNIQUE (cip13)` et `UNIQUE (cis_code) WHERE cip13 IS NULL`). Un `cip13` vide (`NULL`) veut dire que le statut vaut pour toutes les présentations du CIS : c'est le cas de 687 lignes sur 725. Aucun CIS n'a à la fois une ligne avec CIP13 et une ligne sans.
@@ -75,7 +101,7 @@ Clés de `product_substance` et `availability`, vérifiées sur les fichiers du 
 
 `format` est la version du schéma. Le serveur l'écrit aussi dans `PRAGMA user_version` de chaque fichier : le téléphone refuse un fichier dont `user_version` n'est pas le format qu'il attend. Le format apparaît dans le chemin (`/catalog/v1/`) : un nouveau schéma est publié sous `/v2/`, à côté de `/v1/`, tant qu'une ancienne version de l'application en a besoin. `version` est la version du contenu, c'est-à-dire l'identifiant de l'import (`catalog_import`) qui a produit le fichier. Un import qui ne change rien ne crée pas de version.
 
-Le téléphone télécharge toujours le fichier complet, jamais une différence : un delta obligerait à calculer et appliquer des différences, avec un risque de catalogue incohérent si une étape échoue, pour un gain faible sur 7,2 Mo.
+Le téléphone télécharge toujours le fichier complet, jamais une différence : un delta obligerait à calculer et appliquer des différences, avec un risque de catalogue incohérent si une étape échoue, pour un gain faible sur 1,26 Mo.
 
 ## Notice : conservation, conseils et effets indésirables
 
@@ -172,7 +198,7 @@ Le téléphone envoie `If-None-Match` avec l'`ETag` de sa dernière réponse, pa
       "version": 42,
       "sourceUpdatedOn": "2026-11-20",
       "path": "/catalog/v1/files/catalog-42.db.gz",
-      "sizeBytes": 7180000,
+      "sizeBytes": 1260000,
       "sha256": "…"
     },
     {
@@ -199,18 +225,46 @@ Chaque route est décrite avec `describe { }` (Ktor 3.6.0, module `routing-opena
 
 ## Recherche sur le téléphone
 
-L'index `product_fts` est un index FTS5 avec le tokenizer `trigram` (`remove_diacritics 1`), sur le nom des spécialités et de leurs substances. À partir de 3 lettres, il trouve un médicament par n'importe quelle partie du nom, sans tenir compte des accents ni de la casse. Pour 1 ou 2 lettres, l'application cherche par début de nom.
+L'index `product_fts` est un index FTS5 avec le tokenizer `trigram` (`remove_diacritics 1`), sur le nom des spécialités et de leurs substances. Le téléphone le construit lui-même : il n'est pas dans le fichier `catalog`. À partir de 3 lettres, il trouve un médicament par n'importe quelle partie du nom, sans tenir compte des accents ni de la casse. Pour 1 ou 2 lettres, l'application cherche par début de nom.
 
 Les substances sont indexées parce que beaucoup de patients connaissent la molécule plutôt que le nom commercial : « adalimumab » n'apparaît dans aucun nom de spécialité, mais trouve HUMIRA.
 
-Le tokenizer `trigram` avec `remove_diacritics` demande SQLite 3.45 ou plus, des deux côtés. Le SQLite d'Android 7 (`minSdk = 24`) est en 3.9. Le catalogue est donc ouvert avec SQLCipher, que l'application embarque déjà, et une passphrase vide : il n'est pas chiffré, puisque ses données sont publiques. Il reste dans un fichier séparé de `mici.db`.
+`product_fts` est sans contenu (`content=''`) : il garde l'index mais pas le texte, et son `rowid` est le CIS en entier. Ses colonnes sont vides à la lecture, et un `LIKE` sur elles ne trouve rien. La recherche relit donc le nom dans `medicinal_product`.
 
-| Côté | Bibliothèque | SQLite |
+À partir de 3 lettres, le texte tapé est passé à `MATCH` entre guillemets, par exemple `"praz"`, avec chaque guillemet tapé doublé. Il est alors cherché tel quel, même s'il contient `AND`, `OR`, `NOT` ou un caractère spécial de FTS5.
+
+```sql
+SELECT m.cis_code, m.name
+FROM product_fts f
+JOIN medicinal_product m ON m.cis_code = printf('%08d', f.rowid)
+WHERE product_fts MATCH ?
+ORDER BY m.name;
+```
+
+Pour 1 ou 2 lettres, la recherche porte sur le début du nom. Le texte tapé y est passé avec `%`, `_` et `\` précédés d'un `\`, pour qu'ils soient cherchés tels quels et non comme des jokers de `LIKE` :
+
+```sql
+SELECT cis_code, name FROM medicinal_product WHERE name LIKE ? || '%' ESCAPE '\' ORDER BY name;
+```
+
+Sur la BDPM du 14/12/2026, « praz » (335 résultats), « adalimumab » (46) et « humira » (5) donnent les mêmes résultats qu'avec un index qui garde le texte. Aucun nom ne commence par une lettre accentuée : le début de nom n'a pas besoin d'ignorer les accents.
+
+Le téléphone construit aussi les index secondaires : présentations et génériques par CIS, composition par substance. Mesures sur la BDPM du 14/12/2026 :
+
+| Index | Téléchargé (gzip) | Sur le téléphone |
 |---|---|---|
-| Serveur, génération | `org.xerial:sqlite-jdbc` 3.54.1.0 | 3.54.1 |
-| Téléphone, recherche | SQLCipher 4.20.0 (`net.zetetic:sqlcipher-android`) | 3.54.1 |
+| Publiés dans `catalog` | 6,01 Mo | 13,0 Mo |
+| Construits sur le téléphone | 1,26 Mo | 13,6 Mo |
 
-Les deux bibliothèques natives contiennent FTS5 et `remove_diacritics` (vérifié le 27/11/2026).
+L'index trigramme se compresse mal : le publier multiplierait le téléchargement par 4,8. Sur le téléphone, le fichier est plus gros de 0,55 Mo, parce que le serveur passe un `VACUUM` sur ce qu'il publie, et que le téléphone n'en passe pas après la construction : le `VACUUM` peut demander jusqu'à deux fois la taille du fichier en place libre, pour 4 % de gain.
+
+La construction prend 0,3 s sur un PC. Sur un téléphone Android 7, elle prendrait 2 à 5 s : c'est une estimation au jugé, pour un PC 5 à 10 fois plus rapide. Elle se fait en arrière-plan, jamais sur le thread de l'interface, une fois par version.
+
+Méthode de mesure et script : voir #41.
+
+Le tokenizer `trigram` avec `remove_diacritics` demande SQLite 3.45 ou plus. Le SQLite d'Android 7 (`minSdk = 24`) est en 3.9. Le catalogue est donc ouvert avec SQLCipher, que l'application embarque déjà, et une passphrase vide : il n'est pas chiffré, puisque ses données sont publiques. Il reste dans un fichier séparé de `mici.db`.
+
+SQLCipher 4.20.0 (`net.zetetic:sqlcipher-android`) embarque SQLite 3.54.1, avec FTS5 et `remove_diacritics` (vérifié le 27/11/2026).
 
 ## Mise à jour sur le téléphone
 
@@ -218,12 +272,14 @@ Le catalogue n'est pas livré dans l'APK : l'application le télécharge au prem
 
 1. Au plus une fois par 24 heures, avec du réseau, l'application demande le manifeste.
 2. Elle télécharge chaque fichier dont la version est plus récente que la sienne.
-3. Elle vérifie la taille et le `sha256`, décompresse dans un fichier temporaire, vérifie `PRAGMA user_version` et `PRAGMA quick_check`. Elle ferme ensuite la connexion SQLCipher au catalogue, remplace l'ancien fichier par un renommage, puis rouvre la connexion. Pendant ce temps, une recherche attend la réouverture. Au moindre échec, elle garde l'ancien catalogue.
+3. Elle vérifie la taille et le `sha256`, décompresse dans un fichier temporaire, vérifie `PRAGMA user_version` et `PRAGMA quick_check`, puis construit les index et `product_fts` dans ce fichier. Elle ferme ensuite la connexion SQLCipher au catalogue, remplace l'ancien fichier par un renommage, puis rouvre la connexion. Pendant ce temps, une recherche attend la réouverture. Au moindre échec, y compris par manque de place, elle supprime le fichier temporaire et garde l'ancien catalogue.
 4. Elle affiche la date de la source, par exemple « Catalogue mis à jour le 20/11/2026 ».
+
+Pendant la mise à jour, le téléphone garde à la fois l'ancien catalogue, le fichier téléchargé et le fichier temporaire : environ 28 Mo au pic.
 
 ## Génération sur le serveur
 
-- Après chaque import réussi, le serveur génère les fichiers SQLite depuis PostgreSQL avec `org.xerial:sqlite-jdbc`, qui contient FTS5, puis calcule leur `sha256`.
+- Après chaque import réussi, le serveur génère les fichiers SQLite depuis PostgreSQL avec `org.xerial:sqlite-jdbc`, sans index de recherche, puis calcule leur `sha256`.
 - Les fichiers sont rangés dans le dossier `CATALOG_FILES_DIR`, hors de la base.
 - Le serveur ne journalise pas les deux routes.
 - Les fichiers de la BDPM n'ont pas tous le même encodage (vérifié le 27/11/2026). L'import lit chacun avec le sien, et sépare les colonnes aux tabulations.
