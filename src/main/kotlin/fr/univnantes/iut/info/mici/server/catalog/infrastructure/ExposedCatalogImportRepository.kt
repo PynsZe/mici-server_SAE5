@@ -47,7 +47,10 @@ class ExposedCatalogImportRepository(private val database: Database) : CatalogIm
 
     private suspend fun finish(importId: ImportId, status: String, sourceUpdatedOn: LocalDate?, errorMessage: String?) {
         val updated = database.query {
-            CatalogImportTable.update({ CatalogImportTable.id eq importId.value }) { row ->
+            CatalogImportTable.update({
+                CatalogImportTable.id eq importId.value
+            }) { row ->
+                // the first lambda is the WHERE and the second one is the SET
                 row[CatalogImportTable.status] = status
                 row[CatalogImportTable.sourceUpdatedOn] = sourceUpdatedOn
                 row[CatalogImportTable.errorMessage] = errorMessage

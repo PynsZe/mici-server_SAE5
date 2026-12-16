@@ -49,8 +49,8 @@ internal class CatalogWriter(private val importId: Long) {
 
     // The lock is released with the transaction: a second import fails at once instead of waiting for the first one
     private fun lockImports() {
-        val lock = CustomFunction("pg_try_advisory_xact_lock", BooleanColumnType(), longParam(IMPORT_LOCK_KEY))
-        val isAcquired = Table.Dual.select(lock).single()[lock]
+        val lock = CustomFunction(ADVISORY_LOCK, BooleanColumnType(), longParam(IMPORT_LOCK_KEY))
+        val isAcquired = Table.Dual.select(lock).single()[lock] // empty table to access lock ()
         check(isAcquired) { "Another catalog import is running" }
     }
 
@@ -198,6 +198,10 @@ internal class CatalogWriter(private val importId: Long) {
     }
 
     companion object {
+        // try -> instantly answer if the lock is obtained (true) or already taken (false).
+        // xact -> automatically free the lock once finished
+        const val ADVISORY_LOCK = "pg_try_advisory_xact_lock"
+
         // Key of the PostgreSQL advisory lock shared by every catalog import: "MICI" in ASCII
         const val IMPORT_LOCK_KEY = 0x4D494349L
 
