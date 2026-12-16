@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
+import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.SQLException
 import kotlin.time.Duration.Companion.seconds
@@ -25,7 +26,8 @@ object IntegrationDatabase {
     // Waited for once per test run: the result, success or failure, is kept for the following tests
     private val reachable: Result<Unit> by lazy { runCatching { awaitDatabase() } }
 
-    private val database: Database by lazy { connect() }
+    // Shared by the tests that need a Database, such as the repositories
+    val database: Database by lazy { connect() }
 
     // Set once the schema is migrated: truncateTables() then only empties the tables
     private var isMigrated = false
@@ -44,6 +46,9 @@ object IntegrationDatabase {
         .locations("classpath:db/migration")
         .cleanDisabled(false)
         .load()
+
+    // A plain JDBC connection, outside Exposed: for a test that holds a lock while the code under test runs
+    fun jdbcConnection(): Connection = DriverManager.getConnection(url, user, password)
 
     fun connect(): Database =
         Database.connect(url = url, driver = "org.postgresql.Driver", user = user, password = password)
