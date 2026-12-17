@@ -11,7 +11,7 @@ import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 /**
  * Exposed mapping of the catalog tables (DSL only).
  *
- * The schema is owned by Flyway (V001), so these objects declare no indexes,
+ * The schema is owned by the Flyway migrations, so these objects declare no indexes,
  * no constraints and no created_at/updated_at (handled by DEFAULT now() and a trigger).
  * Exposed never creates these tables (no SchemaUtils.create).
  */
@@ -24,6 +24,7 @@ internal object CatalogImportTable : Table("catalog_import") {
     val errorMessage = text("error_message").nullable()
     val startedAt = timestampWithTimeZone("started_at").databaseGenerated()
     val finishedAt = timestampWithTimeZone("finished_at").nullable()
+    val sourceFingerprint = text("source_fingerprint").nullable()
 
     override val primaryKey = PrimaryKey(id)
 }
