@@ -79,6 +79,7 @@ dependencies {
 
     // Ktor client, to download the BDPM
     implementation(ktorLibs.client.core)
+    implementation(ktorLibs.client.cio)
 
     // Logging
     implementation(libs.logback.classic)
