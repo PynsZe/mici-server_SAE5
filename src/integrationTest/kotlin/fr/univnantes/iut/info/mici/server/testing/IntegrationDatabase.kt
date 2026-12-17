@@ -36,6 +36,8 @@ object IntegrationDatabase {
         "postgres.url" to url,
         "postgres.user" to user,
         "postgres.password" to password,
+        // The tests never download the BDPM
+        "catalogRefresh.enabled" to "false",
     )
 
     // Clean is allowed only here, on the throwaway database of the tests
