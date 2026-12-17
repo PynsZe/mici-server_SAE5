@@ -8,7 +8,7 @@ Le serveur ne stocke que le catalogue public des médicaments (source initiale :
 
 Le serveur ne stocke aucune donnée de santé. QO-3 est décidée dans mici_server#29 : le téléphone télécharge le catalogue complet et fait toutes les recherches en local. Le serveur n'a pas de route de recherche (voir [api-catalog.md](api-catalog.md)).
 
-Le schéma est créé par la migration Flyway `V001__init_catalog.sql`. Les tables du catalogue sont remplies par un import depuis la source, jamais par le client. Une table de traçabilité (`catalog_import`) donne la date de mise à jour de la source, que l'application doit afficher.
+Le schéma est créé par la migration Flyway `V001__init_catalog.sql`, puis complété par les suivantes. Les tables du catalogue sont remplies par un import depuis la source, jamais par le client. Une table de traçabilité (`catalog_import`) donne la date de mise à jour de la source, que l'application doit afficher.
 
 ## Diagramme
 
@@ -21,6 +21,7 @@ erDiagram
         TEXT source "ex. bdpm"
         DATE source_updated_on "date de mise a jour de la source"
         TEXT status "running, succeeded ou failed"
+        TEXT source_fingerprint "SHA-256 des fichiers, optionnel"
     }
     MEDICINAL_PRODUCT {
         BIGSERIAL id PK
@@ -102,13 +103,14 @@ erDiagram
 
 ## Tables actuelles
 
-Le schéma complet est écrit dans la migration `src/main/resources/db/migration/V001__init_catalog.sql`, qui est la source de vérité. Ci-dessous, ce que chaque table représente et les choix qui ne se lisent pas dans le SQL.
+Le schéma complet est écrit dans les migrations de `src/main/resources/db/migration`, qui sont la source de vérité. Ci-dessous, ce que chaque table représente et les choix qui ne se lisent pas dans le SQL.
 
 **`catalog_import`** : une ligne par import du catalogue.
 
 - `source` : nom de la source (`bdpm`). `source_updated_on` : date de mise à jour publiée par la source. C'est la « date de dernière mise à jour du catalogue » à afficher (licence de réutilisation, QO-5).
 - Les fichiers de la BDPM ne contiennent pas cette date : elle est donnée en paramètre de l'import (#32). Une source qui la publie, comme Info Médicament, pourra la lire elle-même, sans changer l'import.
 - `status` : `running`, `succeeded` ou `failed`. Seuls les imports réussis comptent pour la date affichée.
+- `source_fingerprint` (migration `V002`) : empreinte SHA-256 des fichiers de la source, en hexadécimal minuscule. L'import automatique (#59) télécharge les fichiers, calcule leur empreinte et ne lance l'import que si elle diffère de celle du dernier import réussi. Ainsi, une source inchangée ne crée ni import ni nouvelle version des fichiers du téléphone. On compare le contenu plutôt que les dates, parce que les dates ne suffisent pas : le 17/12/2026, le bandeau de la BDPM indiquait le 30/11 alors que `CIS_CIP_bdpm.txt` (les prix) datait du 17/12, et les réponses de téléchargement n'ont ni `Last-Modified` ni `ETag`. La colonne vaut `NULL` pour les imports antérieurs à `V002`.
 
 **`medicinal_product`** : une spécialité, identifiée par son code CIS.
 
