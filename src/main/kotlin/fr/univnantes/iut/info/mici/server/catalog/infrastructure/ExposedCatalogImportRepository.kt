@@ -50,7 +50,6 @@ class ExposedCatalogImportRepository(private val database: Database) : CatalogIm
             CatalogImportTable.update({
                 CatalogImportTable.id eq importId.value
             }) { row ->
-                // the first lambda is the WHERE and the second one is the SET
                 row[CatalogImportTable.status] = status
                 row[CatalogImportTable.sourceUpdatedOn] = sourceUpdatedOn
                 row[CatalogImportTable.errorMessage] = errorMessage

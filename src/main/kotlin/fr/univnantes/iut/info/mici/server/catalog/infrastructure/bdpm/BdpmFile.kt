@@ -33,7 +33,7 @@ internal fun decodeBdpm(bytes: ByteArray): String = try {
 internal fun <T> readBdpmFile(path: Path, columns: EnumEntries<*>, mapper: (List<String>) -> T): Sequence<T> =
     sequence {
         decodeBdpm(Files.readAllBytes(path))
-            .lineSequence() // cute the lines and handle \n and \r\n
+            .lineSequence()
             .forEachIndexed { index, line ->
                 if (line.isNotBlank()) {
                     yield(
@@ -51,7 +51,7 @@ internal fun <T> readBdpmFile(path: Path, columns: EnumEntries<*>, mapper: (List
 
 private fun <T> mapLine(path: Path, lineNumber: Int, line: String, columnCount: Int, mapper: (List<String>) -> T): T {
     val where = "${path.fileName}, line $lineNumber"
-    val fields = line.split('\t').map(String::trim) // String::trim equals to { it.trim() }
+    val fields = line.split('\t').map(String::trim)
     check(fields.size == columnCount) { "$where: $columnCount fields expected, ${fields.size} found" }
     return try {
         mapper(fields)

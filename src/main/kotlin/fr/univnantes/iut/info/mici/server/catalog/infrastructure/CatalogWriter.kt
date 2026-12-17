@@ -50,7 +50,7 @@ internal class CatalogWriter(private val importId: Long) {
     // The lock is released with the transaction: a second import fails at once instead of waiting for the first one
     private fun lockImports() {
         val lock = CustomFunction(ADVISORY_LOCK, BooleanColumnType(), longParam(IMPORT_LOCK_KEY))
-        val isAcquired = Table.Dual.select(lock).single()[lock] // empty table to access lock ()
+        val isAcquired = Table.Dual.select(lock).single()[lock] // Dual: a SELECT without a table
         check(isAcquired) { "Another catalog import is running" }
     }
 

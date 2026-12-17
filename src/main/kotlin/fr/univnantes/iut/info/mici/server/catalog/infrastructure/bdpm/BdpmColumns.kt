@@ -57,6 +57,5 @@ internal enum class GenericGroupColumn {
     SORT_ORDER,
 }
 
-/** Field of [column] in a line already split by [readBdpmFile].
- Allows to use \[CLASS.NAME] instead of \[int] to be more readable on field */
+/** Field of [column] in a line already split by [readBdpmFile], read by column name rather than by index. */
 internal operator fun <C : Enum<C>> List<String>.get(column: C): String = this[column.ordinal]
