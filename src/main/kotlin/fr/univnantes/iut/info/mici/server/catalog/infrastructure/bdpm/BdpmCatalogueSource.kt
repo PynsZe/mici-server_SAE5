@@ -1,5 +1,6 @@
 package fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm
 
+import fr.univnantes.iut.info.mici.server.catalog.domain.AtcCode
 import fr.univnantes.iut.info.mici.server.catalog.domain.Cip13
 import fr.univnantes.iut.info.mici.server.catalog.domain.CisCode
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
@@ -7,6 +8,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceCompositio
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGroupMember
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProductAtc
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm.BdpmFormats.date
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm.BdpmFormats.integer
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm.BdpmFormats.optional
@@ -21,7 +23,8 @@ import java.time.LocalDate
  * Catalog read from the files of the BDPM (base de données publique des médicaments), downloaded beforehand into one
  * directory. Columns used are listed in docs/data-model.md; the others are ignored.
  *
- * @param directory directory that holds CIS_bdpm.txt, CIS_CIP_bdpm.txt, CIS_COMPO_bdpm.txt and CIS_GENER_bdpm.txt.
+ * @param directory directory that holds CIS_bdpm.txt, CIS_CIP_bdpm.txt, CIS_COMPO_bdpm.txt, CIS_GENER_bdpm.txt and
+ * CIS_MITM.txt.
  * @param updatedOn date of the files, shown on the BDPM site: the files themselves do not contain it.
  */
 class BdpmCatalogueSource(private val directory: Path, private val updatedOn: LocalDate?) : CatalogueSource {
@@ -94,10 +97,22 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
         },
     )
 
+    override fun productAtcCodes(): Sequence<SourceProductAtc> = readBdpmFile(
+        path = directory.resolve(PRODUCT_ATC_FILE),
+        columns = ProductAtcColumn.entries,
+        mapper = { field ->
+            SourceProductAtc(
+                cisCode = CisCode(field[ProductAtcColumn.CIS_CODE]),
+                atcCode = AtcCode(field[ProductAtcColumn.ATC_CODE]),
+            )
+        },
+    )
+
     private companion object {
         const val PRODUCTS_FILE = "CIS_bdpm.txt"
         const val PRESENTATIONS_FILE = "CIS_CIP_bdpm.txt"
         const val COMPOSITIONS_FILE = "CIS_COMPO_bdpm.txt"
         const val GENERIC_GROUPS_FILE = "CIS_GENER_bdpm.txt"
+        const val PRODUCT_ATC_FILE = "CIS_MITM.txt"
     }
 }

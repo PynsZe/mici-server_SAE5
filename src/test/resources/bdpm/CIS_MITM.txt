@@ -1,0 +1,2 @@
+60234100	L04AB04	HUMIRA 40 mg, solution injectable en seringue préremplie	ABBVIE DEUTSCHLAND GMBH & CO. KG	ABBVIE - RUNGIS	18/12/2024	http://base-donnees-publique.medicaments.gouv.fr/extrait.php?specid=60234100
+61000001	A07EC02	PENTASA 500 mg, comprimé	FERRING	FERRING SAS - GENTILLY	18/12/2024	http://base-donnees-publique.medicaments.gouv.fr/extrait.php?specid=61000001

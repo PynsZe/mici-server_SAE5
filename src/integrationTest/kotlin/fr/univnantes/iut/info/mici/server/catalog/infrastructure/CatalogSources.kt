@@ -11,6 +11,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceCompositio
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGroupMember
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProductAtc
 import java.time.LocalDate
 
 // Sources built in memory for the import tests: fictional medicines, valid by default.
@@ -20,6 +21,7 @@ internal class InMemoryCatalogueSource(
     private val presentations: List<SourcePresentation> = emptyList(),
     private val compositions: List<SourceComposition> = emptyList(),
     private val genericGroupMembers: List<SourceGenericGroupMember> = emptyList(),
+    private val productAtcCodes: List<SourceProductAtc> = emptyList(),
     private val updatedOn: LocalDate? = null,
 ) : CatalogueSource {
     override val name = "test"
@@ -33,6 +35,8 @@ internal class InMemoryCatalogueSource(
     override fun compositions() = compositions.asSequence()
 
     override fun genericGroupMembers() = genericGroupMembers.asSequence()
+
+    override fun productAtcCodes() = productAtcCodes.asSequence()
 }
 
 // A source whose last file is cut: reading it fails once the other files are stored

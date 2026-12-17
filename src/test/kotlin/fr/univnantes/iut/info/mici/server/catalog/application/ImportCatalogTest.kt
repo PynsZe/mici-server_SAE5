@@ -11,6 +11,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceCompositio
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGroupMember
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProductAtc
 import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 import kotlin.test.Test
@@ -154,5 +155,7 @@ class ImportCatalogTest {
         override fun compositions(): Sequence<SourceComposition> = emptySequence()
 
         override fun genericGroupMembers(): Sequence<SourceGenericGroupMember> = emptySequence()
+
+        override fun productAtcCodes(): Sequence<SourceProductAtc> = emptySequence()
     }
 }
