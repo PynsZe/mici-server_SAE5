@@ -4,6 +4,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.Cip13
 import fr.univnantes.iut.info.mici.server.catalog.domain.CisCode
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceComposition
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceFingerprint
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGroupMember
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
@@ -14,8 +15,11 @@ import fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm.BdpmFormat
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm.BdpmFormats.price
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm.BdpmFormats.rate
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm.BdpmFormats.routes
+import java.nio.file.Files
 import java.nio.file.Path
+import java.security.MessageDigest
 import java.time.LocalDate
+import java.util.HexFormat
 
 /**
  * Catalog read from the files of the BDPM (base de données publique des médicaments), downloaded beforehand into one
@@ -94,10 +98,25 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
         },
     )
 
+    // SHA-256 of the SHA-256 of each file, in a fixed order: a line moved from one file to another changes it too
+    override fun fingerprint(): SourceFingerprint {
+        val digest = MessageDigest.getInstance(SHA_256)
+        FILES.forEach { file ->
+            digest.update(
+                MessageDigest
+                    .getInstance(SHA_256)
+                    .digest(Files.readAllBytes(directory.resolve(file))),
+            )
+        }
+        return SourceFingerprint(HexFormat.of().formatHex(digest.digest()))
+    }
+
     private companion object {
+        const val SHA_256 = "SHA-256"
         const val PRODUCTS_FILE = "CIS_bdpm.txt"
         const val PRESENTATIONS_FILE = "CIS_CIP_bdpm.txt"
         const val COMPOSITIONS_FILE = "CIS_COMPO_bdpm.txt"
         const val GENERIC_GROUPS_FILE = "CIS_GENER_bdpm.txt"
+        val FILES = listOf(PRODUCTS_FILE, PRESENTATIONS_FILE, COMPOSITIONS_FILE, GENERIC_GROUPS_FILE)
     }
 }

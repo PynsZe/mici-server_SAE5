@@ -8,6 +8,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.ProductMarketingStatus
 import fr.univnantes.iut.info.mici.server.catalog.domain.SubstanceNature
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceComposition
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceFingerprint
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGroupMember
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
@@ -21,6 +22,7 @@ internal class InMemoryCatalogueSource(
     private val compositions: List<SourceComposition> = emptyList(),
     private val genericGroupMembers: List<SourceGenericGroupMember> = emptyList(),
     private val updatedOn: LocalDate? = null,
+    private val fingerprint: SourceFingerprint = SourceFingerprint("0".repeat(64)),
 ) : CatalogueSource {
     override val name = "test"
 
@@ -33,6 +35,8 @@ internal class InMemoryCatalogueSource(
     override fun compositions() = compositions.asSequence()
 
     override fun genericGroupMembers() = genericGroupMembers.asSequence()
+
+    override fun fingerprint() = fingerprint
 }
 
 // A source whose last file is cut: reading it fails once the other files are stored

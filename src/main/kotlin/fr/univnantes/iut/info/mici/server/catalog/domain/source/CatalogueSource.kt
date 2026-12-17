@@ -44,4 +44,11 @@ interface CatalogueSource {
      * @return every product of every generic group the source publishes.
      */
     fun genericGroupMembers(): Sequence<SourceGenericGroupMember>
+
+    /**
+     * Computes the fingerprint of what the source publishes, to tell whether it changed since the last import.
+     *
+     * @return the same fingerprint as long as the content of the source does not change.
+     */
+    fun fingerprint(): SourceFingerprint
 }

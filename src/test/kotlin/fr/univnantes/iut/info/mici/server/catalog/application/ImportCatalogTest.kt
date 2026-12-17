@@ -8,6 +8,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportId
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportSummary
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceComposition
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceFingerprint
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGroupMember
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
@@ -130,10 +131,12 @@ class ImportCatalogTest {
         override suspend fun activeProductCount(): Int = activeProducts
     }
 
-    /** Source named bdpm that publishes [productCount] products and nothing else. */
+    /** Source named bdpm with [productCount] products and nothing else, whose fingerprint is [FINGERPRINT]. */
     private class FakeSource(private val productCount: Int, private val updatedOn: LocalDate? = null) :
         CatalogueSource {
         override val name = "bdpm"
+
+        override fun fingerprint(): SourceFingerprint = FINGERPRINT
 
         override fun updatedOn(): LocalDate? = updatedOn
 
@@ -154,5 +157,9 @@ class ImportCatalogTest {
         override fun compositions(): Sequence<SourceComposition> = emptySequence()
 
         override fun genericGroupMembers(): Sequence<SourceGenericGroupMember> = emptySequence()
+    }
+
+    private companion object {
+        val FINGERPRINT = SourceFingerprint("0123456789abcdef".repeat(4))
     }
 }
