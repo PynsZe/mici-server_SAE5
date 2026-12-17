@@ -50,48 +50,50 @@ Les KDoc s'écrivent en anglais, courtes : elles disent ce que la classe garanti
 | Konsist, règle 30 | Chaque paquet a sa description dans `config/dokka/Module.md` |
 | La relecture | Ce que dit la KDoc : une garantie utile, pas le nom de la classe reformulé |
 
-Une fonction à corps expression écrit son type de retour (`fun random(): TreatmentId = ...`) : Konsist ne lit pas un type inféré, et refuserait alors un `@return`.
+Une fonction à corps expression écrit son type de retour (`fun isEmpty(): Boolean = ...`) : Konsist ne lit pas un type inféré, et refuserait alors un `@return`.
 
 Un exemple par couche :
 
 ```kotlin
 // domain : résumé, @property, @throws
 /**
- * Treatment of the demonstration slice; a valid instance always has a name.
+ * Official code of a medicinal product (code CIS), so that it cannot be mixed up with another code.
  *
- * @property id identifies the treatment.
- * @property name name of the treatment, never blank.
- * @throws IllegalArgumentException if [name] is blank.
+ * @property value the 8 digits of the code.
+ * @throws IllegalArgumentException if [value] is not made of 8 digits.
  */
-data class Treatment(val id: TreatmentId, val name: String)
+@JvmInline
+value class CisCode(val value: String)
 
 // application : @param, @return et @throws de invoke
 /**
- * Creates the treatment, then saves it.
+ * Records the import, checks that the source is not empty or truncated, stores it, then marks the import as
+ * succeeded with the date of the source. ...
  *
- * @param name name of the treatment, not blank.
- * @return the saved treatment, with its new id.
- * @throws IllegalArgumentException if [name] is blank; nothing is saved then.
+ * @param source source to import.
+ * @return what the import changed in the catalog.
+ * @throws IllegalStateException if the source has no medicinal product, or more than 10 % fewer than the stored
+ * catalog.
  */
-operator fun invoke(name: String): Treatment
+suspend operator fun invoke(source: CatalogueSource): ImportSummary
 
-// api : un @property par val, et une fonction de conversion complète
+// api : un @property par val
 /**
- * A treatment as the API returns it.
+ * One published catalog file, as the manifest lists it.
  *
- * @property id id of the treatment, as a UUID string.
- * @property name name of the treatment.
+ * @property path path to download the file from.
+ * @property version version of its content.
  */
 @Serializable
-data class TreatmentResponse(val id: String, val name: String)
+data class CatalogFileResponse(val path: String, val version: Long)
 
-// infrastructure : la classe seulement, ses override reprennent la KDoc de TreatmentRepository
+// infrastructure : la classe et ses paramètres, ses override reprennent la KDoc de CatalogImportRepository
 /**
- * [TreatmentRepository] in memory, safe to share between threads, which keeps the treatments in the order they were
- * saved and replaces the one with the same id. Temporary: replaced by an Exposed implementation once the database is
- * set up.
+ * Imports of the catalog stored in PostgreSQL, in the tables of V001.
+ *
+ * @param database database that holds the catalog.
  */
-class InMemoryTreatmentRepository : TreatmentRepository
+class ExposedCatalogImportRepository(private val database: Database) : CatalogImportRepository
 
 // shared : KDoc complète d'une fonction qui ne vient pas d'une interface
 /**
@@ -105,8 +107,8 @@ class InMemoryTreatmentRepository : TreatmentRepository
 suspend fun <T> Database.query(dispatcher: CoroutineDispatcher = Dispatchers.IO, block: JdbcTransaction.() -> T): T
 
 // plugins : une phrase
-/** Installs the validation of the request bodies; each slice adds its own rules here. */
-fun Application.configureRequestValidation()
+/** Installs the typed routes of Ktor Resources. */
+fun Application.configureResources()
 ```
 
 **Documentation HTML.** `./gradlew dokkaGenerate` la produit avec [Dokka](https://kotlinlang.org/docs/dokka-introduction.html) dans `build/dokka/html/` : ouvrir `build/dokka/html/index.html` dans un navigateur. Dans une merge request : « Voir les artefacts exposés » > **Documentation KDoc**, produite par le job `docs` et gardée une semaine.

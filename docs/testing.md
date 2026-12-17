@@ -17,33 +17,23 @@ docker compose up -d postgres-test
 
 ## Tester une route
 
-Les tests de route utilisent `testApplication` de Ktor. Ils installent les plugins dont les routes ont besoin (`configureSerialization`, `configureStatusPages`, `configureRequestValidation`), montent la tranche comme `plugins/Routing.kt`, et créent un client JSON. `treatment` n'étant pas branchée, `configureRequestValidation` ne la valide pas : son test installe lui-même sa validation.
+Les tests de route utilisent `testApplication` de Ktor. Ils installent les plugins dont les routes ont besoin (`configureSerialization`, `configureStatusPages`) et montent la tranche comme `plugins/Routing.kt`, avec un faux repository en mémoire écrit dans le test. Exemple pour la route du manifeste :
 
 ```kotlin
 testApplication {
     application {
         configureSerialization()
         configureStatusPages()
-        install(RequestValidation) { treatmentValidation() }
         routing {
-            val repository = InMemoryTreatmentRepository()
-            treatmentRoutes(
-                createTreatment = CreateTreatment(repository),
-                listTreatments = ListTreatments(repository),
-            )
+            catalogRoutes(getCatalogManifest = GetCatalogManifest(FakeCatalogFiles()))
         }
     }
-    createClient { install(ContentNegotiation) { json() } }.use { client ->
-        val response = client.post("/treatments") {
-            contentType(ContentType.Application.Json)
-            setBody(TreatmentRequest(name = "Pentasa"))
-        }
-        assertEquals(expected = HttpStatusCode.Created, actual = response.status)
-    }
+    val response = client.get("/catalog/v1/manifest")
+    assertEquals(expected = HttpStatusCode.OK, actual = response.status)
 }
 ```
 
-Voir `src/test/kotlin/fr/univnantes/iut/info/mici/server/treatment/api/TreatmentRoutesTest.kt`.
+Voir aussi `src/test/kotlin/fr/univnantes/iut/info/mici/server/ServerTest.kt`, qui teste `/_health` de la même façon.
 
 ## Tests de mutation
 
