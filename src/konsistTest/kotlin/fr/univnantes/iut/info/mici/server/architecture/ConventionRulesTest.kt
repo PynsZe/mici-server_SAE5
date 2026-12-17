@@ -66,7 +66,7 @@ class ConventionRulesTest {
                 additionalMessage = ruleMessage(
                     number = "15",
                     rule = "a class of $APPLICATION is one use case, with operator fun invoke as only public function",
-                    fix = "split the class into one use case per action, named after it (CreateTreatment), " +
+                    fix = "split the class into one use case per action, named after it (ImportCatalog), " +
                         "and make the other functions private",
                 ),
             ) { useCase ->
