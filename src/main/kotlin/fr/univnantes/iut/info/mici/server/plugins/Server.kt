@@ -9,7 +9,6 @@ fun Application.configureServer(database: AppDatabase) {
     configureSerialization()
     configureResources()
     configureStatusPages()
-    configureRequestValidation()
     configureRateLimiting()
     configureRouting(database)
     configureApiDocs()

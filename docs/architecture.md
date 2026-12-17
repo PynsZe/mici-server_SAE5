@@ -2,24 +2,22 @@
 
 ## Architecture
 
-Le code est découpé en **tranches verticales** : une tranche par fonctionnalité métier, qui contient tout ce dont la fonctionnalité a besoin, de la route HTTP au stockage. Dans chaque tranche, le code est rangé en quatre couches, selon les principes du DDD (Domain-Driven Design). La tranche `treatment` sert de modèle : c'est une démonstration, qui n'est pas branchée (voir plus bas).
+Le code est découpé en **tranches verticales** : une tranche par fonctionnalité métier, qui contient tout ce dont la fonctionnalité a besoin, de la route HTTP au stockage. Dans chaque tranche, le code est rangé en quatre couches, selon les principes du DDD (Domain-Driven Design). La tranche `catalog` sert de modèle.
 
 ```
 src/main/kotlin/fr/univnantes/iut/info/mici/server/
 ├── Application.kt                 point d'entrée : module de application.yaml, ouvre la base puis configure le serveur
 ├── plugins/                       configuration Ktor et racine de composition
 │   ├── Routing.kt                     crée repositories et cas d'usage, monte les routes des tranches
-│   ├── RequestValidation.kt           branche la validation des requêtes de chaque tranche
 │   ├── Server.kt                      liste des plugins et des tranches, partagée par la production et les tests
 │   ├── Database.kt                    AppDatabase : pool de connexions, migrations Flyway, vérification de /_health
 │   └── ApiDocs.kt, Serialization.kt, StatusPages.kt...
 ├── shared/                        code commun à plusieurs tranches, dans les mêmes couches
 │   └── infrastructure/Transactions.kt  database.query { }, seul point d'ouverture des transactions
-└── treatment/                     une tranche de démonstration, non branchée
-    ├── api/                           TreatmentRoutes.kt, TreatmentRequest.kt, TreatmentResponse.kt, TreatmentValidation.kt
-    ├── application/                   CreateTreatment.kt, ListTreatments.kt
-    ├── domain/                        Treatment.kt, TreatmentId.kt, TreatmentRepository.kt
-    └── infrastructure/                InMemoryTreatmentRepository.kt
+└── catalog/                       le référentiel des médicaments, importé depuis la BDPM
+    ├── application/                   ImportCatalog.kt
+    ├── domain/                        CisCode.kt, Cip13.kt..., ingestion/ (CatalogImportRepository.kt...), source/ (CatalogueSource.kt...)
+    └── infrastructure/                CatalogTables.kt, ExposedCatalogImportRepository.kt..., bdpm/ (lecture des fichiers de la BDPM)
 ```
 
 Sens des dépendances, à l'intérieur d'une tranche comme entre tranches :
@@ -34,16 +32,14 @@ api ──> application ──> domain <── infrastructure
 
 | Couche | Contenu | Dépend de |
 |---|---|---|
-| `api` | Routes Ktor (`Route.xxxRoutes(...)`), classes `@Serializable` `XxxRequest` et `XxxResponse`, conversion vers et depuis le domaine, validation des requêtes | `application`, `domain` |
-| `application` | Cas d'usage : une classe par action, nommée par l'action (`CreateTreatment`), avec une seule fonction publique `operator fun invoke` | `domain` |
+| `api` | Routes Ktor (`Route.xxxRoutes(...)`), classes `@Serializable` `XxxRequest` et `XxxResponse`, conversion vers et depuis le domaine | `application`, `domain` |
+| `application` | Cas d'usage : une classe par action, nommée par l'action (`ImportCatalog`), avec une seule fonction publique `operator fun invoke` | `domain` |
 | `domain` | Entités, objets valeur, identifiants en `value class`, interfaces `XxxRepository`, en Kotlin pur (ni Ktor, ni Exposed, ni sérialisation) | rien |
 | `infrastructure` | Implémentations des `XxxRepository` (base de données, services externes) | `domain` |
 
 Hors tranches, il n'y a que le point d'entrée (`Application.kt`) et le dossier `plugins/`.
 
-**Le dossier `plugins/`** contient les réglages de Ktor : sérialisation JSON, gestion des erreurs, validation des requêtes, documentation de l'API, routage. Ce code ne correspond à aucune fonctionnalité métier, donc il n'a pas sa place dans une tranche : c'est pourquoi les règles des tranches et des couches ne s'appliquent pas à lui. C'est aussi lui qui assemble l'application : `plugins/Routing.kt` crée, pour chaque tranche, son repository et ses cas d'usage, puis branche ses routes. Ajouter une tranche, c'est donc écrire la tranche, puis ajouter son bloc de quelques lignes dans `Routing.kt` (voir [Ajouter une tranche](#ajouter-une-tranche)). Dans l'autre sens, aucune tranche n'importe `plugins/` (règle 16).
-
-**La tranche `treatment` est une démonstration de l'architecture.** `plugins/Routing.kt` et `plugins/RequestValidation.kt` ne la branchent pas : `/treatments` répond 404 et le serveur ne garde aucun traitement. Seuls ses tests la montent. Elle ne doit jamais être branchée, ni sur le routage ni sur la base : le serveur ne reçoit aucune donnée de santé (CDC, « Objectifs exclus »). Elle sera remplacée par la tranche `catalog` dans le premier ticket de code du catalogue (voir mici_server#29).
+**Le dossier `plugins/`** contient les réglages de Ktor : sérialisation JSON, gestion des erreurs, documentation de l'API, routage. Ce code ne correspond à aucune fonctionnalité métier, donc il n'a pas sa place dans une tranche : c'est pourquoi les règles des tranches et des couches ne s'appliquent pas à lui. C'est aussi lui qui assemble l'application : `plugins/Routing.kt` crée, pour chaque tranche, son repository et ses cas d'usage, puis branche ses routes. Ajouter une tranche, c'est donc écrire la tranche, puis ajouter son bloc de quelques lignes dans `Routing.kt` (voir [Ajouter une tranche](#ajouter-une-tranche)). Dans l'autre sens, aucune tranche n'importe `plugins/` (règle 16).
 
 ### Règles vérifiées
 
@@ -122,7 +118,7 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/server
                additionalMessage = ruleMessage(
                    number = "33",
                    rule = "a class of $APPLICATION is not named XxxService",
-                   fix = "name the use case after its action, for example CreateTreatment",
+                   fix = "name the use case after its action, for example ImportCatalog",
                ),
            ) { it.name.endsWith("Service") }
    }
@@ -135,28 +131,26 @@ Les règles sont dans `src/konsistTest/kotlin/fr/univnantes/iut/info/mici/server
 
 ### Ajouter une tranche
 
-Exemple pour une tranche `catalog` (le référentiel des médicaments), sur le modèle de `treatment`. Le serveur ne stocke aucune donnée patient : une tranche serveur ne porte que des données publiques.
+Exemple pour une tranche `drug` (la fiche d'un médicament), sur le modèle de `catalog`. Le serveur ne stocke aucune donnée patient : une tranche serveur ne porte que des données publiques.
 
-1. Créer les packages `catalog/api`, `catalog/application`, `catalog/domain` et `catalog/infrastructure`, ainsi que les mêmes packages dans `src/test/kotlin`.
+1. Créer les packages `drug/api`, `drug/application`, `drug/domain` et `drug/infrastructure`, ainsi que les mêmes packages dans `src/test/kotlin`.
 2. **domain** : l'entité (`Drug`, en `data class` avec des `val`), son identifiant (`@JvmInline value class DrugId(val value: String)`, le code CIS de la BDPM) et l'interface `DrugRepository`, avec des fonctions `suspend` (l'implémentation passe par `database.query`). Les invariants sont vérifiés dans le bloc `init` de l'entité (`require(...)`).
 3. **infrastructure** :
    - la migration qui crée la table, `src/main/resources/db/migration/V<n>__create_drug.sql` (voir [Ajouter une migration](database.md#ajouter-une-migration)) ;
-   - la table Exposed, `object DrugTable : Table("drug")`, dans `catalog/infrastructure` ;
+   - la table Exposed, `object DrugTable : Table("drug")`, dans `drug/infrastructure` ;
    - `ExposedDrugRepository(database: Database) : DrugRepository`, dans le même package : il reçoit le `Database` d'Exposed et écrit ses requêtes avec le DSL d'Exposed dans `database.query { ... }` ;
    - ses tests dans `src/integrationTest`, sur le même package.
 4. **application** : une classe par action (`ListDrugs`, `FindDrug`), qui reçoit le repository dans son constructeur et expose une seule fonction publique, `operator fun invoke(...)`.
 5. **api** :
    - `DrugResponse` (`@Serializable`), et la conversion `fun Drug.toResponse()` ;
-   - si une route reçoit un corps : `XxxRequest` (`@Serializable`) et `fun RequestValidationConfig.catalogValidation()`, qui refuse les requêtes invalides (réponse 400) ;
-   - `fun Route.catalogRoutes(listDrugs: ListDrugs, findDrug: FindDrug)`.
-6. **Documenter les routes** : au-dessus de chaque route, un résumé, `OperationId:` (le nom du cas d'usage), `Tag: catalog` et une ligne `Response:` par code d'erreur (voir [Documenter une route](api-docs.md#documenter-une-route)).
+   - `fun Route.drugRoutes(listDrugs: ListDrugs, findDrug: FindDrug)`.
+6. **Documenter les routes** : au-dessus de chaque route, un résumé, `OperationId:` (le nom du cas d'usage), `Tag: drug` et une ligne `Response:` par code d'erreur (voir [Documenter une route](api-docs.md#documenter-une-route)).
 7. **Branchement** :
-   - si la tranche valide des requêtes, dans `plugins/RequestValidation.kt`, appeler `catalogValidation()` ;
    - dans `plugins/Routing.kt`, après la route `/_health`, ajouter le bloc de la tranche. `configureRouting(database)` reçoit un `AppDatabase`, le repository seulement `database.exposed` :
 
      ```kotlin
      val drugRepository = ExposedDrugRepository(database.exposed)
-     catalogRoutes(
+     drugRoutes(
          listDrugs = ListDrugs(drugRepository),
          findDrug = FindDrug(drugRepository),
      )
@@ -166,11 +160,11 @@ Exemple pour une tranche `catalog` (le référentiel des médicaments), sur le m
    - une classe `XxxTest` par classe du domaine (règle 12), sans Ktor ;
    - un test par cas d'usage, sans Ktor ni base, avec un faux repository en mémoire écrit dans le test ;
    - un test du repository dans `src/integrationTest`, sur la base `postgres-test` ;
-   - un test des routes, sur le modèle de `TreatmentRoutesTest`.
+   - un test des routes (voir [Tester une route](testing.md#tester-une-route)).
 
    La documentation des routes est vérifiée par `ApiDocsTest`, sans test à ajouter.
 9. Lancer `./gradlew kotlinLint test`, puis `./gradlew integrationTest` avec `docker compose up -d postgres-test`.
 
 ### Ajouter un cas d'usage
 
-Dans `application/` de la tranche, créer une classe nommée par l'action (`DeleteTreatment`). Elle reçoit le repository dans son constructeur et n'a qu'une fonction publique, `operator fun invoke(...)` ; les autres fonctions sont privées. Si le cas d'usage a besoin d'une nouvelle opération de stockage, l'ajouter à l'interface `XxxRepository` du domaine, puis à son implémentation. Le créer dans le bloc de la tranche dans `plugins/Routing.kt`, le passer à la fonction de routes, puis l'appeler depuis la route : `deleteTreatment(id)`. Si le cas d'usage a sa propre route, la documenter (voir [Documenter une route](api-docs.md#documenter-une-route)).
+Dans `application/` de la tranche, créer une classe nommée par l'action (`FindDrug`). Elle reçoit le repository dans son constructeur et n'a qu'une fonction publique, `operator fun invoke(...)` ; les autres fonctions sont privées. Si le cas d'usage a besoin d'une nouvelle opération de stockage, l'ajouter à l'interface `XxxRepository` du domaine, puis à son implémentation. Le créer dans le bloc de la tranche dans `plugins/Routing.kt`, le passer à la fonction de routes, puis l'appeler depuis la route : `findDrug(cis)`. Si le cas d'usage a sa propre route, la documenter (voir [Documenter une route](api-docs.md#documenter-une-route)).
