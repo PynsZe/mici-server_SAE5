@@ -1,0 +1,270 @@
+package fr.univnantes.iut.info.mici.server.catalog.infrastructure
+
+import fr.univnantes.iut.info.mici.server.catalog.application.ImportCatalog
+import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportId
+import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportSummary
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
+import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase
+import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase.transaction
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.neq
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.junit.jupiter.api.BeforeEach
+import java.time.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+class ExposedCatalogImportRepositoryIntegrationTest {
+
+    private val repository = ExposedCatalogImportRepository(IntegrationDatabase.database)
+
+    @BeforeEach
+    fun emptyCatalog() {
+        IntegrationDatabase.truncateTables()
+    }
+
+    @Test
+    fun `a first import fills the catalog tables`() {
+        val (_, summary) = import(FULL_SOURCE)
+
+        assertEquals(
+            expected = ImportSummary(importedProductCount = 2, importedPresentationCount = 2, newlyWithdrawnCount = 0),
+            actual = summary,
+        )
+        val product = storedProduct(cisCode = CIS_A)
+        assertEquals(expected = "MÉDICAMENT $CIS_A, comprimé", actual = product[MedicinalProductTable.name])
+        assertEquals(expected = listOf("orale"), actual = product[MedicinalProductTable.administrationRoutes])
+        assertEquals(expected = "active", actual = product[MedicinalProductTable.authorizationStatus])
+        assertEquals(expected = LocalDate.of(2003, 9, 8), actual = product[MedicinalProductTable.authorizationDate])
+        assertNull(product[MedicinalProductTable.withdrawnAt])
+        val presentation = storedPresentation(cip13 = CIP_A)
+        assertEquals(
+            expected = product[MedicinalProductTable.id],
+            actual = presentation[ProductPresentationTable.productId],
+        )
+        assertEquals(expected = "1466.29".toBigDecimal(), actual = presentation[ProductPresentationTable.priceEur])
+        assertEquals(expected = 2, actual = count(ProductSubstanceTable))
+        assertEquals(expected = 1, actual = count(SubstanceTable))
+        assertEquals(expected = 2, actual = count(GenericGroupMemberTable))
+    }
+
+    @Test
+    fun `an import without a product marks it and its presentations withdrawn, without deleting them`() {
+        import(FULL_SOURCE)
+
+        val (_, summary) = import(SOURCE_WITHOUT_B)
+
+        assertEquals(expected = 2, actual = summary.newlyWithdrawnCount)
+        assertNotNull(storedProduct(cisCode = CIS_B)[MedicinalProductTable.withdrawnAt])
+        assertNotNull(storedPresentation(cip13 = CIP_B)[ProductPresentationTable.withdrawnAt])
+        assertNull(storedProduct(cisCode = CIS_A)[MedicinalProductTable.withdrawnAt])
+        assertEquals(expected = 2, actual = count(MedicinalProductTable))
+    }
+
+    @Test
+    fun `a withdrawn product keeps the date it was first missed`() {
+        import(FULL_SOURCE)
+        import(SOURCE_WITHOUT_B)
+        val firstMissed = storedProduct(cisCode = CIS_B)[MedicinalProductTable.withdrawnAt]
+
+        val (_, summary) = import(SOURCE_WITHOUT_B)
+
+        assertEquals(expected = 0, actual = summary.newlyWithdrawnCount)
+        assertEquals(expected = firstMissed, actual = storedProduct(cisCode = CIS_B)[MedicinalProductTable.withdrawnAt])
+    }
+
+    @Test
+    fun `a product published again is no longer withdrawn`() {
+        import(FULL_SOURCE)
+        import(SOURCE_WITHOUT_B)
+
+        val (thirdImport, _) = import(FULL_SOURCE)
+
+        val product = storedProduct(cisCode = CIS_B)
+        assertNull(product[MedicinalProductTable.withdrawnAt])
+        assertEquals(expected = thirdImport.value, actual = product[MedicinalProductTable.lastSeenImportId])
+        assertNull(storedPresentation(cip13 = CIP_B)[ProductPresentationTable.withdrawnAt])
+    }
+
+    @Test
+    fun `an import replaces the composition of its products`() {
+        import(FULL_SOURCE)
+        val newComposition = InMemoryCatalogueSource(
+            products = listOf(product(cisCode = CIS_A), product(cisCode = CIS_B)),
+            compositions = listOf(composition(cisCode = CIS_A, substanceCode = "02", substanceName = "CODÉINE")),
+        )
+
+        import(newComposition)
+
+        val line = transaction { ProductSubstanceTable.selectAll().single() }
+        assertEquals(expected = substanceId(code = "02"), actual = line[ProductSubstanceTable.substanceId])
+        assertEquals(
+            expected = storedProduct(cisCode = CIS_A)[MedicinalProductTable.id],
+            actual = line[ProductSubstanceTable.productId],
+        )
+    }
+
+    @Test
+    fun `a substance written in several ways keeps one name`() {
+        val source = InMemoryCatalogueSource(
+            products = listOf(product(cisCode = CIS_A), product(cisCode = CIS_B)),
+            compositions = listOf(
+                composition(cisCode = CIS_A, substanceCode = "86571", substanceName = "TRAMADOL (CHLORHYDRATE DE)"),
+                composition(cisCode = CIS_B, substanceCode = "86571", substanceName = "CHLORHYDRATE DE TRAMADOL"),
+            ),
+        )
+
+        import(source)
+
+        val substance = transaction { SubstanceTable.selectAll().single() }
+        assertEquals(expected = "CHLORHYDRATE DE TRAMADOL", actual = substance[SubstanceTable.name])
+    }
+
+    @Test
+    fun `lines of an unknown product are skipped, and their generic group is kept`() {
+        val source = InMemoryCatalogueSource(
+            products = listOf(product(cisCode = CIS_A)),
+            presentations = listOf(
+                presentation(cisCode = CIS_A, cip13 = CIP_A),
+                presentation(cisCode = CIS_UNKNOWN, cip13 = CIP_B),
+            ),
+            genericGroupMembers = listOf(
+                groupMember(groupCode = "1", cisCode = CIS_A, genericType = 0),
+                groupMember(groupCode = "2", cisCode = CIS_UNKNOWN, genericType = 0),
+            ),
+        )
+
+        val (_, summary) = import(source)
+
+        assertEquals(expected = 1, actual = summary.importedPresentationCount)
+        assertEquals(expected = 1, actual = count(ProductPresentationTable))
+        assertEquals(
+            expected = setOf("1", "2"),
+            actual = transaction { GenericGroupTable.selectAll().map { it[GenericGroupTable.groupCode] }.toSet() },
+        )
+        assertEquals(expected = 1, actual = count(GenericGroupMemberTable))
+    }
+
+    @Test
+    fun `a successful import records the date of its source`() {
+        val source = InMemoryCatalogueSource(products = listOf(product(cisCode = CIS_A)), updatedOn = SOURCE_DATE)
+
+        runBlocking { ImportCatalog(repository)(source) }
+
+        val import = transaction { CatalogImportTable.selectAll().single() }
+        assertEquals(expected = "succeeded", actual = import[CatalogImportTable.status])
+        assertEquals(expected = SOURCE_DATE, actual = import[CatalogImportTable.sourceUpdatedOn])
+        assertNotNull(import[CatalogImportTable.finishedAt])
+    }
+
+    @Test
+    fun `a failed import changes nothing in the catalog and is recorded as failed`() {
+        val (firstImport, _) = import(FULL_SOURCE)
+        val cutSource = CutCatalogueSource(RENAMED_SOURCE)
+
+        assertFailsWith<IllegalStateException> { runBlocking { ImportCatalog(repository)(cutSource) } }
+
+        val product = storedProduct(cisCode = CIS_A)
+        assertEquals(expected = "MÉDICAMENT $CIS_A, comprimé", actual = product[MedicinalProductTable.name])
+        assertEquals(expected = firstImport.value, actual = product[MedicinalProductTable.lastSeenImportId])
+        assertEquals(expected = 2, actual = count(ProductSubstanceTable))
+        val failed = transaction {
+            CatalogImportTable.selectAll().where { CatalogImportTable.id neq firstImport.value }.single()
+        }
+        assertEquals(expected = "failed", actual = failed[CatalogImportTable.status])
+        assertEquals(expected = "the file is cut", actual = failed[CatalogImportTable.errorMessage])
+    }
+
+    @Test
+    fun `an import fails at once while another one holds the lock`() {
+        IntegrationDatabase.jdbcConnection().use { otherImport ->
+            otherImport.prepareStatement("SELECT pg_advisory_lock(?)").use { statement ->
+                statement.setLong(1, CatalogWriter.IMPORT_LOCK_KEY)
+                statement.executeQuery().close()
+            }
+
+            val error = assertFailsWith<IllegalStateException> { import(FULL_SOURCE) }
+
+            assertEquals(expected = "Another catalog import is running", actual = error.message)
+        }
+        assertEquals(expected = 0, actual = count(MedicinalProductTable))
+    }
+
+    @Test
+    fun `the active products are the ones not withdrawn`() {
+        assertEquals(expected = 0, actual = runBlocking { repository.activeProductCount() })
+        import(FULL_SOURCE)
+        import(SOURCE_WITHOUT_B)
+
+        assertEquals(expected = 1, actual = runBlocking { repository.activeProductCount() })
+    }
+
+    @Test
+    fun `finishing an unknown import is refused`() {
+        assertFailsWith<IllegalStateException> { runBlocking { repository.fail(ImportId(UNKNOWN_IMPORT), "error") } }
+    }
+
+    // Starts an import and stores the source, without marking it succeeded: what the tests of store need
+    private fun import(source: CatalogueSource): Pair<ImportId, ImportSummary> = runBlocking {
+        val importId = repository.start(source = source.name)
+        importId to repository.store(importId = importId, source = source)
+    }
+
+    private fun storedProduct(cisCode: String): ResultRow = transaction {
+        MedicinalProductTable.selectAll().where { MedicinalProductTable.cisCode eq cisCode }.single()
+    }
+
+    private fun storedPresentation(cip13: String): ResultRow = transaction {
+        ProductPresentationTable.selectAll().where { ProductPresentationTable.cip13 eq cip13 }.single()
+    }
+
+    private fun substanceId(code: String): Long = transaction {
+        SubstanceTable.selectAll().where { SubstanceTable.substanceCode eq code }.single()[SubstanceTable.id]
+    }
+
+    private fun count(table: Table): Int = transaction { table.selectAll().count().toInt() }
+
+    private companion object {
+        const val CIS_A = "60000001"
+        const val CIS_B = "60000002"
+        const val CIS_UNKNOWN = "69999999"
+        const val CIP_A = "3400930000001"
+        const val CIP_B = "3400930000002"
+        const val UNKNOWN_IMPORT = 999L
+        val SOURCE_DATE: LocalDate = LocalDate.of(2026, 11, 27)
+
+        val FULL_SOURCE = InMemoryCatalogueSource(
+            products = listOf(product(cisCode = CIS_A), product(cisCode = CIS_B)),
+            presentations = listOf(
+                presentation(cisCode = CIS_A, cip13 = CIP_A),
+                presentation(cisCode = CIS_B, cip13 = CIP_B),
+            ),
+            compositions = listOf(
+                composition(cisCode = CIS_A),
+                composition(cisCode = CIS_B),
+            ),
+            genericGroupMembers = listOf(
+                groupMember(groupCode = "1", cisCode = CIS_A, genericType = 0),
+                groupMember(groupCode = "1", cisCode = CIS_B),
+            ),
+        )
+
+        // Renames CIS_A and drops the composition: what a failed import must not keep
+        val RENAMED_SOURCE = InMemoryCatalogueSource(
+            products = listOf(product(cisCode = CIS_A, name = "NOUVEAU NOM"), product(cisCode = CIS_B)),
+        )
+
+        val SOURCE_WITHOUT_B = InMemoryCatalogueSource(
+            products = listOf(product(cisCode = CIS_A)),
+            presentations = listOf(presentation(cisCode = CIS_A, cip13 = CIP_A)),
+            compositions = listOf(composition(cisCode = CIS_A)),
+            genericGroupMembers = listOf(groupMember(groupCode = "1", cisCode = CIS_A, genericType = 0)),
+        )
+    }
+}

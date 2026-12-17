@@ -107,6 +107,7 @@ Le schéma complet est écrit dans la migration `src/main/resources/db/migration
 **`catalog_import`** : une ligne par import du catalogue.
 
 - `source` : nom de la source (`bdpm`). `source_updated_on` : date de mise à jour publiée par la source. C'est la « date de dernière mise à jour du catalogue » à afficher (licence de réutilisation, QO-5).
+- Les fichiers de la BDPM ne contiennent pas cette date : elle est donnée en paramètre de l'import (#32). Une source qui la publie, comme Info Médicament, pourra la lire elle-même, sans changer l'import.
 - `status` : `running`, `succeeded` ou `failed`. Seuls les imports réussis comptent pour la date affichée.
 
 **`medicinal_product`** : une spécialité, identifiée par son code CIS.
@@ -131,6 +132,7 @@ Le schéma complet est écrit dans la migration `src/main/resources/db/migration
 - `nature` : `SA` (substance active) ou `FT` (fraction thérapeutique).
 - `pharmaceutical_element`, `dosage`, `dosage_reference` : texte de la source. `link_number` garde le lien SA/FT de la source.
 - Unicité sur (spécialité, élément pharmaceutique, substance, `link_number`), avec `link_number` obligatoire : il n'est jamais vide dans la source. (spécialité, substance, élément pharmaceutique, nature) n'est pas unique : 17 clés en double dans le fichier du 27/11/2026. 16 sont des substances à deux dosages dans le même élément, chacun avec son numéro de liaison (scopolamine en dispositif transdermique, bétaméthasone injectable, homéopathies). La dernière est une substance publiée sous deux noms.
+- Exception à « l'import ne supprime rien » : la composition d'une spécialité présente dans l'import est supprimée puis réinsérée (#32). Sinon, une substance retirée par la source resterait liée à la spécialité et donnerait de fausses alertes d'allergie. Rien ne référence cette table, et la spécialité elle-même n'est jamais supprimée.
 
 **`availability`** : les ruptures, tensions et arrêts de commercialisation publiés par l'ANSM (`CIS_CIP_Dispo_Spec.txt`). Pas encore créée : elle viendra dans une prochaine migration (voir « Évolutions prévues »).
 
@@ -143,7 +145,8 @@ Le schéma complet est écrit dans la migration `src/main/resources/db/migration
 
 **`generic_group`** et **`generic_group_member`** : les groupes génériques, pour la redirection vers les génériques (CDC 2.5).
 
-- `generic_type` : de 0 à 4 (0 = princeps, 1 = générique, les autres valeurs sont à confirmer avec les fichiers réels).
+- `generic_type` : de 0 à 4 (0 = princeps, 1 = générique). Le 15/12/2026, les fichiers contiennent 0, 1, 2 et 4, jamais 3.
+- Comme pour la composition, les appartenances des spécialités présentes dans l'import sont supprimées puis réinsérées (#32) ; le groupe lui-même n'est jamais supprimé. Une spécialité retirée garde ses groupes : on peut encore proposer ses génériques (QO-5).
 
 **`excipient`** et **`product_excipient`** : vides au début. Elles servent à gérer les intolérances aux excipients (CDC 2.5). La composition de la source ne les liste probablement pas : à vérifier.
 
@@ -182,8 +185,22 @@ L'import traduit les libellés de la BDPM en codes. Un libellé absent de ces ta
 | Déclaration d'arrêt de commercialisation | `discontinued` |
 | Déclaration de suspension de commercialisation | `suspended` |
 | Reprise de commercialisation | `resumed` |
+| Arrêt de commercialisation (le médicament n'a plus d'autorisation) | `discontinued` |
 
-Les libellés exacts (accents, apostrophes, espaces) sont à vérifier sur les fichiers réels au spike.
+Le dernier libellé n'était pas prévu : 165 présentations le 15/12/2026, dont 164 d'une spécialité qui n'a plus d'autorisation active. Il est traduit par `discontinued`, sans nouveau code : la perte d'autorisation se lit déjà dans `authorization_status` de la spécialité. « Reprise de commercialisation » n'apparaît dans aucune ligne ce jour-là, mais reste reconnu.
+
+### Fichiers de la BDPM (spike du 15/12/2026)
+
+Les fichiers réels ont été lus en entier par le lecteur de l'import (`catalog.infrastructure.bdpm`), sans aucune ligne refusée : 15 884 spécialités, 20 950 présentations, 32 379 lignes de composition, 10 702 membres de groupes génériques.
+
+- Encodage : `CIS_CIP_bdpm.txt` est en UTF-8 avec des fins de ligne LF ; les trois autres sont en Windows-1252 (et non en Latin-1 : ils contiennent `’` et `–`) avec des fins de ligne CRLF. Le lecteur lit un fichier en UTF-8 s'il est valide, en Windows-1252 sinon.
+- Colonnes séparées par des tabulations, sans en-tête : 12 pour `CIS_bdpm.txt`, 13 pour `CIS_CIP_bdpm.txt`, 8 pour `CIS_COMPO_bdpm.txt`, 5 pour `CIS_GENER_bdpm.txt`. Un autre nombre fait échouer l'import. Plus de 2 400 champs ont des espaces au début ou à la fin : le lecteur les retire.
+- Taux de remboursement écrits `65%` ou `65 %`. Prix : 514 présentations ont une virgule pour les milliers (`1,466,29`) ; le plus cher vaut 66 596,25 €, ce qui tient dans `NUMERIC(10, 2)`.
+- Dosage et référence de dosage vides sur 2 853 lignes de composition : stockés à `NULL`.
+- Trois écarts entre fichiers, et ce qu'en fait l'import (#32) :
+  - 5 présentations ont un CIS absent de `CIS_bdpm.txt` : elles sont ignorées, et leur nombre est journalisé en `WARN`.
+  - 2 501 lignes de `CIS_GENER_bdpm.txt` (sur 10 702) ont un CIS absent de `CIS_bdpm.txt` : ces membres sont ignorés et journalisés en `WARN`. Les 1 700 groupes sont tous créés, y compris les 153 qui n'ont alors aucun membre : un groupe existe toujours pour son code, pour une future recherche groupe → spécialités.
+  - 519 codes de substance ont plusieurs noms dans `CIS_COMPO_bdpm.txt` (mots inversés comme `TRAMADOL (CHLORHYDRATE DE)` et `CHLORHYDRATE DE TRAMADOL`, variantes d'orthographe, précision de forme comme `METFORMINE BASE`), alors que `substance` n'en garde qu'un. L'import garde le nom le plus fréquent ; en cas d'égalité (85 codes), le nom sans parenthèses, puis le premier dans l'ordre des caractères. Deux imports de la même source donnent donc le même nom.
 
 ### `withdrawn` et `withdrawn_at`
 
@@ -208,7 +225,7 @@ Une spécialité peut donc avoir `authorization_status = 'withdrawn'` et `withdr
 | Liste fermée | `TEXT` + `CHECK` | statut d'import, nature, sévérité, type de générique |
 | Statut de la source | `TEXT` + `CHECK` | code normalisé, traduit à l'import depuis le libellé de la source |
 
-Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_at`, mis à jour par un trigger (`set_updated_at()`, défini une seule fois dans V001). Les noms de tables et de colonnes sont en anglais, en snake_case. Une clé étrangère n'a jamais `ON DELETE CASCADE` : l'import ne supprime rien.
+Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_at`, mis à jour par un trigger (`set_updated_at()`, défini une seule fois dans V001). Les noms de tables et de colonnes sont en anglais, en snake_case. Une clé étrangère n'a jamais `ON DELETE CASCADE` : l'import ne supprime rien, sauf les lignes de `product_substance` et de `generic_group_member`, remplacées à chaque import.
 
 ## Évolutions prévues
 
@@ -233,9 +250,9 @@ Prioritaires :
 
 Autres :
 
-4. Libellés réels des statuts dans les fichiers de la BDPM : à vérifier au spike pour confirmer la correspondance avec les codes. Un libellé nouveau fera échouer l'import.
-5. Valeurs de `generic_type` : 0 à 4 sont à confirmer.
+4. Résolu au spike du 15/12/2026 : les libellés réels sont ceux des tableaux de « Correspondance des statuts BDPM », plus un libellé d'arrêt de commercialisation traduit par `discontinued`. Un libellé nouveau fera échouer l'import.
+5. Résolu au spike du 15/12/2026 : `generic_type` vaut 0, 1, 2 ou 4 (aucun 3) ; le sens de 2 et 4 reste à documenter.
 6. Format des nouveaux fichiers d'Info Médicament : l'import en dépendra.
 7. Sources à ajouter pour ces deux dates : la BDPM devient Info Médicament en janvier 2027, et le thésaurus de l'ANSM disparaît en juin 2027.
 
-Décidé : les colonnes de la source que l'application n'utilise pas aujourd'hui (`cip7`, `link_number`, `dispensing_fee_eur`, `sort_order`, etc.) sont conservées dans V001, leur impact est faible. L'import ne supprime jamais de ligne.
+Décidé : les colonnes de la source que l'application n'utilise pas aujourd'hui (`cip7`, `link_number`, `dispensing_fee_eur`, `sort_order`, etc.) sont conservées dans V001, leur impact est faible. L'import ne supprime jamais de ligne, sauf la composition et les membres des groupes génériques, remplacés à chaque import (#32).
