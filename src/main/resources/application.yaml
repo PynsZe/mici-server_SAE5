@@ -6,6 +6,10 @@ ktor:
     modules:
       - fr.univnantes.iut.info.mici.server.ApplicationKt.module
 
+rateLimit:
+  requests: "$RATE_LIMIT_REQUESTS:60"
+  windowSeconds: "$RATE_LIMIT_WINDOW_SECONDS:60"
+
 apiDocs:
   enabled: "$API_DOCS_ENABLED:true"
 
