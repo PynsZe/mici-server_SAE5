@@ -47,20 +47,3 @@ the slices are wired, and the command that imports the catalog outside the serve
 # Package fr.univnantes.iut.info.mici.server.shared.infrastructure
 
 Technical code shared by every slice: the only way to open a database transaction.
-
-# Package fr.univnantes.iut.info.mici.server.treatment.api
-
-HTTP face of the demonstration slice: its routes, the JSON of its requests and responses, and the validation of the
-requests.
-
-# Package fr.univnantes.iut.info.mici.server.treatment.application
-
-Use cases of the demonstration slice, one class per action.
-
-# Package fr.univnantes.iut.info.mici.server.treatment.domain
-
-Treatments of the demonstration slice, in pure Kotlin. A treatment that exists is always valid.
-
-# Package fr.univnantes.iut.info.mici.server.treatment.infrastructure
-
-Storage of the treatments of the demonstration slice, in memory for now.

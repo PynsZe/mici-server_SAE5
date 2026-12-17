@@ -69,7 +69,6 @@ dependencies {
     implementation(ktorLibs.server.config.yaml)
     implementation(ktorLibs.server.callId)
     implementation(ktorLibs.server.contentNegotiation)
-    implementation(ktorLibs.server.requestValidation)
     implementation(ktorLibs.server.resources)
     implementation(ktorLibs.server.statusPages)
     implementation(ktorLibs.server.rateLimit)
@@ -93,7 +92,6 @@ dependencies {
     // Tests (JUnit 5)
     testImplementation(kotlin("test"))
     testImplementation(ktorLibs.server.testHost)
-    testImplementation(ktorLibs.client.contentNegotiation)
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
@@ -228,8 +226,8 @@ pitest {
     // Do not fail while there is no business logic to mutate yet
     failWhenNoMutations.set(false)
 
-    mutationThreshold.set(60)
-    testStrengthThreshold.set(70)
+    mutationThreshold.set(85)
+    testStrengthThreshold.set(85)
 }
 
 // Online docs linked from the HTML documentation, each with its package list in config/dokka/package-lists/<name>
