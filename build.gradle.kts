@@ -224,8 +224,8 @@ pitest {
     // Do not fail while there is no business logic to mutate yet
     failWhenNoMutations.set(false)
 
-    mutationThreshold.set(60)
-    testStrengthThreshold.set(70)
+    mutationThreshold.set(90)
+    testStrengthThreshold.set(90)
 }
 
 // Online docs linked from the HTML documentation, each with its package list in config/dokka/package-lists/<name>

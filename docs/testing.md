@@ -46,12 +46,12 @@ docker compose up -d postgres-test
 
 Le rapport est dans `build/reports/pitest/index.html`. Si `postgres-test` est éteint, la tâche échoue avant toute mutation : PIT refuse de muter quand des tests échouent déjà.
 
-| Seuil | Valeur | Mesure de départ (09/11/2026, `dev`) |
+| Seuil | Valeur | Mesure (17/12/2026, sans la tranche de démonstration) |
 |---|---|---|
-| `mutationThreshold` : score de mutation, mutants tués sur tous les mutants | 60 % | 62,3 % (48 sur 77) |
-| `testStrengthThreshold` : force des tests, mutants tués sur les mutants exécutés par au moins un test | 70 % | 75,0 % (48 sur 64) |
+| `mutationThreshold` : score de mutation, mutants tués sur tous les mutants | 90 % | 92,0 % (344 sur 374) |
+| `testStrengthThreshold` : force des tests, mutants tués sur les mutants exécutés par au moins un test | 90 % | 94,0 % (344 sur 366) |
 
-Sous un seuil, `./gradlew pitest` échoue (`Mutation score of <score> is below threshold of 60`), comme le job `mutation` et donc le pipeline de la merge request. Les seuils sont dans le bloc `pitest` de `build.gradle.kts`.
+Sous un seuil, `./gradlew pitest` échoue (`Mutation score of <score> is below threshold of 90`), comme le job `mutation` et donc le pipeline de la merge request. Les seuils sont dans le bloc `pitest` de `build.gradle.kts`.
 
 La plupart des mutants qui survivent viennent du code généré par Kotlin (sérialiseurs, coroutines) ou inliné par Ktor : ils ne révèlent aucun test manquant, mais ils comptent dans le score.
 
@@ -59,7 +59,6 @@ Pour changer un seuil :
 
 - un seuil vaut le multiple de 5 juste en dessous de la valeur mesurée par `./gradlew pitest` ;
 - il monte quand les tests progressent ;
-- il ne baisse qu'avec la raison écrite dans la merge request ;
-- quand la tranche `catalog` remplacera `treatment` (mici_server#29), refaire la mesure et régler les deux seuils sur les nouvelles valeurs : aujourd'hui, presque tous les mutants viennent de `treatment`.
+- il ne baisse qu'avec la raison écrite dans la merge request.
 
 PIT lance au plus 8 processus en parallèle : chacun peut ouvrir 12 connexions à `postgres-test` (pool Hikari de 10, Flyway, `/_health`), et PostgreSQL en accepte 100. Pour en lancer plus, il faut d'abord augmenter `max_connections` de PostgreSQL ou réduire le pool.
