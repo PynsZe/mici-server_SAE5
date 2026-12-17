@@ -20,6 +20,10 @@ proxy:
 apiDocs:
   enabled: "$API_DOCS_ENABLED:true"
 
+catalogRefresh:
+  enabled: "$CATALOG_REFRESH_ENABLED"
+  interval: "$CATALOG_REFRESH_INTERVAL:24h"
+
 postgres:
   url: "$DB_URL"
   user: "$DB_USER"
