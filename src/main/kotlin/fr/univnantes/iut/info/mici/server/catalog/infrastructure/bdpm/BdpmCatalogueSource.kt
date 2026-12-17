@@ -34,7 +34,7 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
     override fun updatedOn(): LocalDate? = updatedOn
 
     override fun products(): Sequence<SourceProduct> = readBdpmFile(
-        path = directory.resolve(PRODUCTS_FILE),
+        path = directory.resolve(BdpmFileNames.PRODUCTS),
         columns = ProductColumn.entries,
         mapper = { field ->
             SourceProduct(
@@ -50,7 +50,7 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
     )
 
     override fun presentations(): Sequence<SourcePresentation> = readBdpmFile(
-        path = directory.resolve(PRESENTATIONS_FILE),
+        path = directory.resolve(BdpmFileNames.PRESENTATIONS),
         columns = PresentationColumn.entries,
         mapper = { field ->
             SourcePresentation(
@@ -68,7 +68,7 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
     )
 
     override fun compositions(): Sequence<SourceComposition> = readBdpmFile(
-        path = directory.resolve(COMPOSITIONS_FILE),
+        path = directory.resolve(BdpmFileNames.COMPOSITIONS),
         columns = CompositionColumn.entries,
         mapper = { field ->
             SourceComposition(
@@ -85,7 +85,7 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
     )
 
     override fun genericGroupMembers(): Sequence<SourceGenericGroupMember> = readBdpmFile(
-        path = directory.resolve(GENERIC_GROUPS_FILE),
+        path = directory.resolve(BdpmFileNames.GENERIC_GROUPS),
         columns = GenericGroupColumn.entries,
         mapper = { field ->
             SourceGenericGroupMember(
@@ -101,7 +101,7 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
     // SHA-256 of the SHA-256 of each file, in a fixed order: a line moved from one file to another changes it too
     override fun fingerprint(): SourceFingerprint {
         val digest = MessageDigest.getInstance(SHA_256)
-        FILES.forEach { file ->
+        BdpmFileNames.ALL.forEach { file ->
             digest.update(
                 MessageDigest
                     .getInstance(SHA_256)
@@ -113,10 +113,5 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
 
     private companion object {
         const val SHA_256 = "SHA-256"
-        const val PRODUCTS_FILE = "CIS_bdpm.txt"
-        const val PRESENTATIONS_FILE = "CIS_CIP_bdpm.txt"
-        const val COMPOSITIONS_FILE = "CIS_COMPO_bdpm.txt"
-        const val GENERIC_GROUPS_FILE = "CIS_GENER_bdpm.txt"
-        val FILES = listOf(PRODUCTS_FILE, PRESENTATIONS_FILE, COMPOSITIONS_FILE, GENERIC_GROUPS_FILE)
     }
 }
