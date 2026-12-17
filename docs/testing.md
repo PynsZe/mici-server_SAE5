@@ -46,18 +46,20 @@ docker compose up -d postgres-test
 
 Le rapport est dans `build/reports/pitest/index.html`. Si `postgres-test` est éteint, la tâche échoue avant toute mutation : PIT refuse de muter quand des tests échouent déjà.
 
-| Seuil | Valeur | Mesure (17/12/2026, sans la tranche de démonstration) |
-|---|---|---|
-| `mutationThreshold` : score de mutation, mutants tués sur tous les mutants | 90 % | 92,0 % (344 sur 374) |
-| `testStrengthThreshold` : force des tests, mutants tués sur les mutants exécutés par au moins un test | 90 % | 94,0 % (344 sur 366) |
+| Seuil | Valeur | Mesure en local (17/12/2026) | Mesure dans le job `mutation` (17/12/2026) |
+|---|---|---|---|
+| `mutationThreshold` : score de mutation, mutants tués sur tous les mutants | 85 % | 92,0 % (344 sur 374) | 87,7 % (328 sur 374) |
+| `testStrengthThreshold` : force des tests, mutants tués sur les mutants exécutés par au moins un test | 85 % | 94,0 % (344 sur 366) | 89,6 % (328 sur 366) |
 
-Sous un seuil, `./gradlew pitest` échoue (`Mutation score of <score> is below threshold of 90`), comme le job `mutation` et donc le pipeline de la merge request. Les seuils sont dans le bloc `pitest` de `build.gradle.kts`.
+Les deux mesures portent sur le même code. L'écart vient des tests d'intégration : les processus de PIT tournent en parallèle sur la même base `postgres-test`, donc un test peut voir les données écrites par un autre. Un même mutant peut alors être tué dans un run et survivre dans un autre, dans les deux sens. Le seuil se règle donc sur la mesure la plus basse, celle du job `mutation`. Les seuils valent ceux de mici_client.
+
+Sous un seuil, `./gradlew pitest` échoue (`Mutation score of <score> is below threshold of 85`), comme le job `mutation` et donc le pipeline de la merge request. Les seuils sont dans le bloc `pitest` de `build.gradle.kts`.
 
 La plupart des mutants qui survivent viennent du code généré par Kotlin (sérialiseurs, coroutines) ou inliné par Ktor : ils ne révèlent aucun test manquant, mais ils comptent dans le score.
 
 Pour changer un seuil :
 
-- un seuil vaut le multiple de 5 juste en dessous de la valeur mesurée par `./gradlew pitest` ;
+- un seuil vaut le multiple de 5 juste en dessous de la plus basse des deux mesures ;
 - il monte quand les tests progressent ;
 - il ne baisse qu'avec la raison écrite dans la merge request.
 
