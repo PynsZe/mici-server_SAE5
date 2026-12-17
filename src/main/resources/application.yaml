@@ -10,6 +10,9 @@ rateLimit:
   requests: "$RATE_LIMIT_REQUESTS:60"
   windowSeconds: "$RATE_LIMIT_WINDOW_SECONDS:60"
 
+proxy:
+  trusted: "$TRUSTED_PROXY:false"
+
 apiDocs:
   enabled: "$API_DOCS_ENABLED:true"
 
