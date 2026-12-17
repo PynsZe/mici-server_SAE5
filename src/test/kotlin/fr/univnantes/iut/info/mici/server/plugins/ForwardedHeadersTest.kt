@@ -17,7 +17,7 @@ class ForwardedHeadersTest {
 
     private fun withOneRequestPerIp(isProxyTrusted: Boolean?, block: suspend (HttpClient) -> Unit) = testApplication {
         val settings = listOfNotNull(
-            "rateLimit.requests" to "1",
+            "rateLimit.requests.limit" to "1",
             isProxyTrusted?.let { "proxy.trusted" to it.toString() },
         )
         environment { config = MapApplicationConfig(*settings.toTypedArray()) }
@@ -25,7 +25,7 @@ class ForwardedHeadersTest {
             configureForwardedHeaders()
             configureRateLimiting()
             routing {
-                limitedPerIp { get(LIMITED) { call.respondText("OK") } }
+                limitedPerIp(IpLimit.REQUESTS) { get(LIMITED) { call.respondText("OK") } }
             }
         }
         block(client)

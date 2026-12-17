@@ -7,8 +7,12 @@ ktor:
       - fr.univnantes.iut.info.mici.server.ApplicationKt.module
 
 rateLimit:
-  requests: "$RATE_LIMIT_REQUESTS:60"
-  windowSeconds: "$RATE_LIMIT_WINDOW_SECONDS:60"
+  requests:
+    limit: "$RATE_LIMIT_REQUESTS:60"
+    windowSeconds: "$RATE_LIMIT_REQUESTS_WINDOW_SECONDS:60"
+  downloads:
+    limit: "$RATE_LIMIT_DOWNLOADS:10"
+    windowSeconds: "$RATE_LIMIT_DOWNLOADS_WINDOW_SECONDS:60"
 
 proxy:
   trusted: "$TRUSTED_PROXY:false"

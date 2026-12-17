@@ -42,14 +42,14 @@ class IpAddressPrivacyTest {
 
     @Test
     fun `no log line holds the address of the caller, even at the most detailed level`() = testApplication {
-        environment { config = MapApplicationConfig("rateLimit.requests" to "1", "proxy.trusted" to "true") }
+        environment { config = MapApplicationConfig("rateLimit.requests.limit" to "1", "proxy.trusted" to "true") }
         application {
             configureForwardedHeaders()
             configureMonitoring()
             configureStatusPages()
             configureRateLimiting()
             routing {
-                limitedPerIp { get(LIMITED) { call.respondText("OK") } }
+                limitedPerIp(IpLimit.REQUESTS) { get(LIMITED) { call.respondText("OK") } }
             }
         }
 
