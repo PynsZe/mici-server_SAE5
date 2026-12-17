@@ -11,8 +11,9 @@ and the slices.
 
 # Package fr.univnantes.iut.info.mici.server.catalog.application
 
-Use case that imports the catalog from a source: it records the import, stores what the source publishes, then marks
-the import as succeeded, or as failed without changing the catalog.
+Use cases that import the catalog from a source: one records the import, stores what the source publishes, then marks
+the import as succeeded, or as failed without changing the catalog; the other fetches the source and imports it only
+when its fingerprint changed since the last successful import.
 
 # Package fr.univnantes.iut.info.mici.server.catalog.domain
 
@@ -21,13 +22,13 @@ statuses.
 
 # Package fr.univnantes.iut.info.mici.server.catalog.domain.ingestion
 
-Imports of the catalog: their identifier, their summary, the check that refuses an empty or truncated source, and the
-repository that stores an import in one transaction.
+Imports of the catalog: their identifier, their summary, the check that refuses an empty or truncated source, the
+repository that stores an import in one transaction, and what an automatic refresh did.
 
 # Package fr.univnantes.iut.info.mici.server.catalog.domain.source
 
-What a catalog source publishes, line by line, and the interface the import reads it through: a new source (Info
-Médicament) implements it without changing the import.
+What a catalog source publishes, line by line, its fingerprint, and the interfaces the import reads and fetches it
+through: a new source (Info Médicament) implements them without changing the import.
 
 # Package fr.univnantes.iut.info.mici.server.catalog.infrastructure
 
@@ -37,12 +38,14 @@ the import that writes a source into them in one transaction. It never creates o
 # Package fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm
 
 Catalog source that reads the files of the BDPM: their columns, their encodings (UTF-8 or Windows-1252, depending on
-the file), the formats of their values and the translation of their status labels.
+the file), the formats of their values and the translation of their status labels. Also downloads them, with the date
+of the last update read on the download page.
 
 # Package fr.univnantes.iut.info.mici.server.plugins
 
 Ktor configuration and composition root: the plugins, the database connection and its migrations, the routing where
-the slices are wired, and the command that imports the catalog outside the server. Nothing depends on it.
+the slices are wired, the automatic refresh of the catalog, and the command that imports the catalog outside the
+server. Nothing depends on it.
 
 # Package fr.univnantes.iut.info.mici.server.shared.infrastructure
 

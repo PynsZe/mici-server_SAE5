@@ -52,25 +52,43 @@ Pour arrêter la base : `docker compose down`.
 
 ## Importer le catalogue
 
-Le catalogue des médicaments vient de la BDPM. Pour le remplir ou le mettre à jour :
+Le catalogue des médicaments vient de la BDPM. **Le serveur l'importe tout seul** : au démarrage, puis toutes les 24 heures (`CATALOG_REFRESH_INTERVAL`, au moins 1 heure).
 
-1. Télécharger depuis [la page de téléchargement de la BDPM](https://base-donnees-publique.medicaments.gouv.fr/telechargement) les quatre fichiers `CIS_bdpm.txt`, `CIS_CIP_bdpm.txt`, `CIS_COMPO_bdpm.txt` et `CIS_GENER_bdpm.txt`, dans un même dossier. Noter la date de mise à jour affichée sur la page : la licence impose de l'afficher dans l'application.
-2. La base doit tourner (`docker compose up -d`), puis :
+1. Il lit sur [la page de téléchargement de la BDPM](https://base-donnees-publique.medicaments.gouv.fr/telechargement) la date de mise à jour du bandeau (« Dernière mise à jour le … »), que la licence impose d'afficher dans l'application.
+2. Il télécharge `CIS_bdpm.txt`, `CIS_CIP_bdpm.txt`, `CIS_COMPO_bdpm.txt` et `CIS_GENER_bdpm.txt` dans un dossier temporaire, supprimé ensuite dans tous les cas.
+3. Il calcule l'empreinte SHA-256 des quatre fichiers. Si elle est celle du dernier import réussi, il n'importe rien. Sinon, il importe les fichiers en une seule transaction.
+
+Les logs disent ce qui s'est passé :
+
+```
+[main] INFO  CatalogRefresh - Catalog refresh every 1d
+[DefaultDispatcher-worker-3] INFO  CatalogRefresh - Catalog imported from the BDPM: ImportSummary(importedProductCount=15884, importedPresentationCount=20943, newlyWithdrawnCount=0)
+[DefaultDispatcher-worker-8] INFO  CatalogRefresh - BDPM unchanged since the last import: nothing imported
+```
+
+- On compare le contenu des fichiers plutôt que les dates, parce que les dates ne suffisent pas : le bandeau peut rester au 30/11 alors que les prix ont changé le 17/12 (voir [Modèle de données](docs/data-model.md)).
+- Rien n'est jamais supprimé : ce que la BDPM ne publie plus est marqué `withdrawn_at`.
+- Les lignes qui citent une spécialité absente de `CIS_bdpm.txt` sont ignorées et signalées par un `WARN` (5 présentations et 2 501 membres de groupes génériques sur la BDPM du 27/11/2026).
+- Un import qui échoue ne change rien au catalogue, et il est noté `failed` dans `catalog_import` avec sa raison. Il échoue aussi si un autre import est en cours, ou si la source a perdu plus de 10 % des spécialités actives (fichier probablement tronqué). Une page sans date lisible ou un téléchargement en erreur arrêtent la mise à jour avant l'import. Dans tous ces cas, le log `Catalog refresh failed` donne la raison, et la mise à jour suivante a lieu comme prévu.
+- Sans accès réseau (en train, par exemple), mettre `CATALOG_REFRESH_ENABLED=false` dans `.env` : sinon, chaque démarrage écrit cette erreur dans les logs.
+
+### Importer à la main
+
+Pour importer des fichiers déjà téléchargés, par exemple une ancienne version de la BDPM, la base doit tourner (`docker compose up -d`), puis :
 
 ```bash
 ./gradlew importCatalog --args="chemin/du/dossier 2026-11-27"
 ```
 
-La commande applique les migrations, importe les fichiers en une seule transaction (environ 5 secondes), puis affiche le bilan :
+La date est celle du bandeau de la page de téléchargement. La commande applique les migrations, importe les fichiers en une seule transaction (environ 5 secondes), puis affiche le bilan :
 
 ```
 [main] INFO  CatalogImport - Catalog imported from …, BDPM of 2026-11-27: ImportSummary(importedProductCount=15884, importedPresentationCount=20945, newlyWithdrawnCount=0)
 ```
 
-- Rien n'est jamais supprimé : ce que la BDPM ne publie plus est marqué `withdrawn_at` (voir [Modèle de données](docs/data-model.md)).
-- Les lignes qui citent une spécialité absente de `CIS_bdpm.txt` sont ignorées et signalées par un `WARN` (5 présentations et 2 501 membres de groupes génériques sur la BDPM du 27/11/2026).
-- Un import qui échoue ne change rien au catalogue, et il est noté `failed` dans `catalog_import` avec sa raison. Il échoue aussi si un autre import est en cours, ou si la source a perdu plus de 10 % des spécialités actives (fichier probablement tronqué).
-- Avec le jar autonome : `java -cp mici-server-all.jar fr.univnantes.iut.info.mici.server.plugins.CatalogImportCommandKt <dossier> <date>`, avec les mêmes variables d'environnement que le serveur (celles de `.env`).
+Cet import enregistre aussi l'empreinte des fichiers : l'import automatique suivant ne réimporte pas les mêmes fichiers.
+
+Avec le jar autonome : `java -cp mici-server-all.jar fr.univnantes.iut.info.mici.server.plugins.CatalogImportCommandKt <dossier> <date>`, avec les mêmes variables d'environnement que le serveur (celles de `.env`).
 
 ## Commandes Gradle
 
@@ -79,7 +97,7 @@ La commande applique les migrations, importe les fichiers en une seule transacti
 | `./gradlew build` | Compile le projet, lance les tests et la vérification complète du code (`kotlinLint`) |
 | `./gradlew test` | Lance les tests, puis le rapport de couverture (`build/reports/jacoco/test/html/index.html`) |
 | `./gradlew run` | Lance le serveur avec les variables de `.env` (la base doit déjà tourner) ; documentation de l'API sur `http://localhost:8080/swagger` |
-| `./gradlew importCatalog --args="<dossier> <date>"` | Importe les fichiers de la BDPM dans la base de `.env` (voir [Importer le catalogue](#importer-le-catalogue)) |
+| `./gradlew importCatalog --args="<dossier> <date>"` | Importe à la main des fichiers de la BDPM dans la base de `.env` ; le serveur, lui, les importe tout seul (voir [Importer le catalogue](#importer-le-catalogue)) |
 | `./gradlew integrationTest` | Tests d'intégration, sur la base `postgres-test` (voir [Lancer les tests d'intégration](docs/testing.md#lancer-les-tests-dintégration)) |
 | `./gradlew konsistTest` | Vérifie les règles d'architecture (voir [Architecture](docs/architecture.md#architecture)) |
 | `./gradlew dokkaGenerate` | Génère la documentation HTML du code, dans `build/dokka/html/index.html` (voir [Documentation du code](docs/code-quality.md#documentation-du-code)) |
@@ -101,6 +119,8 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_REQUESTS_WINDOW_SECONDS` | Requêtes légères (manifeste) permises par adresse IP et durée de la fenêtre en secondes : 60 par 60 s par défaut (voir [Routes](docs/api-catalog.md#routes)) |
 | `RATE_LIMIT_DOWNLOADS` / `RATE_LIMIT_DOWNLOADS_WINDOW_SECONDS` | Téléchargements de fichiers du catalogue permis par adresse IP et durée de la fenêtre : 10 par 60 s par défaut |
 | `TRUSTED_PROXY` | `true` seulement derrière le reverse proxy : l'adresse IP est alors lue dans `X-Forwarded-For` (`false` par défaut) |
+| `CATALOG_REFRESH_ENABLED` | **Obligatoire**, sans valeur par défaut : `true` pour que le serveur importe la BDPM tout seul, `false` sinon, par exemple sans accès réseau (voir [Importer le catalogue](#importer-le-catalogue)) |
+| `CATALOG_REFRESH_INTERVAL` | Temps entre deux mises à jour du catalogue, écrit comme `24h` ou `1d` : au moins 1 heure, 24 heures par défaut |
 
 ## Documentation
 

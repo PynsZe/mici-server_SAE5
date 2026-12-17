@@ -30,7 +30,7 @@ Le téléphone vérifie lui-même qu'un médicament du patient est toujours comm
 
 ## Données
 
-Les fichiers viennent de la [page de téléchargement de la BDPM](https://base-donnees-publique.medicaments.gouv.fr/telechargement). Leur contenu est décrit dans [Contenu et format des fichiers téléchargeables](https://base-donnees-publique.medicaments.gouv.fr/download/file/Contenu_et_format_des_fichiers_telechargeables_dans_la_BDM_v5.pdf).
+Les fichiers viennent de la [page de téléchargement de la BDPM](https://base-donnees-publique.medicaments.gouv.fr/telechargement), où le serveur les télécharge lui-même (voir [Importer le catalogue](../README.md#importer-le-catalogue)). Leur contenu est décrit dans [Contenu et format des fichiers téléchargeables](https://base-donnees-publique.medicaments.gouv.fr/download/file/Contenu_et_format_des_fichiers_telechargeables_dans_la_BDM_v5.pdf).
 
 | Fichier source | Utilisé pour | Lignes (25/11/2026) |
 |---|---|---|
