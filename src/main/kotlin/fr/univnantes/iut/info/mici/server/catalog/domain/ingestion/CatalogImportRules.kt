@@ -24,11 +24,10 @@ class CatalogImportRules(val sourceProductCount: Int, val activeProductCount: In
      * catalog; the message gives both counts.
      */
     fun check() {
-        check(sourceProductCount != 0)
-        { "New source speciality is empty" }
-
-        check(sourceProductCount * TOTAL_PERCENTAGE >= activeProductCount * APPROBATION_PERCENTAGE)
-        { "The source has $sourceProductCount medicinal products, 15845 are active: more than 10 % fewer" }
+        check(sourceProductCount != 0) { "The source has no medicinal product" }
+        check(sourceProductCount * TOTAL_PERCENTAGE >= activeProductCount * APPROBATION_PERCENTAGE) {
+            "The source has $sourceProductCount medicinal products, $activeProductCount are active: over 10 % fewer"
+        }
     }
 
     private companion object {

@@ -39,10 +39,10 @@ class CatalogImportRulesTest {
 
     @Test
     fun `gives both counts when it refuses, for the import log`() {
-        val error = assertFailsWith<IllegalStateException> { check(source = 8_000, active = 15_845) }
+        val error = assertFailsWith<IllegalStateException> { check(source = 500, active = 1_000) }
         val message = error.message.orEmpty()
-        assertContains(charSequence = message, other = "8000")
-        assertContains(charSequence = message, other = "15845")
+        assertContains(charSequence = message, other = "500")
+        assertContains(charSequence = message, other = "1000")
     }
 
     @Test
