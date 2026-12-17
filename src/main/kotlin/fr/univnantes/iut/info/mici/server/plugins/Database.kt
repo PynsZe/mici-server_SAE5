@@ -17,6 +17,7 @@ import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.v1.jdbc.Database
 import java.sql.DriverManager
 import java.util.Properties
+import javax.sql.DataSource
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -86,26 +87,40 @@ class AppDatabase(
  * application stops. Throws an IllegalStateException that says how to start PostgreSQL when it is unreachable.
  */
 fun Application.connectDatabase(settings: DatabaseSettings): AppDatabase {
-    val dataSource = try {
-        // Open for the whole life of the application, closed when it stops
-        @Suppress("MissingUseCall")
-        HikariDataSource(
-            HikariConfig().apply {
-                jdbcUrl = settings.url
-                username = settings.user
-                password = settings.password
-                // Fails at startup when the first connection cannot be opened
-                initializationFailTimeout = 1
-            },
-        )
-    } catch (exception: PoolInitializationException) {
-        throw IllegalStateException(
-            "Cannot reach PostgreSQL at ${settings.url} (${exception.cause?.message ?: exception.message}). " +
-                "Is it started? docker compose up -d",
-            exception,
-        )
-    }
+    // Open for the whole life of the application, closed when it stops
+    @Suppress("MissingUseCall")
+    val dataSource = openDataSource(settings)
     monitor.subscribe(ApplicationStopped) { dataSource.close() }
+    migrate(dataSource)
+    val database = AppDatabase(exposed = Database.connect(dataSource), settings = settings)
+    monitor.subscribe(ApplicationStopped) { database.close() }
+    return database
+}
+
+/**
+ * Opens a pool of connections to the database, to be closed by the caller. Throws an IllegalStateException that says
+ * how to start PostgreSQL when it is unreachable.
+ */
+fun openDataSource(settings: DatabaseSettings): HikariDataSource = try {
+    HikariDataSource(
+        HikariConfig().apply {
+            jdbcUrl = settings.url
+            username = settings.user
+            password = settings.password
+            // Fails at once when the first connection cannot be opened
+            initializationFailTimeout = 1
+        },
+    )
+} catch (exception: PoolInitializationException) {
+    throw IllegalStateException(
+        "Cannot reach PostgreSQL at ${settings.url} (${exception.cause?.message ?: exception.message}). " +
+            "Is it started? docker compose up -d",
+        exception,
+    )
+}
+
+/** Applies the Flyway migrations that the database has not run yet; never cleans the database. */
+fun migrate(dataSource: DataSource) {
     Flyway
         .configure()
         .dataSource(dataSource)
@@ -113,9 +128,6 @@ fun Application.connectDatabase(settings: DatabaseSettings): AppDatabase {
         .cleanDisabled(true)
         .load()
         .migrate()
-    val database = AppDatabase(exposed = Database.connect(dataSource), settings = settings)
-    monitor.subscribe(ApplicationStopped) { database.close() }
-    return database
 }
 
 // /_health answers within 2 seconds; each driver step stays under the budget
