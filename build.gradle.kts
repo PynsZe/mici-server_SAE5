@@ -71,6 +71,8 @@ dependencies {
     implementation(ktorLibs.server.contentNegotiation)
     implementation(ktorLibs.server.resources)
     implementation(ktorLibs.server.statusPages)
+    implementation(ktorLibs.server.rateLimit)
+    implementation(ktorLibs.server.forwardedHeader)
     implementation(ktorLibs.server.routingOpenapi)
     implementation(ktorLibs.server.swagger)
     implementation(ktorLibs.serialization.kotlinx.json)

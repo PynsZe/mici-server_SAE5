@@ -18,7 +18,7 @@ Ne pas journaliser les recherches ne suffirait pas : le patient n'aurait aucun m
 
 | Le serveur reçoit | Le serveur ne reçoit jamais |
 |---|---|
-| L'adresse IP et l'heure de chaque requête (l'adresse IP reste en mémoire au plus une minute, pour la limite de requêtes, sans jamais être écrite) | Un texte cherché |
+| L'adresse IP et l'heure de chaque requête (l'adresse IP reste en mémoire le temps d'une fenêtre de la limite de requêtes, une minute par défaut, sans jamais être écrite) | Un texte cherché |
 | La version du catalogue du téléphone (`If-None-Match`) | Un médicament du patient |
 | Le nom du fichier téléchargé | Un identifiant du téléphone ou de l'installation |
 | `User-Agent: MICI` | Le modèle ou la version du téléphone |
@@ -178,16 +178,27 @@ Risques restants, acceptés :
 
 Les routes sont publiques, sans authentification : elles ne servent que des fichiers publics et immuables, qui se mettent en cache. Aucune route ne reçoit de paramètre de requête, de cookie ou de corps.
 
-Une limite par adresse IP est décidée (QO-1 du cahier des charges), à implémenter dans #58 : au-delà d'environ 60 requêtes par minute, le serveur répond `429` avec `Retry-After`. Le compteur reste en mémoire sur une fenêtre d'une minute et n'est jamais écrit (ni log, ni fichier, ni base). Risque accepté : une attaque DDoS menée depuis plusieurs machines n'est pas arrêtée par cette limite, et reste à la charge de l'hébergeur.
+Chaque adresse IP a deux limites, décidées dans QO-1 du cahier des charges (#58), chacune avec son propre compteur :
 
-Le chiffre de 60 est un point de départ : ouvrir une fiche demande un groupe de 4 lots, donc 4 requêtes, et en 4G l'opérateur peut mettre beaucoup de téléphones derrière la même adresse IP (CGNAT). Il sera ajusté après le déploiement : #58 le rend réglable.
+| Limite | Routes | Par défaut | Variables |
+|---|---|---|---|
+| `requests` | Manifeste et autres routes légères | 60 requêtes par minute | `RATE_LIMIT_REQUESTS`, `RATE_LIMIT_REQUESTS_WINDOW_SECONDS` |
+| `downloads` | Fichiers du catalogue (environ 1,26 Mo chacun) | 10 téléchargements par minute | `RATE_LIMIT_DOWNLOADS`, `RATE_LIMIT_DOWNLOADS_WINDOW_SECONDS` |
+
+Une route est placée sous l'une des deux avec `limitedPerIp(IpLimit.REQUESTS)` ou `limitedPerIp(IpLimit.DOWNLOADS)` (`plugins/RateLimiting.kt`). Au-delà, le serveur répond `429` avec `Retry-After`. Le compteur d'une adresse reste en mémoire jusqu'à la fin de sa fenêtre, puis il est oublié. Il n'est jamais écrit : ni log, ni fichier, ni base. Le plugin de Ktor écrit l'adresse dans ses logs de niveau DEBUG et TRACE : `logback.xml` les coupe, et `IpAddressPrivacyTest` vérifie qu'aucun log ne la contient.
+
+Les deux chiffres sont larges, car beaucoup de téléphones peuvent partager une même adresse IP : celle d'un opérateur mobile (CGNAT en 4G) ou du Wi-Fi d'un hôpital, où se retrouvent justement des patients MICI. Ouvrir une fiche demande déjà 4 requêtes (un groupe de lots). Un téléphone ne télécharge un fichier du catalogue qu'à une nouvelle version, une fois par mois environ : 10 par minute laisse passer de nombreux téléphones derrière la même adresse, tout en empêchant un client seul de télécharger le catalogue en boucle (plus de 12 Mo par minute). Les chiffres seront ajustés après le déploiement, sans changer le code.
+
+Derrière le reverse proxy, le serveur voit l'adresse du proxy pour toutes les requêtes. Avec `TRUSTED_PROXY=true`, il prend l'adresse du téléphone dans la dernière valeur de `X-Forwarded-For`, celle qu'ajoute le proxy. Sans ce réglage (par défaut), il ignore cet en-tête : n'importe quel client pourrait l'écrire pour changer d'adresse à chaque requête et échapper à la limite. Ne l'activer que si le serveur n'est joignable qu'à travers le proxy.
+
+Risque accepté : une attaque DDoS menée depuis plusieurs machines n'est pas arrêtée par ces limites, et reste à la charge de l'hébergeur.
 
 Sur un `429`, le téléphone attend le nombre de secondes de `Retry-After`, puis réessaie. Un `429` n'est jamais traité comme un lot indisponible : il n'ouvre jamais le lien « Lire la notice complète », car le site de l'ANSM apprendrait quel médicament est consulté.
 
 | Route | `operationId` | Réponses |
 |---|---|---|
-| `GET /catalog/v1/manifest` | `getCatalogManifest` | `200` ; `304` si le téléphone est à jour ; `503` si aucun fichier n'est encore généré ; `429` au-delà de la limite par adresse IP (à partir de #58) |
-| `GET /catalog/v1/files/{fileName}` | `downloadCatalogFile` | `200` ; `404` si le nom n'est pas un fichier publié ; `429` au-delà de la limite par adresse IP (à partir de #58) |
+| `GET /catalog/v1/manifest` | `getCatalogManifest` | `200` ; `304` si le téléphone est à jour ; `503` si aucun fichier n'est encore généré ; `429` au-delà de la limite `requests` |
+| `GET /catalog/v1/files/{fileName}` | `downloadCatalogFile` | `200` ; `404` si le nom n'est pas un fichier publié ; `429` au-delà de la limite `downloads` |
 
 ### Manifeste
 
