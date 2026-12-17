@@ -13,10 +13,12 @@ internal fun insertImport(
     source: String = "BDPM",
     status: String = "running",
     finishedAt: OffsetDateTime? = null,
+    sourceFingerprint: String? = null,
 ): Long = CatalogImportTable.insert { row ->
     row[sourceCol] = source
     row[CatalogImportTable.status] = status
     row[CatalogImportTable.finishedAt] = finishedAt
+    row[CatalogImportTable.sourceFingerprint] = sourceFingerprint
 }[CatalogImportTable.id]
 
 internal fun insertSubstance(code: String = "1234", name: String = "PARACÉTAMOL"): Long = SubstanceTable.insert { row ->

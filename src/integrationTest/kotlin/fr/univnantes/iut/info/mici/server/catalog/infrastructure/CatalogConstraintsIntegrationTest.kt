@@ -11,7 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-// Each test breaks one rule of V001 on an otherwise valid row, and expects PostgreSQL to refuse it
+// Each test breaks one rule of the migrations on an otherwise valid row, and expects PostgreSQL to refuse it
 class CatalogConstraintsIntegrationTest {
 
     // Each test starts on an empty catalog with these rows
@@ -60,6 +60,14 @@ class CatalogConstraintsIntegrationTest {
     @Test
     fun `an import cannot finish before it starts`() =
         assertRejected(Violation.CHECK) { insertImport(finishedAt = OffsetDateTime.now().minusDays(1)) }
+
+    @Test
+    fun `a fingerprint shorter than 64 characters is rejected`() =
+        assertRejected(Violation.CHECK) { insertImport(sourceFingerprint = "0".repeat(63)) }
+
+    @Test
+    fun `a fingerprint with a non-hexadecimal character is rejected`() =
+        assertRejected(Violation.CHECK) { insertImport(sourceFingerprint = "0".repeat(63) + "g") }
 
     // substance
 
