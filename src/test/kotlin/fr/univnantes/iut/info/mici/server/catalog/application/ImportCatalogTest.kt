@@ -39,6 +39,26 @@ class ImportCatalogTest {
     }
 
     @Test
+    fun `marks the import as succeeded with the fingerprint of the source`() {
+        val repository = RecordingRepository(storedSummary = summary)
+
+        runBlocking { ImportCatalog(repository)(FakeSource(productCount = 2)) }
+
+        assertEquals(expected = FINGERPRINT, actual = repository.succeededFingerprint)
+    }
+
+    @Test
+    fun `marks the import as failed, before storing anything, when the fingerprint cannot be computed`() {
+        val repository = RecordingRepository(storedSummary = summary)
+        val source = FakeSource(productCount = 2, fingerprintError = IllegalStateException("CIS_bdpm.txt is missing"))
+
+        assertFailsWith<IllegalStateException> { runBlocking { ImportCatalog(repository)(source) } }
+
+        assertEquals(expected = listOf("start bdpm", "fail 7"), actual = repository.calls)
+        assertEquals(expected = "CIS_bdpm.txt is missing", actual = repository.failMessage)
+    }
+
+    @Test
     fun `marks the import as succeeded without a date when the source gives none`() {
         val repository = RecordingRepository(storedSummary = summary)
 
@@ -106,6 +126,7 @@ class ImportCatalogTest {
     ) : CatalogImportRepository {
         val calls = mutableListOf<String>()
         var failMessage: String? = null
+        var succeededFingerprint: SourceFingerprint? = null
 
         override suspend fun start(source: String): ImportId {
             calls += "start $source"
@@ -118,8 +139,9 @@ class ImportCatalogTest {
             return storedSummary
         }
 
-        override suspend fun succeed(importId: ImportId, sourceUpdatedOn: LocalDate?) {
+        override suspend fun succeed(importId: ImportId, sourceUpdatedOn: LocalDate?, fingerprint: SourceFingerprint) {
             calls += "succeed ${importId.value} ${sourceUpdatedOn ?: "no date"}"
+            succeededFingerprint = fingerprint
         }
 
         override suspend fun fail(importId: ImportId, message: String) {
@@ -129,14 +151,19 @@ class ImportCatalogTest {
         }
 
         override suspend fun activeProductCount(): Int = activeProducts
+
+        override suspend fun lastSucceededFingerprint(): SourceFingerprint? = null
     }
 
     /** Source named bdpm with [productCount] products and nothing else, whose fingerprint is [FINGERPRINT]. */
-    private class FakeSource(private val productCount: Int, private val updatedOn: LocalDate? = null) :
-        CatalogueSource {
+    private class FakeSource(
+        private val productCount: Int,
+        private val updatedOn: LocalDate? = null,
+        private val fingerprintError: Exception? = null,
+    ) : CatalogueSource {
         override val name = "bdpm"
 
-        override fun fingerprint(): SourceFingerprint = FINGERPRINT
+        override fun fingerprint(): SourceFingerprint = fingerprintError?.let { throw it } ?: FINGERPRINT
 
         override fun updatedOn(): LocalDate? = updatedOn
 

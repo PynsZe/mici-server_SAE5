@@ -1,6 +1,7 @@
 package fr.univnantes.iut.info.mici.server.catalog.domain.ingestion
 
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceFingerprint
 import java.time.LocalDate
 
 /**
@@ -32,8 +33,9 @@ interface CatalogImportRepository {
      *
      * @param importId import to mark, from [start].
      * @param sourceUpdatedOn date the source was last updated, shown for the licence; null when it is unknown.
+     * @param fingerprint fingerprint of the imported source, compared by the next imports.
      */
-    suspend fun succeed(importId: ImportId, sourceUpdatedOn: LocalDate?)
+    suspend fun succeed(importId: ImportId, sourceUpdatedOn: LocalDate?, fingerprint: SourceFingerprint)
 
     /**
      * Marks an import as failed; the catalog keeps what the last successful import stored.
@@ -49,4 +51,12 @@ interface CatalogImportRepository {
      * @return the number of medicinal products whose `withdrawn_at` is null; 0 before the first import.
      */
     suspend fun activeProductCount(): Int
+
+    /**
+     * Reads the fingerprint of the last successful import, to skip a source that did not change.
+     *
+     * @return the fingerprint of the last successful import; null before the first one, or when that import was made
+     * before the fingerprints were recorded.
+     */
+    suspend fun lastSucceededFingerprint(): SourceFingerprint?
 }

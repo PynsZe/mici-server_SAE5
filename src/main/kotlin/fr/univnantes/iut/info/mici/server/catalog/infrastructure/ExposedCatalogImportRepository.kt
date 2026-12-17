@@ -4,18 +4,21 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.CatalogImport
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportId
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportSummary
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceFingerprint
 import fr.univnantes.iut.info.mici.server.shared.infrastructure.query
+import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.javatime.CurrentTimestampWithTimeZone
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import java.time.LocalDate
 
 /**
- * Imports of the catalog stored in PostgreSQL, in the tables of V001.
+ * Imports of the catalog stored in PostgreSQL, in the tables of the Flyway migrations.
  *
  * @param database database that holds the catalog.
  */
@@ -29,12 +32,24 @@ class ExposedCatalogImportRepository(private val database: Database) : CatalogIm
         CatalogWriter(importId = importId.value).write(source)
     }
 
-    override suspend fun succeed(importId: ImportId, sourceUpdatedOn: LocalDate?) {
-        finish(importId = importId, status = STATUS_SUCCEEDED, sourceUpdatedOn = sourceUpdatedOn, errorMessage = null)
+    override suspend fun succeed(importId: ImportId, sourceUpdatedOn: LocalDate?, fingerprint: SourceFingerprint) {
+        finish(
+            importId = importId,
+            status = STATUS_SUCCEEDED,
+            sourceUpdatedOn = sourceUpdatedOn,
+            fingerprint = fingerprint,
+            errorMessage = null,
+        )
     }
 
     override suspend fun fail(importId: ImportId, message: String) {
-        finish(importId = importId, status = STATUS_FAILED, sourceUpdatedOn = null, errorMessage = message)
+        finish(
+            importId = importId,
+            status = STATUS_FAILED,
+            sourceUpdatedOn = null,
+            fingerprint = null,
+            errorMessage = message,
+        )
     }
 
     override suspend fun activeProductCount(): Int = database.query {
@@ -45,13 +60,32 @@ class ExposedCatalogImportRepository(private val database: Database) : CatalogIm
             .toInt()
     }
 
-    private suspend fun finish(importId: ImportId, status: String, sourceUpdatedOn: LocalDate?, errorMessage: String?) {
+    // The identifiers grow with each import, and two imports never run at once: the highest one is the last
+    override suspend fun lastSucceededFingerprint(): SourceFingerprint? = database.query {
+        CatalogImportTable
+            .select(CatalogImportTable.sourceFingerprint)
+            .where { CatalogImportTable.status eq STATUS_SUCCEEDED }
+            .orderBy(CatalogImportTable.id, SortOrder.DESC)
+            .limit(1)
+            .singleOrNull()
+            ?.get(CatalogImportTable.sourceFingerprint)
+            ?.let(::SourceFingerprint)
+    }
+
+    private suspend fun finish(
+        importId: ImportId,
+        status: String,
+        sourceUpdatedOn: LocalDate?,
+        fingerprint: SourceFingerprint?,
+        errorMessage: String?,
+    ) {
         val updated = database.query {
             CatalogImportTable.update({
                 CatalogImportTable.id eq importId.value
             }) { row ->
                 row[CatalogImportTable.status] = status
                 row[CatalogImportTable.sourceUpdatedOn] = sourceUpdatedOn
+                row[CatalogImportTable.sourceFingerprint] = fingerprint?.value
                 row[CatalogImportTable.errorMessage] = errorMessage
                 row[finishedAt] = CurrentTimestampWithTimeZone
             }
