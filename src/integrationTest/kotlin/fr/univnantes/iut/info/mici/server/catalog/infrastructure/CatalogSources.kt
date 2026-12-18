@@ -23,11 +23,10 @@ internal class InMemoryCatalogueSource(
     private val compositions: List<SourceComposition> = emptyList(),
     private val genericGroupMembers: List<SourceGenericGroupMember> = emptyList(),
     private val productAtcCodes: List<SourceProductAtc> = emptyList(),
-    private val updatedOn: LocalDate? = null,
 ) : CatalogueSource {
     override val name = "test"
 
-    override fun updatedOn() = updatedOn
+    override fun updatedOn(): LocalDate? = null
 
     override fun products() = products.asSequence()
 
@@ -38,6 +37,12 @@ internal class InMemoryCatalogueSource(
     override fun genericGroupMembers() = genericGroupMembers.asSequence()
 
     override fun productAtcCodes() = productAtcCodes.asSequence()
+}
+
+// A source dated by the BDPM
+internal class DatedCatalogueSource(source: CatalogueSource, private val updatedOn: LocalDate) :
+    CatalogueSource by source {
+    override fun updatedOn() = updatedOn
 }
 
 // A source whose last file is cut: reading it fails once the other files are stored

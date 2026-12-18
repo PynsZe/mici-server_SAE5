@@ -181,7 +181,10 @@ class ExposedCatalogImportRepositoryIntegrationTest {
 
     @Test
     fun `a successful import records the date of its source`() {
-        val source = InMemoryCatalogueSource(products = listOf(product(cisCode = CIS_A)), updatedOn = SOURCE_DATE)
+        val source = DatedCatalogueSource(
+            source = InMemoryCatalogueSource(products = listOf(product(cisCode = CIS_A))),
+            updatedOn = SOURCE_DATE,
+        )
 
         runBlocking { ImportCatalog(repository)(source) }
 
