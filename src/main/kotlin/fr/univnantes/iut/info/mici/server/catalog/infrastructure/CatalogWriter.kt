@@ -1,5 +1,6 @@
 package fr.univnantes.iut.info.mici.server.catalog.infrastructure
 
+import fr.univnantes.iut.info.mici.server.catalog.domain.Dispensing
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportSummary
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceComposition
@@ -183,17 +184,29 @@ internal class CatalogWriter(private val importId: Long) {
         }
     }
 
-    // Replaced as a whole, like the ATC codes; a line the source repeats is kept once
+    // Replaced as a whole, like the ATC codes; a line the source repeats is kept once. The dispensing deduced from the
+    // conditions is stored with them: the phone never gets the conditions themselves
     private fun writeDispensingConditions(
         conditions: Sequence<SourceDispensingCondition>,
         products: Map<String, Long>,
     ) {
         DispensingConditionTable.deleteWhere { productId inSubQuery productIdsOfThisImport() }
+        ProductDispensingTable.deleteWhere { productId inSubQuery productIdsOfThisImport() }
         val (known, unknown) = conditions.distinct().partition { it.cisCode.value in products }
         warnSkipped(importId = importId, what = "dispensing conditions", cisCodes = unknown.map { it.cisCode.value })
         DispensingConditionTable.batchInsert(known, shouldReturnGeneratedValues = false) { condition ->
             this[DispensingConditionTable.productId] = products.getValue(condition.cisCode.value)
             this[DispensingConditionTable.label] = condition.label
+        }
+        val conditionsByProduct = known.groupBy(
+            keySelector = { products.getValue(it.cisCode.value) },
+            valueTransform = SourceDispensingCondition::label,
+        )
+        ProductDispensingTable.batchInsert(conditionsByProduct.entries, shouldReturnGeneratedValues = false) { entry ->
+            val dispensing = Dispensing.fromConditions(entry.value)
+            this[ProductDispensingTable.productId] = entry.key
+            this[ProductDispensingTable.hospitalOnly] = dispensing.isHospitalOnly
+            this[ProductDispensingTable.prescriptionOnly] = dispensing.isPrescriptionOnly
         }
     }
 
