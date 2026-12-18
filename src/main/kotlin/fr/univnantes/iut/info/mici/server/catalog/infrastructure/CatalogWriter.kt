@@ -194,6 +194,7 @@ internal class CatalogWriter(private val importId: Long) {
         ProductDispensingTable.deleteWhere { productId inSubQuery productIdsOfThisImport() }
         val (known, unknown) = conditions.distinct().partition { it.cisCode.value in products }
         warnSkipped(importId = importId, what = "dispensing conditions", cisCodes = unknown.map { it.cisCode.value })
+        warnUnknownConditions(importId = importId, conditions = known)
         DispensingConditionTable.batchInsert(known, shouldReturnGeneratedValues = false) { condition ->
             this[DispensingConditionTable.productId] = products.getValue(condition.cisCode.value)
             this[DispensingConditionTable.label] = condition.label
@@ -236,7 +237,16 @@ internal class CatalogWriter(private val importId: Long) {
 }
 
 private const val MAX_LOGGED_CODES = 10
+private const val CONDITIONS_WITHOUT_EFFECT_FILE = "/catalog/dispensing-conditions-without-effect.txt"
 private val logger = LoggerFactory.getLogger(CatalogWriter::class.java)
+
+// The conditions known to keep the product neither for the hospital nor on prescription, one per line
+private val conditionsWithoutEffect: Set<String> by lazy {
+    val file = checkNotNull(CatalogWriter::class.java.getResourceAsStream(CONDITIONS_WITHOUT_EFFECT_FILE)) {
+        "$CONDITIONS_WITHOUT_EFFECT_FILE is missing"
+    }
+    file.bufferedReader().useLines { lines -> lines.filter(String::isNotBlank).toSet() }
+}
 
 private fun warnSkipped(importId: Long, what: String, cisCodes: List<String>) {
     if (cisCodes.isEmpty()) return
@@ -247,5 +257,18 @@ private fun warnSkipped(importId: Long, what: String, cisCodes: List<String>) {
         cisCodes.size,
         what,
         examples,
+    )
+}
+
+// A condition the rule does not know may be a known one the source rewrote: the medication sheet would lose it silently
+private fun warnUnknownConditions(importId: Long, conditions: List<SourceDispensingCondition>) {
+    val labels = conditions.mapTo(LinkedHashSet()) { it.label }
+    val unknown = labels.filterNot { Dispensing.hasEffect(it) || it in conditionsWithoutEffect }
+    if (unknown.isEmpty()) return
+    logger.warn(
+        "Import {}: dispensing conditions unknown to the medication sheet, to add to Dispensing or to {}: {}",
+        importId,
+        CONDITIONS_WITHOUT_EFFECT_FILE,
+        unknown.joinToString(separator = " | "),
     )
 }

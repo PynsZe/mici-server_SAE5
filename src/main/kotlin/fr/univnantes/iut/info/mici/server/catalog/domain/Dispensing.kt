@@ -30,11 +30,23 @@ data class Dispensing(val isHospitalOnly: Boolean, val isPrescriptionOnly: Boole
         fun fromConditions(conditions: Collection<String>): Dispensing {
             require(conditions.isNotEmpty()) { "A product without condition has no dispensing" }
             return Dispensing(
-                isHospitalOnly = conditions.any { it in HOSPITAL_CONDITIONS },
-                isPrescriptionOnly = conditions.any { condition ->
-                    condition in PRESCRIPTION_LISTS || PRESCRIPTION_PREFIXES.any { condition.startsWith(it) }
-                },
+                isHospitalOnly = conditions.any(::isHospitalCondition),
+                isPrescriptionOnly = conditions.any(::isPrescriptionCondition),
             )
         }
+
+        /**
+         * Tells whether a condition counts in the rule. The rule compares exact texts: a text the source changes, even
+         * by one capital letter, no longer counts.
+         *
+         * @param condition a condition, as the source writes it.
+         * @return true if [condition] keeps the product for the hospital or asks for a prescription.
+         */
+        fun hasEffect(condition: String): Boolean = isHospitalCondition(condition) || isPrescriptionCondition(condition)
+
+        private fun isHospitalCondition(condition: String) = condition in HOSPITAL_CONDITIONS
+
+        private fun isPrescriptionCondition(condition: String) =
+            condition in PRESCRIPTION_LISTS || PRESCRIPTION_PREFIXES.any { condition.startsWith(it) }
     }
 }

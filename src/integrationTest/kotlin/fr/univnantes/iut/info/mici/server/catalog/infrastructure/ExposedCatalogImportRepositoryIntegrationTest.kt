@@ -1,5 +1,9 @@
 package fr.univnantes.iut.info.mici.server.catalog.infrastructure
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import fr.univnantes.iut.info.mici.server.catalog.application.ImportCatalog
 import fr.univnantes.iut.info.mici.server.catalog.domain.Dispensing
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportId
@@ -15,6 +19,7 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.junit.jupiter.api.BeforeEach
+import org.slf4j.LoggerFactory
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -170,6 +175,32 @@ class ExposedCatalogImportRepositoryIntegrationTest {
             actual = storedDispensing(),
         )
         assertEquals(expected = 4, actual = count(DispensingConditionTable))
+    }
+
+    @Test
+    fun `a dispensing condition unknown to the rule is logged, a known one is not`() {
+        val logs = ListAppender<ILoggingEvent>().apply { start() }
+        val writerLogger = LoggerFactory.getLogger(CatalogWriter::class.java) as Logger
+        val conditions = listOf(LIST_I, "renouvellement non restreint", "réservé à l'usage hospitalier")
+        val source = InMemoryCatalogueSource(
+            products = listOf(product(cisCode = CIS_A)),
+            dispensingConditions = conditions.map { dispensingCondition(cisCode = CIS_A, label = it) },
+        )
+
+        writerLogger.addAppender(logs)
+        val importId = try {
+            import(source).first
+        } finally {
+            writerLogger.detachAppender(logs)
+        }
+
+        assertEquals(
+            expected = listOf(
+                "Import ${importId.value}: dispensing conditions unknown to the medication sheet, to add to " +
+                    "Dispensing or to /catalog/dispensing-conditions-without-effect.txt: réservé à l'usage hospitalier",
+            ),
+            actual = logs.list.filter { it.level == Level.WARN }.map { it.formattedMessage },
+        )
     }
 
     @Test

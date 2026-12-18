@@ -61,6 +61,19 @@ class DispensingTest {
     }
 
     @Test
+    fun `only the conditions of the rule have an effect, written exactly as the source does`() {
+        mapOf(
+            LIST_I to true,
+            HOSPITAL_USE to true,
+            "prescription hospitalière" to true,
+            "renouvellement non restreint" to false,
+            "réservé à l'usage hospitalier" to false,
+        ).forEach { (condition, hasEffect) ->
+            assertEquals(expected = hasEffect, actual = Dispensing.hasEffect(condition), message = condition)
+        }
+    }
+
+    @Test
     fun `a product without condition has no dispensing`() {
         assertFailsWith<IllegalArgumentException> { Dispensing.fromConditions(emptyList()) }
     }
