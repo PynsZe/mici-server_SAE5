@@ -40,6 +40,7 @@ class CatalogTablesIntegrationTest {
             insertGenericGroupMember(groupId = insertGenericGroup(), productId = productId)
             insertProductAtc(productId = productId)
             insertDispensingCondition(productId = productId)
+            insertProductDispensing(productId = productId)
             insertInteraction(substances)
             productId
         }
@@ -66,6 +67,7 @@ class CatalogTablesIntegrationTest {
                 GenericGroupMemberTable,
                 ProductAtcTable,
                 DispensingConditionTable,
+                ProductDispensingTable,
                 InteractionTable,
             ).forEach { table ->
                 assertEquals(

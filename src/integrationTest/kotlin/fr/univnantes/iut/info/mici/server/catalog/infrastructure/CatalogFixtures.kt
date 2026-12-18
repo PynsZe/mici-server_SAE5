@@ -115,6 +115,14 @@ internal fun insertDispensingCondition(productId: Long, label: String = "liste I
     }
 }
 
+internal fun insertProductDispensing(productId: Long, hospitalOnly: Boolean = false) {
+    ProductDispensingTable.insert { row ->
+        row[ProductDispensingTable.productId] = productId
+        row[ProductDispensingTable.hospitalOnly] = hospitalOnly
+        row[ProductDispensingTable.prescriptionOnly] = true
+    }
+}
+
 internal fun insertAtcClass(prefix: String = "C10AA", label: String = "Statine") {
     AtcClassTable.insert { row ->
         row[atcPrefix] = prefix
