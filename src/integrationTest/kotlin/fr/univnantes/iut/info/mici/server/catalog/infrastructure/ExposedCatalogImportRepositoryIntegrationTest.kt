@@ -1,9 +1,11 @@
 package fr.univnantes.iut.info.mici.server.catalog.infrastructure
 
 import fr.univnantes.iut.info.mici.server.catalog.application.ImportCatalog
+import fr.univnantes.iut.info.mici.server.catalog.domain.Dispensing
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportId
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportSummary
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
+import fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm.BdpmCatalogueSource
 import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase
 import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase.transaction
 import kotlinx.coroutines.runBlocking
@@ -54,6 +56,7 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         assertEquals(expected = 2, actual = count(GenericGroupMemberTable))
         assertEquals(expected = mapOf(CIS_A to ATC_A), actual = storedAtcCodes())
         assertEquals(expected = setOf(CIS_A to LIST_I, CIS_A to HOSPITAL_ONLY), actual = storedDispensingConditions())
+        assertEquals(expected = mapOf(CIS_A to HOSPITAL_ON_PRESCRIPTION), actual = storedDispensing())
     }
 
     @Test
@@ -136,6 +139,7 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         import(newConditions)
 
         assertEquals(expected = setOf(CIS_B to LIST_I), actual = storedDispensingConditions())
+        assertEquals(expected = mapOf(CIS_B to ON_PRESCRIPTION), actual = storedDispensing())
     }
 
     @Test
@@ -154,6 +158,21 @@ class ExposedCatalogImportRepositoryIntegrationTest {
     }
 
     @Test
+    fun `the sample import gives a product on prescription and a product kept for the hospital`() {
+        import(BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = null))
+
+        assertEquals(
+            expected = mapOf(
+                HUMIRA to ON_PRESCRIPTION,
+                PENTASA to ON_PRESCRIPTION,
+                SAMPLE_FOR_HOSPITAL to Dispensing(isHospitalOnly = true, isPrescriptionOnly = false),
+            ),
+            actual = storedDispensing(),
+        )
+        assertEquals(expected = 4, actual = count(DispensingConditionTable))
+    }
+
+    @Test
     fun `a withdrawn product keeps its ATC code and its dispensing conditions`() {
         import(FULL_SOURCE)
 
@@ -161,6 +180,7 @@ class ExposedCatalogImportRepositoryIntegrationTest {
 
         assertEquals(expected = mapOf(CIS_A to ATC_A), actual = storedAtcCodes())
         assertEquals(expected = setOf(CIS_A to LIST_I, CIS_A to HOSPITAL_ONLY), actual = storedDispensingConditions())
+        assertEquals(expected = mapOf(CIS_A to HOSPITAL_ON_PRESCRIPTION), actual = storedDispensing())
     }
 
     @Test
@@ -242,6 +262,7 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         assertEquals(expected = 2, actual = count(ProductSubstanceTable))
         assertEquals(expected = mapOf(CIS_A to ATC_A), actual = storedAtcCodes())
         assertEquals(expected = setOf(CIS_A to LIST_I, CIS_A to HOSPITAL_ONLY), actual = storedDispensingConditions())
+        assertEquals(expected = mapOf(CIS_A to HOSPITAL_ON_PRESCRIPTION), actual = storedDispensing())
         val failed = transaction {
             CatalogImportTable.selectAll().where { CatalogImportTable.id neq firstImport.value }.single()
         }
@@ -309,12 +330,26 @@ class ExposedCatalogImportRepositoryIntegrationTest {
             .toSet()
     }
 
+    private fun storedDispensing(): Map<String, Dispensing> = transaction {
+        (ProductDispensingTable innerJoin MedicinalProductTable)
+            .selectAll()
+            .associate { row ->
+                row[MedicinalProductTable.cisCode] to Dispensing(
+                    isHospitalOnly = row[ProductDispensingTable.hospitalOnly],
+                    isPrescriptionOnly = row[ProductDispensingTable.prescriptionOnly],
+                )
+            }
+    }
+
     private fun count(table: Table): Int = transaction { table.selectAll().count().toInt() }
 
     private companion object {
         const val CIS_A = "60000001"
         const val CIS_B = "60000002"
         const val CIS_UNKNOWN = "69999999"
+        const val HUMIRA = "60234100"
+        const val PENTASA = "61000001"
+        const val SAMPLE_FOR_HOSPITAL = "62000002"
         const val CIP_A = "3400930000001"
         const val CIP_B = "3400930000002"
         const val ATC_A = "L04AB04"
@@ -323,6 +358,8 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         const val HOSPITAL_ONLY = "réservé à l'usage HOSPITALIER"
         const val UNKNOWN_IMPORT = 999L
         val SOURCE_DATE: LocalDate = LocalDate.of(2026, 11, 27)
+        val ON_PRESCRIPTION = Dispensing(isHospitalOnly = false, isPrescriptionOnly = true)
+        val HOSPITAL_ON_PRESCRIPTION = Dispensing(isHospitalOnly = true, isPrescriptionOnly = true)
 
         val FULL_SOURCE = InMemoryCatalogueSource(
             products = listOf(product(cisCode = CIS_A), product(cisCode = CIS_B)),
