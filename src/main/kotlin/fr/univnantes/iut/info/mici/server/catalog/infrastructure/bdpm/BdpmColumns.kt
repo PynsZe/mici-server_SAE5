@@ -57,5 +57,16 @@ internal enum class GenericGroupColumn {
     SORT_ORDER,
 }
 
+/** Columns of CIS_MITM.txt: one medicinal product of major therapeutic interest per line, with its ATC code. */
+internal enum class ProductAtcColumn {
+    CIS_CODE,
+    ATC_CODE,
+    NAME,
+    HOLDER,
+    OPERATOR,
+    DATE,
+    BDPM_LINK,
+}
+
 /** Field of [column] in a line already split by [readBdpmFile], read by column name rather than by index. */
 internal operator fun <C : Enum<C>> List<String>.get(column: C): String = this[column.ordinal]

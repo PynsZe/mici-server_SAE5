@@ -54,7 +54,7 @@ Pour arrêter la base : `docker compose down`.
 
 Le catalogue des médicaments vient de la BDPM. Pour le remplir ou le mettre à jour :
 
-1. Télécharger depuis [la page de téléchargement de la BDPM](https://base-donnees-publique.medicaments.gouv.fr/telechargement) les quatre fichiers `CIS_bdpm.txt`, `CIS_CIP_bdpm.txt`, `CIS_COMPO_bdpm.txt` et `CIS_GENER_bdpm.txt`, dans un même dossier. Noter la date de mise à jour affichée sur la page : la licence impose de l'afficher dans l'application.
+1. Télécharger depuis [la page de téléchargement de la BDPM](https://base-donnees-publique.medicaments.gouv.fr/telechargement) les cinq fichiers `CIS_bdpm.txt`, `CIS_CIP_bdpm.txt`, `CIS_COMPO_bdpm.txt`, `CIS_GENER_bdpm.txt` et `CIS_MITM.txt`, dans un même dossier. Noter la date de mise à jour affichée sur la page : la licence impose de l'afficher dans l'application.
 2. La base doit tourner (`docker compose up -d`), puis :
 
 ```bash

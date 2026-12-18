@@ -44,4 +44,11 @@ interface CatalogueSource {
      * @return every product of every generic group the source publishes.
      */
     fun genericGroupMembers(): Sequence<SourceGenericGroupMember>
+
+    /**
+     * Reads the ATC codes.
+     *
+     * @return the ATC code of every product that has one in the source.
+     */
+    fun productAtcCodes(): Sequence<SourceProductAtc>
 }

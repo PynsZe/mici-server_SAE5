@@ -8,7 +8,7 @@ Le serveur ne stocke que le catalogue public des médicaments (source initiale :
 
 Le serveur ne stocke aucune donnée de santé. QO-3 est décidée dans mici_server#29 : le téléphone télécharge le catalogue complet et fait toutes les recherches en local. Le serveur n'a pas de route de recherche (voir [api-catalog.md](api-catalog.md)).
 
-Le schéma est créé par la migration Flyway `V001__init_catalog.sql`. Les tables du catalogue sont remplies par un import depuis la source, jamais par le client. Une table de traçabilité (`catalog_import`) donne la date de mise à jour de la source, que l'application doit afficher.
+Le schéma est créé par les migrations Flyway `V001__init_catalog.sql`, `V002__add_product_atc.sql` et `V003__add_atc_class.sql`. Les tables du catalogue sont remplies par un import depuis la source, jamais par le client, sauf `atc_class`, tenue par l'équipe dans les migrations. Une table de traçabilité (`catalog_import`) donne la date de mise à jour de la source, que l'application doit afficher.
 
 ## Diagramme
 
@@ -63,6 +63,15 @@ erDiagram
         BIGINT product_id PK
         SMALLINT generic_type "0 a 4"
     }
+    PRODUCT_ATC {
+        BIGINT product_id PK
+        TEXT atc_code "ex. L04AB04"
+    }
+    ATC_CLASS {
+        TEXT atc_prefix PK "ex. L04AB"
+        TEXT label "ex. Anti-TNF alpha"
+        BOOLEAN is_biotherapy
+    }
     EXCIPIENT {
         BIGSERIAL id PK
         TEXT name UK "table vide"
@@ -94,6 +103,8 @@ erDiagram
     SUBSTANCE ||--o{ PRODUCT_SUBSTANCE : "est dans"
     GENERIC_GROUP ||--|{ GENERIC_GROUP_MEMBER : "regroupe"
     MEDICINAL_PRODUCT ||--o{ GENERIC_GROUP_MEMBER : "appartient à"
+    MEDICINAL_PRODUCT ||--o| PRODUCT_ATC : "a"
+    PRODUCT_ATC }o--o| ATC_CLASS : "plus long préfixe du code"
     MEDICINAL_PRODUCT ||..o{ PRODUCT_EXCIPIENT : "contient"
     EXCIPIENT ||..o{ PRODUCT_EXCIPIENT : "est dans"
     SUBSTANCE ||..o{ INTERACTION : "substance A"
@@ -102,7 +113,7 @@ erDiagram
 
 ## Tables actuelles
 
-Le schéma complet est écrit dans la migration `src/main/resources/db/migration/V001__init_catalog.sql`, qui est la source de vérité. Ci-dessous, ce que chaque table représente et les choix qui ne se lisent pas dans le SQL.
+Le schéma complet est écrit dans les migrations de `src/main/resources/db/migration`, qui sont la source de vérité. Ci-dessous, ce que chaque table représente et les choix qui ne se lisent pas dans le SQL.
 
 **`catalog_import`** : une ligne par import du catalogue.
 
@@ -147,6 +158,48 @@ Le schéma complet est écrit dans la migration `src/main/resources/db/migration
 
 - `generic_type` : de 0 à 4 (0 = princeps, 1 = générique). Le 15/12/2026, les fichiers contiennent 0, 1, 2 et 4, jamais 3.
 - Comme pour la composition, les appartenances des spécialités présentes dans l'import sont supprimées puis réinsérées (#32) ; le groupe lui-même n'est jamais supprimé. Une spécialité retirée garde ses groupes : on peut encore proposer ses génériques (QO-5).
+
+**`product_atc`** : le code ATC d'une spécialité, lu dans `CIS_MITM.txt` (#50).
+
+- Seuls les médicaments d'intérêt thérapeutique majeur en ont un : environ 57 % des spécialités commercialisées. Une spécialité sans code n'a ni classe ni étiquette « Biothérapie ».
+- `atc_code` : code de niveau 5 (`L04AB04`) ou de niveau 4 (`A02AH`), dont la forme est vérifiée par un `CHECK`. Une spécialité a au plus un code.
+- Comme pour la composition, le code des spécialités présentes dans l'import est supprimé puis réinséré : une spécialité que la source ne classe plus perd son code. Une spécialité retirée garde le sien.
+
+**`atc_class`** : les classes thérapeutiques utiles à MICI, avec leur libellé en français (#50). La BDPM ne donne pas de libellé pour les codes ATC : l'équipe les tient, et `V003` les écrit.
+
+- Une spécialité prend la classe dont `atc_prefix` est le plus long début de son code ATC : `L04AG05` (védolizumab) donne « Anti-intégrine », `L04AG08` (ocrélizumab) « Anticorps monoclonal ». Sans code, ou sans préfixe qui convient, elle n'a ni classe ni étiquette.
+- `is_biotherapy` donne l'étiquette « Biothérapie » : anti-TNF (`L04AB`), anti-interleukines (`L04AC`) et anticorps monoclonaux (`L04AG`), soit 108 spécialités de `CIS_MITM.txt`, dont 107 commercialisées. Les inhibiteurs de JAK (`L04AF`) sont des petites molécules de synthèse : pas d'étiquette.
+- Les libellés sont ceux de l'équipe, validés par le PO. Les préfixes ont été vérifiés sur l'[index ATC de l'OMS](https://atcddd.fhi.no/atc_ddd_index/) les 17 et 18/12/2026 (index mis à jour le 20/01/2026). Seuls les codes viennent de l'OMS : ses libellés, sous licence, ne sont pas repris.
+
+| Classe | Préfixes ATC | Biothérapie |
+|---|---|---|
+| Aminosalicylé | `A07EC` | |
+| Corticoïde à action intestinale | `A07EA` | |
+| Corticoïde | `H02AB` | |
+| Immunosuppresseur (thiopurine) | `L04AX01`, `L01BB02` | |
+| Immunosuppresseur (méthotrexate) | `L04AX03` | |
+| Immunosuppresseur (anticalcineurine) | `L04AD` | |
+| Anti-TNF alpha | `L04AB` | oui |
+| Anti-interleukine | `L04AC` | oui |
+| Anticorps monoclonal | `L04AG` | oui |
+| Anti-intégrine | `L04AG03`, `L04AG05` | oui |
+| Inhibiteur de JAK | `L04AF` | |
+| Modulateur des récepteurs S1P | `L04AE` | |
+| Antalgique | `N02A`, `N02B` | |
+| Antidiarrhéique | `A07DA` | |
+| Fer | `B03A` | |
+| Antispasmodique | `A03A`, `A03BB` | |
+
+Préfixes laissés de côté exprès :
+
+- `L01BA01` : le méthotrexate de chimiothérapie. L'afficher comme traitement des MICI serait trompeur.
+- Le reste de `A03` : `A03F` (propulsifs, comme le métoclopramide) et `A03BA` (atropine) ne sont pas des antispasmodiques pour les MICI. Seul `A03BB` (butylbromure de scopolamine) est gardé.
+- `N02C` : les antimigraineux ne sont pas des antalgiques.
+- Les antibiotiques : pas de classe.
+
+Une classe ne se change que par une nouvelle migration : une migration appliquée n'est jamais modifiée.
+
+**À vérifier chaque année, en janvier** : les changements de l'index ATC de l'OMS (codes ajoutés, déplacés ou supprimés). Si un préfixe de ce tableau change, ou si un nouveau traitement des MICI arrive sous un autre préfixe, une migration met `atc_class` à jour.
 
 **`excipient`** et **`product_excipient`** : vides au début. Elles servent à gérer les intolérances aux excipients (CDC 2.5). La composition de la source ne les liste probablement pas : à vérifier.
 
@@ -197,6 +250,7 @@ Les fichiers réels ont été lus en entier par le lecteur de l'import (`catalog
 - Colonnes séparées par des tabulations, sans en-tête : 12 pour `CIS_bdpm.txt`, 13 pour `CIS_CIP_bdpm.txt`, 8 pour `CIS_COMPO_bdpm.txt`, 5 pour `CIS_GENER_bdpm.txt`. Un autre nombre fait échouer l'import. Plus de 2 400 champs ont des espaces au début ou à la fin : le lecteur les retire.
 - Taux de remboursement écrits `65%` ou `65 %`. Prix : 514 présentations ont une virgule pour les milliers (`1,466,29`) ; le plus cher vaut 66 596,25 €, ce qui tient dans `NUMERIC(10, 2)`.
 - Dosage et référence de dosage vides sur 2 853 lignes de composition : stockés à `NULL`.
+- `CIS_MITM.txt`, lu depuis #50 (fichier du 17/12/2026) : Windows-1252, fins de ligne CRLF, 7 colonnes, 7 855 lignes et un seul code par CIS (7 769 codes de niveau 5, 86 de niveau 4). 2 lignes citent un CIS absent de `CIS_bdpm.txt` : elles sont ignorées et journalisées en `WARN`.
 - Trois écarts entre fichiers, et ce qu'en fait l'import (#32) :
   - 5 présentations ont un CIS absent de `CIS_bdpm.txt` : elles sont ignorées, et leur nombre est journalisé en `WARN`.
   - 2 501 lignes de `CIS_GENER_bdpm.txt` (sur 10 702) ont un CIS absent de `CIS_bdpm.txt` : ces membres sont ignorés et journalisés en `WARN`. Les 1 700 groupes sont tous créés, y compris les 153 qui n'ont alors aucun membre : un groupe existe toujours pour son code, pour une future recherche groupe → spécialités.
@@ -225,7 +279,7 @@ Une spécialité peut donc avoir `authorization_status = 'withdrawn'` et `withdr
 | Liste fermée | `TEXT` + `CHECK` | statut d'import, nature, sévérité, type de générique |
 | Statut de la source | `TEXT` + `CHECK` | code normalisé, traduit à l'import depuis le libellé de la source |
 
-Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_at`, mis à jour par un trigger (`set_updated_at()`, défini une seule fois dans V001). Les noms de tables et de colonnes sont en anglais, en snake_case. Une clé étrangère n'a jamais `ON DELETE CASCADE` : l'import ne supprime rien, sauf les lignes de `product_substance` et de `generic_group_member`, remplacées à chaque import.
+Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_at`, mis à jour par un trigger (`set_updated_at()`, défini une seule fois dans V001). Les noms de tables et de colonnes sont en anglais, en snake_case. Une clé étrangère n'a jamais `ON DELETE CASCADE` : l'import ne supprime rien, sauf les lignes de `product_substance`, de `generic_group_member` et de `product_atc`, remplacées à chaque import.
 
 ## Évolutions prévues
 
@@ -238,7 +292,7 @@ Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_a
 | Spécialité | informations importantes | QO-5 : distinguer retrait définitif et rupture temporaire |
 | Source du catalogue | importer depuis Info Médicament (data.gouv) à la place de la BDPM | la BDPM devient Info Médicament en janvier 2027 |
 
-Chaque ajout passera par une migration Flyway (`V002__xxx.sql`, etc.). Une migration appliquée n'est jamais modifiée. L'import sera isolé derrière une interface (`CatalogueSource`) : changer de source ne devrait pas changer le schéma, tant que les codes CIS et CIP restent les mêmes.
+Chaque ajout passera par une migration Flyway (`V004__xxx.sql`, etc.). Une migration appliquée n'est jamais modifiée. L'import sera isolé derrière une interface (`CatalogueSource`) : changer de source ne devrait pas changer le schéma, tant que les codes CIS et CIP restent les mêmes.
 
 ## Questions ouvertes
 
@@ -255,4 +309,4 @@ Autres :
 6. Format des nouveaux fichiers d'Info Médicament : l'import en dépendra.
 7. Sources à ajouter pour ces deux dates : la BDPM devient Info Médicament en janvier 2027, et le thésaurus de l'ANSM disparaît en juin 2027.
 
-Décidé : les colonnes de la source que l'application n'utilise pas aujourd'hui (`cip7`, `link_number`, `dispensing_fee_eur`, `sort_order`, etc.) sont conservées dans V001, leur impact est faible. L'import ne supprime jamais de ligne, sauf la composition et les membres des groupes génériques, remplacés à chaque import (#32).
+Décidé : les colonnes de la source que l'application n'utilise pas aujourd'hui (`cip7`, `link_number`, `dispensing_fee_eur`, `sort_order`, etc.) sont conservées dans V001, leur impact est faible. L'import ne supprime jamais de ligne, sauf la composition et les membres des groupes génériques, remplacés à chaque import (#32), et les codes ATC (#50).

@@ -6,6 +6,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceCompositio
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGroupMember
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProductAtc
 import org.jetbrains.exposed.v1.core.BooleanColumnType
 import org.jetbrains.exposed.v1.core.CustomFunction
 import org.jetbrains.exposed.v1.core.Table
@@ -40,6 +41,7 @@ internal class CatalogWriter(private val importId: Long) {
         val presentationCount = writePresentations(source.presentations(), products)
         writeCompositions(source.compositions(), products, substances)
         writeGenericGroups(source.genericGroupMembers(), products)
+        writeAtcCodes(source.productAtcCodes(), products)
         return ImportSummary(
             importedProductCount = products.size,
             importedPresentationCount = presentationCount,
@@ -92,7 +94,9 @@ internal class CatalogWriter(private val importId: Long) {
             this[MedicinalProductTable.lastSeenImportId] = importId
             this[MedicinalProductTable.withdrawnAt] = null
         }
-        return productsOfThisImport()
+        return MedicinalProductTable
+            .select(MedicinalProductTable.id, MedicinalProductTable.cisCode)
+            .where { MedicinalProductTable.lastSeenImportId eq importId }
             .associate { row -> row[MedicinalProductTable.cisCode] to row[MedicinalProductTable.id] }
     }
 
@@ -166,6 +170,17 @@ internal class CatalogWriter(private val importId: Long) {
         }
     }
 
+    // Replaced as a whole, like the composition: a product the source no longer classifies loses its code
+    private fun writeAtcCodes(atcCodes: Sequence<SourceProductAtc>, products: Map<String, Long>) {
+        ProductAtcTable.deleteWhere { productId inSubQuery productIdsOfThisImport() }
+        val (known, unknown) = atcCodes.partition { it.cisCode.value in products }
+        warnSkipped(what = "ATC codes", cisCodes = unknown.map { it.cisCode.value })
+        ProductAtcTable.batchInsert(known, shouldReturnGeneratedValues = false) { line ->
+            this[ProductAtcTable.productId] = products.getValue(line.cisCode.value)
+            this[ProductAtcTable.atcCode] = line.atcCode.value
+        }
+    }
+
     // What an earlier import saw and this one did not; already withdrawn lines keep the date they were first missed
     private fun markWithdrawals(): Int {
         val products = MedicinalProductTable.update({
@@ -176,10 +191,6 @@ internal class CatalogWriter(private val importId: Long) {
         }) { row -> row[withdrawnAt] = CurrentTimestampWithTimeZone }
         return products + presentations
     }
-
-    private fun productsOfThisImport(): Query = MedicinalProductTable
-        .select(MedicinalProductTable.id, MedicinalProductTable.cisCode)
-        .where { MedicinalProductTable.lastSeenImportId eq importId }
 
     private fun productIdsOfThisImport(): Query = MedicinalProductTable
         .select(MedicinalProductTable.id)

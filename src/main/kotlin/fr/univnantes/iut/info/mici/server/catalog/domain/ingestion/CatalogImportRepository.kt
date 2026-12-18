@@ -17,9 +17,9 @@ interface CatalogImportRepository {
     suspend fun start(source: String): ImportId
 
     /**
-     * Stores what the source publishes, in one transaction: adds and updates the lines, replaces the compositions and
-     * the generic group members, then marks as withdrawn what the source no longer publishes. Nothing is changed if
-     * it throws. Throws as well if another import is running.
+     * Stores what the source publishes, in one transaction: adds and updates the lines, replaces the compositions, the
+     * generic group members and the ATC codes, then marks as withdrawn what the source no longer publishes. Nothing is
+     * changed if it throws. Throws as well if another import is running.
      *
      * @param importId import that sees the lines, from [start].
      * @param source source to read.
