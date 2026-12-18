@@ -257,6 +257,22 @@ class CatalogConstraintsIntegrationTest {
     fun `an ATC code refers to an existing product`() =
         assertRejected(Violation.FOREIGN_KEY) { insertProductAtc(productId = MISSING_ID) }
 
+    // dispensing_condition
+
+    @Test
+    fun `a dispensing condition needs a label`() =
+        assertRejected(Violation.CHECK) { insertDispensingCondition(productId = seed.productId, label = "") }
+
+    @Test
+    fun `a product has each dispensing condition once`() = assertRejected(Violation.UNIQUE) {
+        insertDispensingCondition(productId = seed.productId)
+        insertDispensingCondition(productId = seed.productId)
+    }
+
+    @Test
+    fun `a dispensing condition refers to an existing product`() =
+        assertRejected(Violation.FOREIGN_KEY) { insertDispensingCondition(productId = MISSING_ID) }
+
     // atc_class
 
     @Test
