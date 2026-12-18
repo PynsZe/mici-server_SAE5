@@ -150,6 +150,13 @@ class CatalogTablesIntegrationTest {
             "interaction",
         )
         val CATALOG_TABLES = TABLES_WITH_UPDATED_AT +
-            setOf("product_substance", "product_excipient", "generic_group_member", "product_atc", "atc_class")
+            setOf(
+                "product_substance",
+                "product_excipient",
+                "generic_group_member",
+                "product_atc",
+                "atc_class",
+                "dispensing_condition",
+            )
     }
 }

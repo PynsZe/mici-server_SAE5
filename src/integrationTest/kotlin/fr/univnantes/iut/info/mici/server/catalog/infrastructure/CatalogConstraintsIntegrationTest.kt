@@ -372,7 +372,7 @@ class CatalogConstraintsIntegrationTest {
     private companion object {
         const val MISSING_ID = 999_999L
         const val OTHER_CIS = "60000002"
-        const val FOREIGN_KEY_COUNT = 12
+        const val FOREIGN_KEY_COUNT = 13
         val NEGATIVE_PRICE = "-0.01".toBigDecimal()
     }
 }
