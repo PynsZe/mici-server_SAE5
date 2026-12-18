@@ -159,6 +159,7 @@ class CatalogTablesIntegrationTest {
                 "product_atc",
                 "atc_class",
                 "dispensing_condition",
+                "product_dispensing",
             )
     }
 }
