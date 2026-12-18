@@ -102,7 +102,7 @@ internal class CatalogWriter(private val importId: Long) {
 
     private fun writePresentations(presentations: Sequence<SourcePresentation>, products: Map<String, Long>): Int {
         val (known, unknown) = presentations.partition { it.cisCode.value in products }
-        warnSkipped(what = "presentations", cisCodes = unknown.map { it.cisCode.value })
+        warnSkipped(importId = importId, what = "presentations", cisCodes = unknown.map { it.cisCode.value })
         ProductPresentationTable.batchUpsert(
             known,
             ProductPresentationTable.cip13,
@@ -131,7 +131,7 @@ internal class CatalogWriter(private val importId: Long) {
     ) {
         ProductSubstanceTable.deleteWhere { productId inSubQuery productIdsOfThisImport() }
         val (known, unknown) = compositions.partition { it.cisCode.value in products }
-        warnSkipped(what = "composition lines", cisCodes = unknown.map { it.cisCode.value })
+        warnSkipped(importId = importId, what = "composition lines", cisCodes = unknown.map { it.cisCode.value })
         ProductSubstanceTable.batchInsert(known, shouldReturnGeneratedValues = false) { line ->
             this[ProductSubstanceTable.productId] = products.getValue(line.cisCode.value)
             this[ProductSubstanceTable.substanceId] = substances.getValue(line.substanceCode)
@@ -161,7 +161,7 @@ internal class CatalogWriter(private val importId: Long) {
 
         GenericGroupMemberTable.deleteWhere { productId inSubQuery productIdsOfThisImport() }
         val (known, unknown) = lines.partition { it.cisCode.value in products }
-        warnSkipped(what = "generic group members", cisCodes = unknown.map { it.cisCode.value })
+        warnSkipped(importId = importId, what = "generic group members", cisCodes = unknown.map { it.cisCode.value })
         GenericGroupMemberTable.batchInsert(known, shouldReturnGeneratedValues = false) { member ->
             this[GenericGroupMemberTable.groupId] = groups.getValue(member.groupCode)
             this[GenericGroupMemberTable.productId] = products.getValue(member.cisCode.value)
@@ -174,7 +174,7 @@ internal class CatalogWriter(private val importId: Long) {
     private fun writeAtcCodes(atcCodes: Sequence<SourceProductAtc>, products: Map<String, Long>) {
         ProductAtcTable.deleteWhere { productId inSubQuery productIdsOfThisImport() }
         val (known, unknown) = atcCodes.partition { it.cisCode.value in products }
-        warnSkipped(what = "ATC codes", cisCodes = unknown.map { it.cisCode.value })
+        warnSkipped(importId = importId, what = "ATC codes", cisCodes = unknown.map { it.cisCode.value })
         ProductAtcTable.batchInsert(known, shouldReturnGeneratedValues = false) { line ->
             this[ProductAtcTable.productId] = products.getValue(line.cisCode.value)
             this[ProductAtcTable.atcCode] = line.atcCode.value
@@ -196,18 +196,6 @@ internal class CatalogWriter(private val importId: Long) {
         .select(MedicinalProductTable.id)
         .where { MedicinalProductTable.lastSeenImportId eq importId }
 
-    private fun warnSkipped(what: String, cisCodes: List<String>) {
-        if (cisCodes.isEmpty()) return
-        val examples = cisCodes.distinct().take(MAX_LOGGED_CODES).joinToString()
-        logger.warn(
-            "Import {}: {} {} skipped, their CIS code is not among the products of the source (e.g. {})",
-            importId,
-            cisCodes.size,
-            what,
-            examples,
-        )
-    }
-
     companion object {
         // try -> instantly answer if the lock is obtained (true) or already taken (false).
         // xact -> automatically free the lock once finished
@@ -215,8 +203,20 @@ internal class CatalogWriter(private val importId: Long) {
 
         // Key of the PostgreSQL advisory lock shared by every catalog import: "MICI" in ASCII
         const val IMPORT_LOCK_KEY = 0x4D494349L
-
-        private const val MAX_LOGGED_CODES = 10
-        private val logger = LoggerFactory.getLogger(CatalogWriter::class.java)
     }
+}
+
+private const val MAX_LOGGED_CODES = 10
+private val logger = LoggerFactory.getLogger(CatalogWriter::class.java)
+
+private fun warnSkipped(importId: Long, what: String, cisCodes: List<String>) {
+    if (cisCodes.isEmpty()) return
+    val examples = cisCodes.distinct().take(MAX_LOGGED_CODES).joinToString()
+    logger.warn(
+        "Import {}: {} {} skipped, their CIS code is not among the products of the source (e.g. {})",
+        importId,
+        cisCodes.size,
+        what,
+        examples,
+    )
 }
