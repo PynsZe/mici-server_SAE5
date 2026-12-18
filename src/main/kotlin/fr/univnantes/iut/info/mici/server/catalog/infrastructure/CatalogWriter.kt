@@ -3,6 +3,7 @@ package fr.univnantes.iut.info.mici.server.catalog.infrastructure
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportSummary
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceComposition
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceDispensingCondition
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGroupMember
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
@@ -42,6 +43,7 @@ internal class CatalogWriter(private val importId: Long) {
         writeCompositions(source.compositions(), products, substances)
         writeGenericGroups(source.genericGroupMembers(), products)
         writeAtcCodes(source.productAtcCodes(), products)
+        writeDispensingConditions(source.dispensingConditions(), products)
         return ImportSummary(
             importedProductCount = products.size,
             importedPresentationCount = presentationCount,
@@ -178,6 +180,20 @@ internal class CatalogWriter(private val importId: Long) {
         ProductAtcTable.batchInsert(known, shouldReturnGeneratedValues = false) { line ->
             this[ProductAtcTable.productId] = products.getValue(line.cisCode.value)
             this[ProductAtcTable.atcCode] = line.atcCode.value
+        }
+    }
+
+    // Replaced as a whole, like the ATC codes; a line the source repeats is kept once
+    private fun writeDispensingConditions(
+        conditions: Sequence<SourceDispensingCondition>,
+        products: Map<String, Long>,
+    ) {
+        DispensingConditionTable.deleteWhere { productId inSubQuery productIdsOfThisImport() }
+        val (known, unknown) = conditions.distinct().partition { it.cisCode.value in products }
+        warnSkipped(importId = importId, what = "dispensing conditions", cisCodes = unknown.map { it.cisCode.value })
+        DispensingConditionTable.batchInsert(known, shouldReturnGeneratedValues = false) { condition ->
+            this[DispensingConditionTable.productId] = products.getValue(condition.cisCode.value)
+            this[DispensingConditionTable.label] = condition.label
         }
     }
 
