@@ -52,6 +52,7 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         assertEquals(expected = 2, actual = count(ProductSubstanceTable))
         assertEquals(expected = 1, actual = count(SubstanceTable))
         assertEquals(expected = 2, actual = count(GenericGroupMemberTable))
+        assertEquals(expected = mapOf(CIS_A to ATC_A), actual = storedAtcCodes())
     }
 
     @Test
@@ -111,6 +112,28 @@ class ExposedCatalogImportRepositoryIntegrationTest {
     }
 
     @Test
+    fun `an import replaces the ATC code of its products`() {
+        import(FULL_SOURCE)
+        val newCodes = InMemoryCatalogueSource(
+            products = listOf(product(cisCode = CIS_A), product(cisCode = CIS_B)),
+            productAtcCodes = listOf(productAtc(cisCode = CIS_B, atcCode = ATC_B)),
+        )
+
+        import(newCodes)
+
+        assertEquals(expected = mapOf(CIS_B to ATC_B), actual = storedAtcCodes())
+    }
+
+    @Test
+    fun `a withdrawn product keeps its ATC code`() {
+        import(FULL_SOURCE)
+
+        import(InMemoryCatalogueSource(products = listOf(product(cisCode = CIS_B))))
+
+        assertEquals(expected = mapOf(CIS_A to ATC_A), actual = storedAtcCodes())
+    }
+
+    @Test
     fun `a substance written in several ways keeps one name`() {
         val source = InMemoryCatalogueSource(
             products = listOf(product(cisCode = CIS_A), product(cisCode = CIS_B)),
@@ -138,6 +161,10 @@ class ExposedCatalogImportRepositoryIntegrationTest {
                 groupMember(groupCode = "1", cisCode = CIS_A, genericType = 0),
                 groupMember(groupCode = "2", cisCode = CIS_UNKNOWN, genericType = 0),
             ),
+            productAtcCodes = listOf(
+                productAtc(cisCode = CIS_A, atcCode = ATC_A),
+                productAtc(cisCode = CIS_UNKNOWN, atcCode = ATC_B),
+            ),
         )
 
         val (_, summary) = import(source)
@@ -149,6 +176,7 @@ class ExposedCatalogImportRepositoryIntegrationTest {
             actual = transaction { GenericGroupTable.selectAll().map { it[GenericGroupTable.groupCode] }.toSet() },
         )
         assertEquals(expected = 1, actual = count(GenericGroupMemberTable))
+        assertEquals(expected = mapOf(CIS_A to ATC_A), actual = storedAtcCodes())
     }
 
     @Test
@@ -174,6 +202,7 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         assertEquals(expected = "MÉDICAMENT $CIS_A, comprimé", actual = product[MedicinalProductTable.name])
         assertEquals(expected = firstImport.value, actual = product[MedicinalProductTable.lastSeenImportId])
         assertEquals(expected = 2, actual = count(ProductSubstanceTable))
+        assertEquals(expected = mapOf(CIS_A to ATC_A), actual = storedAtcCodes())
         val failed = transaction {
             CatalogImportTable.selectAll().where { CatalogImportTable.id neq firstImport.value }.single()
         }
@@ -228,6 +257,12 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         SubstanceTable.selectAll().where { SubstanceTable.substanceCode eq code }.single()[SubstanceTable.id]
     }
 
+    private fun storedAtcCodes(): Map<String, String> = transaction {
+        (ProductAtcTable innerJoin MedicinalProductTable)
+            .selectAll()
+            .associate { row -> row[MedicinalProductTable.cisCode] to row[ProductAtcTable.atcCode] }
+    }
+
     private fun count(table: Table): Int = transaction { table.selectAll().count().toInt() }
 
     private companion object {
@@ -236,6 +271,8 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         const val CIS_UNKNOWN = "69999999"
         const val CIP_A = "3400930000001"
         const val CIP_B = "3400930000002"
+        const val ATC_A = "L04AB04"
+        const val ATC_B = "A07EC02"
         const val UNKNOWN_IMPORT = 999L
         val SOURCE_DATE: LocalDate = LocalDate.of(2026, 11, 27)
 
@@ -253,9 +290,10 @@ class ExposedCatalogImportRepositoryIntegrationTest {
                 groupMember(groupCode = "1", cisCode = CIS_A, genericType = 0),
                 groupMember(groupCode = "1", cisCode = CIS_B),
             ),
+            productAtcCodes = listOf(productAtc(cisCode = CIS_A, atcCode = ATC_A)),
         )
 
-        // Renames CIS_A and drops the composition: what a failed import must not keep
+        // Renames CIS_A and drops the composition and the ATC code: what a failed import must not keep
         val RENAMED_SOURCE = InMemoryCatalogueSource(
             products = listOf(product(cisCode = CIS_A, name = "NOUVEAU NOM"), product(cisCode = CIS_B)),
         )

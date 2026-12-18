@@ -1,5 +1,6 @@
 package fr.univnantes.iut.info.mici.server.catalog.infrastructure
 
+import fr.univnantes.iut.info.mici.server.catalog.domain.AtcCode
 import fr.univnantes.iut.info.mici.server.catalog.domain.AuthorizationStatus
 import fr.univnantes.iut.info.mici.server.catalog.domain.Cip13
 import fr.univnantes.iut.info.mici.server.catalog.domain.CisCode
@@ -41,7 +42,7 @@ internal class InMemoryCatalogueSource(
 
 // A source whose last file is cut: reading it fails once the other files are stored
 internal class CutCatalogueSource(source: CatalogueSource) : CatalogueSource by source {
-    override fun genericGroupMembers(): Sequence<SourceGenericGroupMember> = sequence { error("the file is cut") }
+    override fun productAtcCodes(): Sequence<SourceProductAtc> = sequence { error("the file is cut") }
 }
 
 internal fun product(cisCode: String, name: String = "MÉDICAMENT $cisCode, comprimé") = SourceProduct(
@@ -85,3 +86,6 @@ internal fun groupMember(groupCode: String, cisCode: String, genericType: Int = 
     genericType = genericType,
     sortOrder = 1,
 )
+
+internal fun productAtc(cisCode: String, atcCode: String) =
+    SourceProductAtc(cisCode = CisCode(cisCode), atcCode = AtcCode(atcCode))
