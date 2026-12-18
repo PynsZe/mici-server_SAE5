@@ -1,9 +1,15 @@
 package fr.univnantes.iut.info.mici.server.catalog.infrastructure
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import fr.univnantes.iut.info.mici.server.catalog.application.ImportCatalog
+import fr.univnantes.iut.info.mici.server.catalog.domain.Dispensing
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportId
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportSummary
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
+import fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm.BdpmCatalogueSource
 import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase
 import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase.transaction
 import kotlinx.coroutines.runBlocking
@@ -13,6 +19,7 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.junit.jupiter.api.BeforeEach
+import org.slf4j.LoggerFactory
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -53,6 +60,8 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         assertEquals(expected = 1, actual = count(SubstanceTable))
         assertEquals(expected = 2, actual = count(GenericGroupMemberTable))
         assertEquals(expected = mapOf(CIS_A to ATC_A), actual = storedAtcCodes())
+        assertEquals(expected = setOf(CIS_A to LIST_I, CIS_A to HOSPITAL_ONLY), actual = storedDispensingConditions())
+        assertEquals(expected = mapOf(CIS_A to HOSPITAL_ON_PRESCRIPTION), actual = storedDispensing())
     }
 
     @Test
@@ -125,12 +134,84 @@ class ExposedCatalogImportRepositoryIntegrationTest {
     }
 
     @Test
-    fun `a withdrawn product keeps its ATC code`() {
+    fun `an import replaces the dispensing conditions of its products`() {
+        import(FULL_SOURCE)
+        val newConditions = InMemoryCatalogueSource(
+            products = listOf(product(cisCode = CIS_A), product(cisCode = CIS_B)),
+            dispensingConditions = listOf(dispensingCondition(cisCode = CIS_B, label = LIST_I)),
+        )
+
+        import(newConditions)
+
+        assertEquals(expected = setOf(CIS_B to LIST_I), actual = storedDispensingConditions())
+        assertEquals(expected = mapOf(CIS_B to ON_PRESCRIPTION), actual = storedDispensing())
+    }
+
+    @Test
+    fun `a dispensing condition repeated by the source is stored once`() {
+        val source = InMemoryCatalogueSource(
+            products = listOf(product(cisCode = CIS_A)),
+            dispensingConditions = listOf(
+                dispensingCondition(cisCode = CIS_A, label = LIST_I),
+                dispensingCondition(cisCode = CIS_A, label = LIST_I),
+            ),
+        )
+
+        import(source)
+
+        assertEquals(expected = setOf(CIS_A to LIST_I), actual = storedDispensingConditions())
+    }
+
+    @Test
+    fun `the sample import gives a product on prescription and a product kept for the hospital`() {
+        import(BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = null))
+
+        assertEquals(
+            expected = mapOf(
+                HUMIRA to ON_PRESCRIPTION,
+                PENTASA to ON_PRESCRIPTION,
+                SAMPLE_FOR_HOSPITAL to Dispensing(isHospitalOnly = true, isPrescriptionOnly = false),
+            ),
+            actual = storedDispensing(),
+        )
+        assertEquals(expected = 4, actual = count(DispensingConditionTable))
+    }
+
+    @Test
+    fun `a dispensing condition unknown to the rule is logged, a known one is not`() {
+        val logs = ListAppender<ILoggingEvent>().apply { start() }
+        val writerLogger = LoggerFactory.getLogger(CatalogWriter::class.java) as Logger
+        val conditions = listOf(LIST_I, "renouvellement non restreint", "réservé à l'usage hospitalier")
+        val source = InMemoryCatalogueSource(
+            products = listOf(product(cisCode = CIS_A)),
+            dispensingConditions = conditions.map { dispensingCondition(cisCode = CIS_A, label = it) },
+        )
+
+        writerLogger.addAppender(logs)
+        val importId = try {
+            import(source).first
+        } finally {
+            writerLogger.detachAppender(logs)
+        }
+
+        assertEquals(
+            expected = listOf(
+                "Import ${importId.value}: dispensing conditions unknown to the medication sheet, to add to " +
+                    "Dispensing or to /catalog/dispensing-conditions-without-effect.txt: réservé à l'usage hospitalier",
+            ),
+            actual = logs.list.filter { it.level == Level.WARN }.map { it.formattedMessage },
+        )
+    }
+
+    @Test
+    fun `a withdrawn product keeps its ATC code and its dispensing conditions`() {
         import(FULL_SOURCE)
 
         import(InMemoryCatalogueSource(products = listOf(product(cisCode = CIS_B))))
 
         assertEquals(expected = mapOf(CIS_A to ATC_A), actual = storedAtcCodes())
+        assertEquals(expected = setOf(CIS_A to LIST_I, CIS_A to HOSPITAL_ONLY), actual = storedDispensingConditions())
+        assertEquals(expected = mapOf(CIS_A to HOSPITAL_ON_PRESCRIPTION), actual = storedDispensing())
     }
 
     @Test
@@ -165,6 +246,10 @@ class ExposedCatalogImportRepositoryIntegrationTest {
                 productAtc(cisCode = CIS_A, atcCode = ATC_A),
                 productAtc(cisCode = CIS_UNKNOWN, atcCode = ATC_B),
             ),
+            dispensingConditions = listOf(
+                dispensingCondition(cisCode = CIS_A, label = LIST_I),
+                dispensingCondition(cisCode = CIS_UNKNOWN, label = HOSPITAL_ONLY),
+            ),
         )
 
         val (_, summary) = import(source)
@@ -177,11 +262,15 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         )
         assertEquals(expected = 1, actual = count(GenericGroupMemberTable))
         assertEquals(expected = mapOf(CIS_A to ATC_A), actual = storedAtcCodes())
+        assertEquals(expected = setOf(CIS_A to LIST_I), actual = storedDispensingConditions())
     }
 
     @Test
     fun `a successful import records the date of its source`() {
-        val source = InMemoryCatalogueSource(products = listOf(product(cisCode = CIS_A)), updatedOn = SOURCE_DATE)
+        val source = DatedCatalogueSource(
+            source = InMemoryCatalogueSource(products = listOf(product(cisCode = CIS_A))),
+            updatedOn = SOURCE_DATE,
+        )
 
         runBlocking { ImportCatalog(repository)(source) }
 
@@ -203,6 +292,8 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         assertEquals(expected = firstImport.value, actual = product[MedicinalProductTable.lastSeenImportId])
         assertEquals(expected = 2, actual = count(ProductSubstanceTable))
         assertEquals(expected = mapOf(CIS_A to ATC_A), actual = storedAtcCodes())
+        assertEquals(expected = setOf(CIS_A to LIST_I, CIS_A to HOSPITAL_ONLY), actual = storedDispensingConditions())
+        assertEquals(expected = mapOf(CIS_A to HOSPITAL_ON_PRESCRIPTION), actual = storedDispensing())
         val failed = transaction {
             CatalogImportTable.selectAll().where { CatalogImportTable.id neq firstImport.value }.single()
         }
@@ -263,18 +354,43 @@ class ExposedCatalogImportRepositoryIntegrationTest {
             .associate { row -> row[MedicinalProductTable.cisCode] to row[ProductAtcTable.atcCode] }
     }
 
+    private fun storedDispensingConditions(): Set<Pair<String, String>> = transaction {
+        (DispensingConditionTable innerJoin MedicinalProductTable)
+            .selectAll()
+            .map { row -> row[MedicinalProductTable.cisCode] to row[DispensingConditionTable.label] }
+            .toSet()
+    }
+
+    private fun storedDispensing(): Map<String, Dispensing> = transaction {
+        (ProductDispensingTable innerJoin MedicinalProductTable)
+            .selectAll()
+            .associate { row ->
+                row[MedicinalProductTable.cisCode] to Dispensing(
+                    isHospitalOnly = row[ProductDispensingTable.hospitalOnly],
+                    isPrescriptionOnly = row[ProductDispensingTable.prescriptionOnly],
+                )
+            }
+    }
+
     private fun count(table: Table): Int = transaction { table.selectAll().count().toInt() }
 
     private companion object {
         const val CIS_A = "60000001"
         const val CIS_B = "60000002"
         const val CIS_UNKNOWN = "69999999"
+        const val HUMIRA = "60234100"
+        const val PENTASA = "61000001"
+        const val SAMPLE_FOR_HOSPITAL = "62000002"
         const val CIP_A = "3400930000001"
         const val CIP_B = "3400930000002"
         const val ATC_A = "L04AB04"
         const val ATC_B = "A07EC02"
+        const val LIST_I = "liste I"
+        const val HOSPITAL_ONLY = "réservé à l'usage HOSPITALIER"
         const val UNKNOWN_IMPORT = 999L
         val SOURCE_DATE: LocalDate = LocalDate.of(2026, 11, 27)
+        val ON_PRESCRIPTION = Dispensing(isHospitalOnly = false, isPrescriptionOnly = true)
+        val HOSPITAL_ON_PRESCRIPTION = Dispensing(isHospitalOnly = true, isPrescriptionOnly = true)
 
         val FULL_SOURCE = InMemoryCatalogueSource(
             products = listOf(product(cisCode = CIS_A), product(cisCode = CIS_B)),
@@ -291,9 +407,13 @@ class ExposedCatalogImportRepositoryIntegrationTest {
                 groupMember(groupCode = "1", cisCode = CIS_B),
             ),
             productAtcCodes = listOf(productAtc(cisCode = CIS_A, atcCode = ATC_A)),
+            dispensingConditions = listOf(
+                dispensingCondition(cisCode = CIS_A, label = LIST_I),
+                dispensingCondition(cisCode = CIS_A, label = HOSPITAL_ONLY),
+            ),
         )
 
-        // Renames CIS_A and drops the composition and the ATC code: what a failed import must not keep
+        // Renames CIS_A and drops its composition, ATC code and conditions: what a failed import must not keep
         val RENAMED_SOURCE = InMemoryCatalogueSource(
             products = listOf(product(cisCode = CIS_A, name = "NOUVEAU NOM"), product(cisCode = CIS_B)),
         )

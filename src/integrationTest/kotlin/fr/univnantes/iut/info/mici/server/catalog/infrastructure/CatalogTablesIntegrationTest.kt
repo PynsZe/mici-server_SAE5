@@ -39,6 +39,8 @@ class CatalogTablesIntegrationTest {
             insertProductExcipient(productId = productId, excipientId = insertExcipient())
             insertGenericGroupMember(groupId = insertGenericGroup(), productId = productId)
             insertProductAtc(productId = productId)
+            insertDispensingCondition(productId = productId)
+            insertProductDispensing(productId = productId)
             insertInteraction(substances)
             productId
         }
@@ -64,6 +66,8 @@ class CatalogTablesIntegrationTest {
                 GenericGroupTable,
                 GenericGroupMemberTable,
                 ProductAtcTable,
+                DispensingConditionTable,
+                ProductDispensingTable,
                 InteractionTable,
             ).forEach { table ->
                 assertEquals(
@@ -150,6 +154,14 @@ class CatalogTablesIntegrationTest {
             "interaction",
         )
         val CATALOG_TABLES = TABLES_WITH_UPDATED_AT +
-            setOf("product_substance", "product_excipient", "generic_group_member", "product_atc", "atc_class")
+            setOf(
+                "product_substance",
+                "product_excipient",
+                "generic_group_member",
+                "product_atc",
+                "atc_class",
+                "dispensing_condition",
+                "product_dispensing",
+            )
     }
 }

@@ -8,6 +8,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportId
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportSummary
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceComposition
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceDispensingCondition
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGroupMember
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
@@ -157,5 +158,7 @@ class ImportCatalogTest {
         override fun genericGroupMembers(): Sequence<SourceGenericGroupMember> = emptySequence()
 
         override fun productAtcCodes(): Sequence<SourceProductAtc> = emptySequence()
+
+        override fun dispensingConditions(): Sequence<SourceDispensingCondition> = emptySequence()
     }
 }

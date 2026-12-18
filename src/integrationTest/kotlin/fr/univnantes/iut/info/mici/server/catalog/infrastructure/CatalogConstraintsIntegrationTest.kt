@@ -257,6 +257,34 @@ class CatalogConstraintsIntegrationTest {
     fun `an ATC code refers to an existing product`() =
         assertRejected(Violation.FOREIGN_KEY) { insertProductAtc(productId = MISSING_ID) }
 
+    // dispensing_condition
+
+    @Test
+    fun `a dispensing condition needs a label`() =
+        assertRejected(Violation.CHECK) { insertDispensingCondition(productId = seed.productId, label = "") }
+
+    @Test
+    fun `a product has each dispensing condition once`() = assertRejected(Violation.UNIQUE) {
+        insertDispensingCondition(productId = seed.productId)
+        insertDispensingCondition(productId = seed.productId)
+    }
+
+    @Test
+    fun `a dispensing condition refers to an existing product`() =
+        assertRejected(Violation.FOREIGN_KEY) { insertDispensingCondition(productId = MISSING_ID) }
+
+    // product_dispensing
+
+    @Test
+    fun `a product has one dispensing`() = assertRejected(Violation.UNIQUE) {
+        insertProductDispensing(productId = seed.productId)
+        insertProductDispensing(productId = seed.productId, hospitalOnly = true)
+    }
+
+    @Test
+    fun `a dispensing refers to an existing product`() =
+        assertRejected(Violation.FOREIGN_KEY) { insertProductDispensing(productId = MISSING_ID) }
+
     // atc_class
 
     @Test
@@ -372,7 +400,7 @@ class CatalogConstraintsIntegrationTest {
     private companion object {
         const val MISSING_ID = 999_999L
         const val OTHER_CIS = "60000002"
-        const val FOREIGN_KEY_COUNT = 12
+        const val FOREIGN_KEY_COUNT = 14
         val NEGATIVE_PRICE = "-0.01".toBigDecimal()
     }
 }

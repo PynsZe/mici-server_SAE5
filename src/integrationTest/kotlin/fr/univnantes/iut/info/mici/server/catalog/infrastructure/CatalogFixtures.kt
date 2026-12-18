@@ -108,6 +108,21 @@ internal fun insertProductAtc(productId: Long, atcCode: String = "N02BE01") {
     }
 }
 
+internal fun insertDispensingCondition(productId: Long, label: String = "liste I") {
+    DispensingConditionTable.insert { row ->
+        row[DispensingConditionTable.productId] = productId
+        row[DispensingConditionTable.label] = label
+    }
+}
+
+internal fun insertProductDispensing(productId: Long, hospitalOnly: Boolean = false) {
+    ProductDispensingTable.insert { row ->
+        row[ProductDispensingTable.productId] = productId
+        row[ProductDispensingTable.hospitalOnly] = hospitalOnly
+        row[ProductDispensingTable.prescriptionOnly] = true
+    }
+}
+
 internal fun insertAtcClass(prefix: String = "C10AA", label: String = "Statine") {
     AtcClassTable.insert { row ->
         row[atcPrefix] = prefix

@@ -7,7 +7,6 @@ import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase
 import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase.transaction
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
-import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -114,8 +113,6 @@ class TherapeuticClassIntegrationTest {
     }
 
     private companion object {
-        // Gradle runs the tests from the folder of the project
-        val SAMPLE_FILES: Path = Path.of("src/test/resources/bdpm")
         const val HUMIRA = "60234100"
         const val PENTASA = "61000001"
         const val SAMPLE_WITHOUT_ATC = "62000002"
