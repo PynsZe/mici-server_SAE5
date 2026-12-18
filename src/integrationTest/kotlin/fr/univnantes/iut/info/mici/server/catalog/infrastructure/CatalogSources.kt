@@ -51,7 +51,7 @@ internal class DatedCatalogueSource(source: CatalogueSource, private val updated
 
 // A source whose last file is cut: reading it fails once the other files are stored
 internal class CutCatalogueSource(source: CatalogueSource) : CatalogueSource by source {
-    override fun productAtcCodes(): Sequence<SourceProductAtc> = sequence { error("the file is cut") }
+    override fun dispensingConditions(): Sequence<SourceDispensingCondition> = sequence { error("the file is cut") }
 }
 
 internal fun product(cisCode: String, name: String = "MÉDICAMENT $cisCode, comprimé") = SourceProduct(
@@ -98,3 +98,6 @@ internal fun groupMember(groupCode: String, cisCode: String, genericType: Int = 
 
 internal fun productAtc(cisCode: String, atcCode: String) =
     SourceProductAtc(cisCode = CisCode(cisCode), atcCode = AtcCode(atcCode))
+
+internal fun dispensingCondition(cisCode: String, label: String) =
+    SourceDispensingCondition(cisCode = CisCode(cisCode), label = label)
