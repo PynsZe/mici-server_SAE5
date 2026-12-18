@@ -6,6 +6,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceCompositio
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGroupMember
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProductAtc
 import org.jetbrains.exposed.v1.core.BooleanColumnType
 import org.jetbrains.exposed.v1.core.CustomFunction
 import org.jetbrains.exposed.v1.core.Table
@@ -40,6 +41,7 @@ internal class CatalogWriter(private val importId: Long) {
         val presentationCount = writePresentations(source.presentations(), products)
         writeCompositions(source.compositions(), products, substances)
         writeGenericGroups(source.genericGroupMembers(), products)
+        writeAtcCodes(source.productAtcCodes(), products)
         return ImportSummary(
             importedProductCount = products.size,
             importedPresentationCount = presentationCount,
@@ -165,6 +167,17 @@ internal class CatalogWriter(private val importId: Long) {
             this[GenericGroupMemberTable.productId] = products.getValue(member.cisCode.value)
             this[GenericGroupMemberTable.genericType] = member.genericType.toShort()
             this[GenericGroupMemberTable.sortOrder] = member.sortOrder
+        }
+    }
+
+    // Replaced as a whole, like the composition: a product the source no longer classifies loses its code
+    private fun writeAtcCodes(atcCodes: Sequence<SourceProductAtc>, products: Map<String, Long>) {
+        ProductAtcTable.deleteWhere { productId inSubQuery productIdsOfThisImport() }
+        val (known, unknown) = atcCodes.partition { it.cisCode.value in products }
+        warnSkipped(what = "ATC codes", cisCodes = unknown.map { it.cisCode.value })
+        ProductAtcTable.batchInsert(known, shouldReturnGeneratedValues = false) { line ->
+            this[ProductAtcTable.productId] = products.getValue(line.cisCode.value)
+            this[ProductAtcTable.atcCode] = line.atcCode.value
         }
     }
 
