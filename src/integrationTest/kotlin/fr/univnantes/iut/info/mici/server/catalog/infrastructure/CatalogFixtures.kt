@@ -101,6 +101,13 @@ internal fun insertGenericGroupMember(groupId: Long, productId: Long, genericTyp
     }
 }
 
+internal fun insertProductAtc(productId: Long, atcCode: String = "N02BE01") {
+    ProductAtcTable.insert { row ->
+        row[ProductAtcTable.productId] = productId
+        row[ProductAtcTable.atcCode] = atcCode
+    }
+}
+
 internal fun insertInteraction(
     substances: Pair<Long, Long>,
     severity: String = "precaution",
