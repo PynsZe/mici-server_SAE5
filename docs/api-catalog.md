@@ -39,15 +39,18 @@ Les fichiers viennent de la [page de téléchargement de la BDPM](https://base-d
 | `CIS_COMPO_bdpm.txt` | Substances et dosages | 32 297 |
 | `CIS_GENER_bdpm.txt` | Groupes génériques | 10 745 |
 | `CIS_MITM.txt` | Classe thérapeutique (code ATC) | 7 855 |
+| `CIS_CPD_bdpm.txt` | Délivrance : sur ordonnance, à l'hôpital | 28 616 (18/12/2026) |
 | `CIS_CIP_Dispo_Spec.txt` | Ruptures et arrêts de commercialisation | 725 |
 
 `CIS_MITM.txt` liste les médicaments d'intérêt thérapeutique majeur avec leur code ATC. Les autres n'en ont pas : la classe thérapeutique n'est connue que pour 57 % des spécialités commercialisées, dont les traitements courants des MICI.
+
+`CIS_CPD_bdpm.txt` donne les conditions de prescription et de délivrance. Le serveur en déduit « Sur ordonnance » et « Hôpital » pour la fiche ; une spécialité absente du fichier n'affiche rien (règle dans `product_dispensing` du [modèle de données](data-model.md)).
 
 Les spécialités qui ne sont plus commercialisées sont gardées : sans elles, l'application ne reconnaîtrait plus un médicament retiré que le patient a déjà enregistré. Un import ne supprime jamais un CIS déjà connu, même si la BDPM ne le publie plus.
 
 Sur le téléphone, un traitement garde le CIS et aussi le nom du médicament. Il reste lisible quoi qu'il arrive au catalogue : pas encore téléchargé, remplacé ou abîmé.
 
-Sources non utilisées : les conditions de prescription (surtout des réserves hospitalières), les informations importantes de l'ANSM (des liens vers son site), les avis de la HAS, et le RUIM, dont le téléchargement demande un compte et qui n'apporte rien de plus pour la recherche.
+Sources non utilisées : les informations importantes de l'ANSM (des liens vers son site), les avis de la HAS, et le RUIM, dont le téléchargement demande un compte et qui n'apporte rien de plus pour la recherche.
 
 L'application ne vérifie pas l'âge minimal d'un médicament : aucune source ouverte ne le donne sous une forme exploitable, il n'apparaît qu'en texte libre dans les RCP.
 

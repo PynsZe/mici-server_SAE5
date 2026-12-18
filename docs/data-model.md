@@ -8,7 +8,7 @@ Le serveur ne stocke que le catalogue public des médicaments (source initiale :
 
 Le serveur ne stocke aucune donnée de santé. QO-3 est décidée dans mici_server#29 : le téléphone télécharge le catalogue complet et fait toutes les recherches en local. Le serveur n'a pas de route de recherche (voir [api-catalog.md](api-catalog.md)).
 
-Le schéma est créé par les migrations Flyway `V001__init_catalog.sql`, `V002__add_product_atc.sql` et `V003__add_atc_class.sql`. Les tables du catalogue sont remplies par un import depuis la source, jamais par le client, sauf `atc_class`, tenue par l'équipe dans les migrations. Une table de traçabilité (`catalog_import`) donne la date de mise à jour de la source, que l'application doit afficher.
+Le schéma est créé par les migrations Flyway `V001__init_catalog.sql`, `V002__add_product_atc.sql`, `V003__add_atc_class.sql`, `V004__add_dispensing_condition.sql` et `V005__add_product_dispensing.sql`. Les tables du catalogue sont remplies par un import depuis la source, jamais par le client, sauf `atc_class`, tenue par l'équipe dans les migrations. Une table de traçabilité (`catalog_import`) donne la date de mise à jour de la source, que l'application doit afficher.
 
 ## Diagramme
 
@@ -72,6 +72,15 @@ erDiagram
         TEXT label "ex. Anti-TNF alpha"
         BOOLEAN is_biotherapy
     }
+    DISPENSING_CONDITION {
+        BIGINT product_id PK
+        TEXT label PK "ex. liste I"
+    }
+    PRODUCT_DISPENSING {
+        BIGINT product_id PK
+        BOOLEAN hospital_only
+        BOOLEAN prescription_only
+    }
     EXCIPIENT {
         BIGSERIAL id PK
         TEXT name UK "table vide"
@@ -105,6 +114,8 @@ erDiagram
     MEDICINAL_PRODUCT ||--o{ GENERIC_GROUP_MEMBER : "appartient à"
     MEDICINAL_PRODUCT ||--o| PRODUCT_ATC : "a"
     PRODUCT_ATC }o--o| ATC_CLASS : "plus long préfixe du code"
+    MEDICINAL_PRODUCT ||--o{ DISPENSING_CONDITION : "a"
+    MEDICINAL_PRODUCT ||--o| PRODUCT_DISPENSING : "a"
     MEDICINAL_PRODUCT ||..o{ PRODUCT_EXCIPIENT : "contient"
     EXCIPIENT ||..o{ PRODUCT_EXCIPIENT : "est dans"
     SUBSTANCE ||..o{ INTERACTION : "substance A"
@@ -201,6 +212,33 @@ Une classe ne se change que par une nouvelle migration : une migration appliqué
 
 **À vérifier chaque année, en janvier** : les changements de l'index ATC de l'OMS (codes ajoutés, déplacés ou supprimés). Si un préfixe de ce tableau change, ou si un nouveau traitement des MICI arrive sous un autre préfixe, une migration met `atc_class` à jour.
 
+**`dispensing_condition`** : les conditions de prescription et de délivrance d'une spécialité, lues dans `CIS_CPD_bdpm.txt` telles que la source les écrit, une ligne par condition (#51).
+
+- Une spécialité en a plusieurs (« liste I » et « prescription réservée aux spécialistes… ») ou aucune.
+- `label` n'est jamais vide (`CHECK`). La source répète parfois une ligne : elle n'est gardée qu'une fois.
+- Comme pour la composition, les conditions des spécialités présentes dans l'import sont supprimées puis réinsérées. Une spécialité retirée garde les siennes.
+
+**`product_dispensing`** : ce que la fiche affiche dans la rubrique « Délivrance », calculé à l'import depuis `dispensing_condition` (#51). Le téléphone reçoit ces deux valeurs, jamais les conditions brutes.
+
+| Valeur | Vraie si une condition de la spécialité est |
+|---|---|
+| `prescription_only` : « Sur ordonnance » | `liste I`, `liste II`, `stupéfiants`, ou commence par `prescription ` ou `médicament soumis à prescription médicale` |
+| `hospital_only` : « Hôpital » | `réservé à l'usage HOSPITALIER` ou `délivrance réservée aux pharmacies à usage intérieur` |
+
+- On n'affiche que ce que la source dit (décision du PO du 18/12/2026). Une spécialité sans condition n'a pas de ligne : la fiche n'affiche rien, jamais « Sans ordonnance ». « Pharmacie » n'est jamais déduit.
+- Remplacée à chaque import avec `dispensing_condition`. Une spécialité retirée garde la sienne.
+- La règle compare des textes exacts : si la source change une majuscule, une spécialité perd « Hôpital » sans erreur. L'import journalise donc en `WARN` chaque condition qu'il ne connaît pas, c'est-à-dire ni dans la règle (`Dispensing`), ni parmi les 67 textes connus sans effet (`src/main/resources/catalog/dispensing-conditions-without-effect.txt`). À chaque `WARN`, ranger le texte dans l'un ou l'autre, la règle avec l'accord du PO.
+
+Sur les fichiers du 18/12/2026 :
+
+| Délivrance affichée | Toutes les spécialités (15 884) | Commercialisées (13 631) |
+|---|---|---|
+| « Sur ordonnance » seulement | 11 727 | 9 975 |
+| « Hôpital » et « Sur ordonnance » | 861 | 731 |
+| « Hôpital » seulement | 6 | 5 |
+| Rien : conditions sans effet (iodure de potassium, usage professionnel ophtalmique) | 4 | 3 |
+| Rien : absente de `CIS_CPD_bdpm.txt` | 3 286 | 2 917 |
+
 **`excipient`** et **`product_excipient`** : vides au début. Elles servent à gérer les intolérances aux excipients (CDC 2.5). La composition de la source ne les liste probablement pas : à vérifier.
 
 **`interaction`** : reste vide tant qu'aucune source fiable n'est identifiée (QO-2).
@@ -251,6 +289,7 @@ Les fichiers réels ont été lus en entier par le lecteur de l'import (`catalog
 - Taux de remboursement écrits `65%` ou `65 %`. Prix : 514 présentations ont une virgule pour les milliers (`1,466,29`) ; le plus cher vaut 66 596,25 €, ce qui tient dans `NUMERIC(10, 2)`.
 - Dosage et référence de dosage vides sur 2 853 lignes de composition : stockés à `NULL`.
 - `CIS_MITM.txt`, lu depuis #50 (fichier du 17/12/2026) : Windows-1252, fins de ligne CRLF, 7 colonnes, 7 855 lignes et un seul code par CIS (7 769 codes de niveau 5, 86 de niveau 4). 2 lignes citent un CIS absent de `CIS_bdpm.txt` : elles sont ignorées et journalisées en `WARN`.
+- `CIS_CPD_bdpm.txt`, lu depuis #51 (fichier du 18/12/2026) : Windows-1252, fins de ligne CRLF, 2 colonnes, 28 616 lignes, 163 textes différents. Une ligne y est en double : elle est stockée une fois.
 - Trois écarts entre fichiers, et ce qu'en fait l'import (#32) :
   - 5 présentations ont un CIS absent de `CIS_bdpm.txt` : elles sont ignorées, et leur nombre est journalisé en `WARN`.
   - 2 501 lignes de `CIS_GENER_bdpm.txt` (sur 10 702) ont un CIS absent de `CIS_bdpm.txt` : ces membres sont ignorés et journalisés en `WARN`. Les 1 700 groupes sont tous créés, y compris les 153 qui n'ont alors aucun membre : un groupe existe toujours pour son code, pour une future recherche groupe → spécialités.
@@ -279,7 +318,7 @@ Une spécialité peut donc avoir `authorization_status = 'withdrawn'` et `withdr
 | Liste fermée | `TEXT` + `CHECK` | statut d'import, nature, sévérité, type de générique |
 | Statut de la source | `TEXT` + `CHECK` | code normalisé, traduit à l'import depuis le libellé de la source |
 
-Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_at`, mis à jour par un trigger (`set_updated_at()`, défini une seule fois dans V001). Les noms de tables et de colonnes sont en anglais, en snake_case. Une clé étrangère n'a jamais `ON DELETE CASCADE` : l'import ne supprime rien, sauf les lignes de `product_substance`, de `generic_group_member` et de `product_atc`, remplacées à chaque import.
+Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_at`, mis à jour par un trigger (`set_updated_at()`, défini une seule fois dans V001). Les noms de tables et de colonnes sont en anglais, en snake_case. Une clé étrangère n'a jamais `ON DELETE CASCADE` : l'import ne supprime rien, sauf les lignes de `product_substance`, de `generic_group_member`, de `product_atc`, de `dispensing_condition` et de `product_dispensing`, remplacées à chaque import.
 
 ## Évolutions prévues
 
@@ -309,4 +348,4 @@ Autres :
 6. Format des nouveaux fichiers d'Info Médicament : l'import en dépendra.
 7. Sources à ajouter pour ces deux dates : la BDPM devient Info Médicament en janvier 2027, et le thésaurus de l'ANSM disparaît en juin 2027.
 
-Décidé : les colonnes de la source que l'application n'utilise pas aujourd'hui (`cip7`, `link_number`, `dispensing_fee_eur`, `sort_order`, etc.) sont conservées dans V001, leur impact est faible. L'import ne supprime jamais de ligne, sauf la composition et les membres des groupes génériques, remplacés à chaque import (#32), et les codes ATC (#50).
+Décidé : les colonnes de la source que l'application n'utilise pas aujourd'hui (`cip7`, `link_number`, `dispensing_fee_eur`, `sort_order`, etc.) sont conservées dans V001, leur impact est faible. L'import ne supprime jamais de ligne, sauf la composition et les membres des groupes génériques, remplacés à chaque import (#32), les codes ATC (#50) et les conditions de délivrance (#51).
