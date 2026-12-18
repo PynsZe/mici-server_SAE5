@@ -8,6 +8,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.PresentationMarketingSt
 import fr.univnantes.iut.info.mici.server.catalog.domain.ProductMarketingStatus
 import fr.univnantes.iut.info.mici.server.catalog.domain.SubstanceNature
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceComposition
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceDispensingCondition
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGroupMember
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
@@ -140,6 +141,23 @@ class BdpmCatalogueSourceTest {
                 SourceProductAtc(cisCode = CisCode("61000001"), atcCode = AtcCode("A07EC02")),
             ),
             actual = source.productAtcCodes().toList(),
+        )
+    }
+
+    @Test
+    fun `reads every dispensing condition as the file writes it, duplicate included`() {
+        assertEquals(
+            expected = listOf(
+                SourceDispensingCondition(cisCode = CisCode("60234100"), label = "liste I"),
+                SourceDispensingCondition(
+                    cisCode = CisCode("60234100"),
+                    label = "prescription réservée aux spécialistes et services HEPATO/GASTRO-ENTEROLOGIE",
+                ),
+                SourceDispensingCondition(cisCode = CisCode("61000001"), label = "liste II"),
+                SourceDispensingCondition(cisCode = CisCode("61000001"), label = "liste II"),
+                SourceDispensingCondition(cisCode = CisCode("62000002"), label = "réservé à l'usage HOSPITALIER"),
+            ),
+            actual = source.dispensingConditions().toList(),
         )
     }
 

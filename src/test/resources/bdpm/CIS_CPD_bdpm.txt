@@ -1,0 +1,5 @@
+60234100	liste I
+60234100	prescription réservée aux spécialistes et services HEPATO/GASTRO-ENTEROLOGIE
+61000001	liste II
+61000001	liste II
+62000002	réservé à l'usage HOSPITALIER
