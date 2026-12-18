@@ -76,6 +76,17 @@ class CatalogTablesIntegrationTest {
     }
 
     @Test
+    fun `the migration writes the therapeutic classes kept by the team`() {
+        val classes = transaction { AtcClassTable.selectAll().toList() }
+
+        assertEquals(expected = 16, actual = classes.map { it[AtcClassTable.label] }.toSet().size)
+        assertEquals(
+            expected = setOf("L04AB", "L04AC", "L04AG", "L04AG03", "L04AG05"),
+            actual = classes.filter { it[AtcClassTable.biotherapy] }.map { it[AtcClassTable.atcPrefix] }.toSet(),
+        )
+    }
+
+    @Test
     fun `every table with an updated_at column has the set_updated_at trigger`() {
         val (withColumn, withTrigger) = transaction {
             rows(

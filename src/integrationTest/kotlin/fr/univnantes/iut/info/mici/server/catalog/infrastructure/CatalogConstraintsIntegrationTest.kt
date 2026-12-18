@@ -257,6 +257,18 @@ class CatalogConstraintsIntegrationTest {
     fun `an ATC code refers to an existing product`() =
         assertRejected(Violation.FOREIGN_KEY) { insertProductAtc(productId = MISSING_ID) }
 
+    // atc_class
+
+    @Test
+    fun `an ATC prefix that does not start an ATC code is refused`() =
+        assertRejected(Violation.CHECK) { insertAtcClass(prefix = "C10A0") }
+
+    @Test
+    fun `a therapeutic class needs a label`() = assertRejected(Violation.CHECK) { insertAtcClass(label = "") }
+
+    @Test
+    fun `an ATC prefix has one class`() = assertRejected(Violation.UNIQUE) { insertAtcClass(prefix = "L04AB") }
+
     // interaction
 
     @Test

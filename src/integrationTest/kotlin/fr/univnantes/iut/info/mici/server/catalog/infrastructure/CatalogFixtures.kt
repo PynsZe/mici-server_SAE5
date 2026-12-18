@@ -108,6 +108,13 @@ internal fun insertProductAtc(productId: Long, atcCode: String = "N02BE01") {
     }
 }
 
+internal fun insertAtcClass(prefix: String = "C10AA", label: String = "Statine") {
+    AtcClassTable.insert { row ->
+        row[atcPrefix] = prefix
+        row[AtcClassTable.label] = label
+    }
+}
+
 internal fun insertInteraction(
     substances: Pair<Long, Long>,
     severity: String = "precaution",
