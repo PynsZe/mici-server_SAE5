@@ -119,6 +119,14 @@ internal object ProductAtcTable : Table("product_atc") {
     override val primaryKey = PrimaryKey(productId)
 }
 
+internal object AtcClassTable : Table("atc_class") {
+    val atcPrefix = text("atc_prefix")
+    val label = text("label")
+    val biotherapy = bool("is_biotherapy")
+
+    override val primaryKey = PrimaryKey(atcPrefix)
+}
+
 internal object InteractionTable : Table("interaction") {
     val id = long("id").autoIncrement()
     val substanceAId = reference("substance_a_id", SubstanceTable.id)
