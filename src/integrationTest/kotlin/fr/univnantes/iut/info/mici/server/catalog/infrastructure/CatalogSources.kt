@@ -14,9 +14,13 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGro
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProductAtc
+import java.nio.file.Path
 import java.time.LocalDate
 
 // Sources built in memory for the import tests: fictional medicines, valid by default.
+
+// Sample BDPM files of the unit tests; Gradle runs the tests from the folder of the project
+internal val SAMPLE_FILES: Path = Path.of("src/test/resources/bdpm")
 
 internal class InMemoryCatalogueSource(
     private val products: List<SourceProduct> = emptyList(),
