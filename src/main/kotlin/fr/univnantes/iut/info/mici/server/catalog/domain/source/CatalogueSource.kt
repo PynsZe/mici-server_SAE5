@@ -51,4 +51,11 @@ interface CatalogueSource {
      * @return the ATC code of every product that has one in the source.
      */
     fun productAtcCodes(): Sequence<SourceProductAtc>
+
+    /**
+     * Reads the conditions of prescription and dispensing.
+     *
+     * @return every condition of every product, as the source writes them; none for a product without condition.
+     */
+    fun dispensingConditions(): Sequence<SourceDispensingCondition>
 }
