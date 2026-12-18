@@ -89,7 +89,7 @@ data class CatalogFileResponse(val path: String, val version: Long)
 
 // infrastructure : la classe et ses paramètres, ses override reprennent la KDoc de CatalogImportRepository
 /**
- * Imports of the catalog stored in PostgreSQL, in the tables of V001.
+ * Imports of the catalog stored in PostgreSQL, in the catalog tables.
  *
  * @param database database that holds the catalog.
  */

@@ -15,7 +15,7 @@ import org.jetbrains.exposed.v1.jdbc.update
 import java.time.LocalDate
 
 /**
- * Imports of the catalog stored in PostgreSQL, in the tables of V001.
+ * Imports of the catalog stored in PostgreSQL, in the catalog tables.
  *
  * @param database database that holds the catalog.
  */

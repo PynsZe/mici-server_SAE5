@@ -309,4 +309,4 @@ Autres :
 6. Format des nouveaux fichiers d'Info Médicament : l'import en dépendra.
 7. Sources à ajouter pour ces deux dates : la BDPM devient Info Médicament en janvier 2027, et le thésaurus de l'ANSM disparaît en juin 2027.
 
-Décidé : les colonnes de la source que l'application n'utilise pas aujourd'hui (`cip7`, `link_number`, `dispensing_fee_eur`, `sort_order`, etc.) sont conservées dans V001, leur impact est faible. L'import ne supprime jamais de ligne, sauf la composition et les membres des groupes génériques, remplacés à chaque import (#32).
+Décidé : les colonnes de la source que l'application n'utilise pas aujourd'hui (`cip7`, `link_number`, `dispensing_fee_eur`, `sort_order`, etc.) sont conservées dans V001, leur impact est faible. L'import ne supprime jamais de ligne, sauf la composition et les membres des groupes génériques, remplacés à chaque import (#32), et les codes ATC (#50).
