@@ -92,7 +92,9 @@ internal class CatalogWriter(private val importId: Long) {
             this[MedicinalProductTable.lastSeenImportId] = importId
             this[MedicinalProductTable.withdrawnAt] = null
         }
-        return productsOfThisImport()
+        return MedicinalProductTable
+            .select(MedicinalProductTable.id, MedicinalProductTable.cisCode)
+            .where { MedicinalProductTable.lastSeenImportId eq importId }
             .associate { row -> row[MedicinalProductTable.cisCode] to row[MedicinalProductTable.id] }
     }
 
@@ -176,10 +178,6 @@ internal class CatalogWriter(private val importId: Long) {
         }) { row -> row[withdrawnAt] = CurrentTimestampWithTimeZone }
         return products + presentations
     }
-
-    private fun productsOfThisImport(): Query = MedicinalProductTable
-        .select(MedicinalProductTable.id, MedicinalProductTable.cisCode)
-        .where { MedicinalProductTable.lastSeenImportId eq importId }
 
     private fun productIdsOfThisImport(): Query = MedicinalProductTable
         .select(MedicinalProductTable.id)
