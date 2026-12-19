@@ -2,11 +2,11 @@ package fr.univnantes.iut.info.mici.server.plugins
 
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.CatalogImportTable
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.MedicinalProductTable
+import fr.univnantes.iut.info.mici.server.catalog.infrastructure.SAMPLE_FILES
 import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase
 import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase.transaction
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.junit.jupiter.api.BeforeEach
-import java.nio.file.Path
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,8 +33,6 @@ class CatalogImportCommandIntegrationTest {
     }
 
     private companion object {
-        // Gradle runs the tests from the folder of the project
-        val SAMPLE_FILES: Path = Path.of("src/test/resources/bdpm")
         val SOURCE_DATE: LocalDate = LocalDate.of(2026, 11, 27)
     }
 }

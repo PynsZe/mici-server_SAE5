@@ -73,7 +73,9 @@ Les logs disent ce qui s'est passé :
 - Sans accès réseau (en train, par exemple), mettre `CATALOG_REFRESH_ENABLED=false` dans `.env` : sinon, chaque démarrage écrit cette erreur dans les logs.
 
 ### Importer à la main
-
+1. Télécharger depuis [la page de téléchargement de la BDPM](https://base-donnees-publique.medicaments.gouv.fr/telechargement) les six fichiers `CIS_bdpm.txt`, `CIS_CIP_bdpm.txt`, `CIS_COMPO_bdpm.txt`, `CIS_GENER_bdpm.txt`, `CIS_MITM.txt` et `CIS_CPD_bdpm.txt`, dans un même dossier. Noter la date de mise à jour affichée sur la page : la licence impose de l'afficher dans l'application.
+2. La base doit tourner (`docker compose up -d`), puis :
+3. 
 Pour importer des fichiers déjà téléchargés, par exemple une ancienne version de la BDPM, la base doit tourner (`docker compose up -d`), puis :
 
 ```bash

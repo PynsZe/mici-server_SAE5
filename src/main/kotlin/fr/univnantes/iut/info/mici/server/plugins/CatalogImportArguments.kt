@@ -8,8 +8,8 @@ import java.time.format.DateTimeParseException
 /**
  * Arguments of the import command.
  *
- * @property directory folder that holds the four BDPM files: CIS_bdpm.txt, CIS_CIP_bdpm.txt, CIS_COMPO_bdpm.txt and
- * CIS_GENER_bdpm.txt.
+ * @property directory folder that holds the six BDPM files: CIS_bdpm.txt, CIS_CIP_bdpm.txt, CIS_COMPO_bdpm.txt,
+ * CIS_GENER_bdpm.txt, CIS_MITM.txt and CIS_CPD_bdpm.txt.
  * @property sourceUpdatedOn date the BDPM was last updated, given on its download page; shown for the licence.
  */
 data class CatalogImportArguments(val directory: Path, val sourceUpdatedOn: LocalDate) {

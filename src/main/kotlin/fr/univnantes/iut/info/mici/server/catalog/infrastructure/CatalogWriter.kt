@@ -1,11 +1,14 @@
 package fr.univnantes.iut.info.mici.server.catalog.infrastructure
 
+import fr.univnantes.iut.info.mici.server.catalog.domain.Dispensing
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportSummary
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceComposition
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceDispensingCondition
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGroupMember
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProductAtc
 import org.jetbrains.exposed.v1.core.BooleanColumnType
 import org.jetbrains.exposed.v1.core.CustomFunction
 import org.jetbrains.exposed.v1.core.Table
@@ -40,6 +43,8 @@ internal class CatalogWriter(private val importId: Long) {
         val presentationCount = writePresentations(source.presentations(), products)
         writeCompositions(source.compositions(), products, substances)
         writeGenericGroups(source.genericGroupMembers(), products)
+        writeAtcCodes(source.productAtcCodes(), products)
+        writeDispensingConditions(source.dispensingConditions(), products)
         return ImportSummary(
             importedProductCount = products.size,
             importedPresentationCount = presentationCount,
@@ -92,13 +97,15 @@ internal class CatalogWriter(private val importId: Long) {
             this[MedicinalProductTable.lastSeenImportId] = importId
             this[MedicinalProductTable.withdrawnAt] = null
         }
-        return productsOfThisImport()
+        return MedicinalProductTable
+            .select(MedicinalProductTable.id, MedicinalProductTable.cisCode)
+            .where { MedicinalProductTable.lastSeenImportId eq importId }
             .associate { row -> row[MedicinalProductTable.cisCode] to row[MedicinalProductTable.id] }
     }
 
     private fun writePresentations(presentations: Sequence<SourcePresentation>, products: Map<String, Long>): Int {
         val (known, unknown) = presentations.partition { it.cisCode.value in products }
-        warnSkipped(what = "presentations", cisCodes = unknown.map { it.cisCode.value })
+        warnSkipped(importId = importId, what = "presentations", cisCodes = unknown.map { it.cisCode.value })
         ProductPresentationTable.batchUpsert(
             known,
             ProductPresentationTable.cip13,
@@ -127,7 +134,7 @@ internal class CatalogWriter(private val importId: Long) {
     ) {
         ProductSubstanceTable.deleteWhere { productId inSubQuery productIdsOfThisImport() }
         val (known, unknown) = compositions.partition { it.cisCode.value in products }
-        warnSkipped(what = "composition lines", cisCodes = unknown.map { it.cisCode.value })
+        warnSkipped(importId = importId, what = "composition lines", cisCodes = unknown.map { it.cisCode.value })
         ProductSubstanceTable.batchInsert(known, shouldReturnGeneratedValues = false) { line ->
             this[ProductSubstanceTable.productId] = products.getValue(line.cisCode.value)
             this[ProductSubstanceTable.substanceId] = substances.getValue(line.substanceCode)
@@ -157,12 +164,50 @@ internal class CatalogWriter(private val importId: Long) {
 
         GenericGroupMemberTable.deleteWhere { productId inSubQuery productIdsOfThisImport() }
         val (known, unknown) = lines.partition { it.cisCode.value in products }
-        warnSkipped(what = "generic group members", cisCodes = unknown.map { it.cisCode.value })
+        warnSkipped(importId = importId, what = "generic group members", cisCodes = unknown.map { it.cisCode.value })
         GenericGroupMemberTable.batchInsert(known, shouldReturnGeneratedValues = false) { member ->
             this[GenericGroupMemberTable.groupId] = groups.getValue(member.groupCode)
             this[GenericGroupMemberTable.productId] = products.getValue(member.cisCode.value)
             this[GenericGroupMemberTable.genericType] = member.genericType.toShort()
             this[GenericGroupMemberTable.sortOrder] = member.sortOrder
+        }
+    }
+
+    // Replaced as a whole, like the composition: a product the source no longer classifies loses its code
+    private fun writeAtcCodes(atcCodes: Sequence<SourceProductAtc>, products: Map<String, Long>) {
+        ProductAtcTable.deleteWhere { productId inSubQuery productIdsOfThisImport() }
+        val (known, unknown) = atcCodes.partition { it.cisCode.value in products }
+        warnSkipped(importId = importId, what = "ATC codes", cisCodes = unknown.map { it.cisCode.value })
+        ProductAtcTable.batchInsert(known, shouldReturnGeneratedValues = false) { line ->
+            this[ProductAtcTable.productId] = products.getValue(line.cisCode.value)
+            this[ProductAtcTable.atcCode] = line.atcCode.value
+        }
+    }
+
+    // Replaced as a whole, like the ATC codes; a line the source repeats is kept once. The dispensing deduced from the
+    // conditions is stored with them: the phone never gets the conditions themselves
+    private fun writeDispensingConditions(
+        conditions: Sequence<SourceDispensingCondition>,
+        products: Map<String, Long>,
+    ) {
+        DispensingConditionTable.deleteWhere { productId inSubQuery productIdsOfThisImport() }
+        ProductDispensingTable.deleteWhere { productId inSubQuery productIdsOfThisImport() }
+        val (known, unknown) = conditions.distinct().partition { it.cisCode.value in products }
+        warnSkipped(importId = importId, what = "dispensing conditions", cisCodes = unknown.map { it.cisCode.value })
+        warnUnknownConditions(importId = importId, conditions = known)
+        DispensingConditionTable.batchInsert(known, shouldReturnGeneratedValues = false) { condition ->
+            this[DispensingConditionTable.productId] = products.getValue(condition.cisCode.value)
+            this[DispensingConditionTable.label] = condition.label
+        }
+        val conditionsByProduct = known.groupBy(
+            keySelector = { products.getValue(it.cisCode.value) },
+            valueTransform = SourceDispensingCondition::label,
+        )
+        ProductDispensingTable.batchInsert(conditionsByProduct.entries, shouldReturnGeneratedValues = false) { entry ->
+            val dispensing = Dispensing.fromConditions(entry.value)
+            this[ProductDispensingTable.productId] = entry.key
+            this[ProductDispensingTable.hospitalOnly] = dispensing.isHospitalOnly
+            this[ProductDispensingTable.prescriptionOnly] = dispensing.isPrescriptionOnly
         }
     }
 
@@ -177,25 +222,9 @@ internal class CatalogWriter(private val importId: Long) {
         return products + presentations
     }
 
-    private fun productsOfThisImport(): Query = MedicinalProductTable
-        .select(MedicinalProductTable.id, MedicinalProductTable.cisCode)
-        .where { MedicinalProductTable.lastSeenImportId eq importId }
-
     private fun productIdsOfThisImport(): Query = MedicinalProductTable
         .select(MedicinalProductTable.id)
         .where { MedicinalProductTable.lastSeenImportId eq importId }
-
-    private fun warnSkipped(what: String, cisCodes: List<String>) {
-        if (cisCodes.isEmpty()) return
-        val examples = cisCodes.distinct().take(MAX_LOGGED_CODES).joinToString()
-        logger.warn(
-            "Import {}: {} {} skipped, their CIS code is not among the products of the source (e.g. {})",
-            importId,
-            cisCodes.size,
-            what,
-            examples,
-        )
-    }
 
     companion object {
         // try -> instantly answer if the lock is obtained (true) or already taken (false).
@@ -204,8 +233,42 @@ internal class CatalogWriter(private val importId: Long) {
 
         // Key of the PostgreSQL advisory lock shared by every catalog import: "MICI" in ASCII
         const val IMPORT_LOCK_KEY = 0x4D494349L
-
-        private const val MAX_LOGGED_CODES = 10
-        private val logger = LoggerFactory.getLogger(CatalogWriter::class.java)
     }
+}
+
+private const val MAX_LOGGED_CODES = 10
+private const val CONDITIONS_WITHOUT_EFFECT_FILE = "/catalog/dispensing-conditions-without-effect.txt"
+private val logger = LoggerFactory.getLogger(CatalogWriter::class.java)
+
+// The conditions known to keep the product neither for the hospital nor on prescription, one per line
+private val conditionsWithoutEffect: Set<String> by lazy {
+    val file = checkNotNull(CatalogWriter::class.java.getResourceAsStream(CONDITIONS_WITHOUT_EFFECT_FILE)) {
+        "$CONDITIONS_WITHOUT_EFFECT_FILE is missing"
+    }
+    file.bufferedReader().useLines { lines -> lines.filter(String::isNotBlank).toSet() }
+}
+
+private fun warnSkipped(importId: Long, what: String, cisCodes: List<String>) {
+    if (cisCodes.isEmpty()) return
+    val examples = cisCodes.distinct().take(MAX_LOGGED_CODES).joinToString()
+    logger.warn(
+        "Import {}: {} {} skipped, their CIS code is not among the products of the source (e.g. {})",
+        importId,
+        cisCodes.size,
+        what,
+        examples,
+    )
+}
+
+// A condition the rule does not know may be a known one the source rewrote: the medication sheet would lose it silently
+private fun warnUnknownConditions(importId: Long, conditions: List<SourceDispensingCondition>) {
+    val labels = conditions.mapTo(LinkedHashSet()) { it.label }
+    val unknown = labels.filterNot { Dispensing.hasEffect(it) || it in conditionsWithoutEffect }
+    if (unknown.isEmpty()) return
+    logger.warn(
+        "Import {}: dispensing conditions unknown to the medication sheet, to add to Dispensing or to {}: {}",
+        importId,
+        CONDITIONS_WITHOUT_EFFECT_FILE,
+        unknown.joinToString(separator = " | "),
+    )
 }

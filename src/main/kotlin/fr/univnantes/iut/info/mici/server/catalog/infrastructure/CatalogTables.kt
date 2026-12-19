@@ -113,6 +113,36 @@ internal object GenericGroupMemberTable : Table("generic_group_member") {
     override val primaryKey = PrimaryKey(groupId, productId)
 }
 
+internal object ProductAtcTable : Table("product_atc") {
+    val productId = reference("product_id", MedicinalProductTable.id)
+    val atcCode = text("atc_code")
+
+    override val primaryKey = PrimaryKey(productId)
+}
+
+internal object AtcClassTable : Table("atc_class") {
+    val atcPrefix = text("atc_prefix")
+    val label = text("label")
+    val biotherapy = bool("is_biotherapy")
+
+    override val primaryKey = PrimaryKey(atcPrefix)
+}
+
+internal object DispensingConditionTable : Table("dispensing_condition") {
+    val productId = reference("product_id", MedicinalProductTable.id)
+    val label = text("label")
+
+    override val primaryKey = PrimaryKey(productId, label)
+}
+
+internal object ProductDispensingTable : Table("product_dispensing") {
+    val productId = reference("product_id", MedicinalProductTable.id)
+    val hospitalOnly = bool("hospital_only")
+    val prescriptionOnly = bool("prescription_only")
+
+    override val primaryKey = PrimaryKey(productId)
+}
+
 internal object InteractionTable : Table("interaction") {
     val id = long("id").autoIncrement()
     val substanceAId = reference("substance_a_id", SubstanceTable.id)

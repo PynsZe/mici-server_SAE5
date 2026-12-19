@@ -65,13 +65,14 @@ object IntegrationDatabase {
         isMigrated = true
     }
 
-    // Empties every table and restarts their sequences, migrating only on the first call: much faster than reset()
+    // Empties the tables the tests fill and restarts their sequences, migrating only on the first call: much faster
+    // than reset(). The rows written by the migrations themselves (atc_class) are kept.
     fun truncateTables() {
         if (!isMigrated) reset()
         transaction {
             val tables = exec(
                 "SELECT tablename FROM pg_tables " +
-                    "WHERE schemaname = current_schema() AND tablename <> 'flyway_schema_history'",
+                    "WHERE schemaname = current_schema() AND tablename NOT IN ('flyway_schema_history', 'atc_class')",
             ) { resultSet -> generateSequence { resultSet.takeIf { it.next() }?.getString("tablename") }.toList() }
             if (!tables.isNullOrEmpty()) exec("TRUNCATE TABLE ${tables.joinToString()} RESTART IDENTITY")
         }

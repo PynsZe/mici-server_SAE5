@@ -39,15 +39,18 @@ Les fichiers viennent de la [page de téléchargement de la BDPM](https://base-d
 | `CIS_COMPO_bdpm.txt` | Substances et dosages | 32 297 |
 | `CIS_GENER_bdpm.txt` | Groupes génériques | 10 745 |
 | `CIS_MITM.txt` | Classe thérapeutique (code ATC) | 7 855 |
+| `CIS_CPD_bdpm.txt` | Délivrance : sur ordonnance, à l'hôpital | 28 616 (18/12/2026) |
 | `CIS_CIP_Dispo_Spec.txt` | Ruptures et arrêts de commercialisation | 725 |
 
 `CIS_MITM.txt` liste les médicaments d'intérêt thérapeutique majeur avec leur code ATC. Les autres n'en ont pas : la classe thérapeutique n'est connue que pour 57 % des spécialités commercialisées, dont les traitements courants des MICI.
+
+`CIS_CPD_bdpm.txt` donne les conditions de prescription et de délivrance. Le serveur en déduit « Sur ordonnance » et « Hôpital » pour la fiche ; une spécialité absente du fichier n'affiche rien (règle dans `product_dispensing` du [modèle de données](data-model.md)).
 
 Les spécialités qui ne sont plus commercialisées sont gardées : sans elles, l'application ne reconnaîtrait plus un médicament retiré que le patient a déjà enregistré. Un import ne supprime jamais un CIS déjà connu, même si la BDPM ne le publie plus.
 
 Sur le téléphone, un traitement garde le CIS et aussi le nom du médicament. Il reste lisible quoi qu'il arrive au catalogue : pas encore téléchargé, remplacé ou abîmé.
 
-Sources non utilisées : les conditions de prescription (surtout des réserves hospitalières), les informations importantes de l'ANSM (des liens vers son site), les avis de la HAS, et le RUIM, dont le téléchargement demande un compte et qui n'apporte rien de plus pour la recherche.
+Sources non utilisées : les informations importantes de l'ANSM (des liens vers son site), les avis de la HAS, et le RUIM, dont le téléchargement demande un compte et qui n'apporte rien de plus pour la recherche.
 
 L'application ne vérifie pas l'âge minimal d'un médicament : aucune source ouverte ne le donne sous une forme exploitable, il n'apparaît qu'en texte libre dans les RCP.
 
@@ -76,7 +79,7 @@ Chaque fichier est une base SQLite compressée en gzip (`.db.gz`), décompressé
 | `product_atc` | `cis_code`, `atc_code` | Le code ATC de chaque spécialité, qui donne sa classe dans `atc_class` |
 | `atc_class` | `atc_prefix`, `label`, `is_biotherapy` | La classe sous chaque résultat et sur la fiche, et l'étiquette « Biothérapie » (#50) |
 
-La BDPM ne donne pas le libellé des classes ATC : l'équipe tient ceux utiles à MICI (#50). Le téléphone prend la ligne de `atc_class` dont `atc_prefix` est le plus long début du code ATC. Sans ligne, il n'affiche ni classe ni étiquette.
+La BDPM ne donne pas le libellé des classes ATC : l'équipe tient ceux utiles à MICI (#50, liste dans `atc_class` du [modèle de données](data-model.md)). Le téléphone prend la ligne de `atc_class` dont `atc_prefix` est le plus long début du code ATC. Sans ligne, il n'affiche ni classe ni étiquette.
 
 Ce qui n'est pas publié, et pourquoi :
 
@@ -145,7 +148,7 @@ Liste établie d'après le [guide ALD 24 de la HAS](https://www.has-sante.fr/upl
 | Inhibiteurs de JAK | tofacitinib, upadacitinib, filgotinib | L04AF | 8 |
 | Modulateurs S1P | ozanimod, étrasimod | L04AE | 1 |
 | Thiopurines | azathioprine, mercaptopurine | L04AX01, L01BB02 | 8 |
-| Autres immunosuppresseurs | méthotrexate, ciclosporine (hors collyre) | L04AX03, L01BA01, L04AD01 | 65 |
+| Autres immunosuppresseurs | méthotrexate (hors chimiothérapie), ciclosporine (hors collyre) | L04AX03, L04AD01 | 65 |
 | Corticoïdes | prednisone, prednisolone, méthylprednisolone par voie orale ; hydrocortisone, bétaméthasone par voie rectale | H02AB, A07EA | 42 |
 
 Les corticoïdes, le méthotrexate et la ciclosporine servent aussi pour d'autres maladies, mais les laisser dans les lots ferait ressortir les patients MICI qui les prennent.
