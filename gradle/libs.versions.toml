@@ -5,6 +5,7 @@ logback = "1.6.3"
 postgresql = "42.7.14"
 hikari = "7.1.0"
 flyway = "13.10.3"
+sqlite-jdbc = "3.55.0.0"
 junit = "5.13.4"
 pitest = "1.30.2"
 pitest-plugin = "1.19.0"
@@ -24,6 +25,7 @@ exposed-jdbc = { module = "org.jetbrains.exposed:exposed-jdbc", version.ref = "e
 hikari = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
 flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
 flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql", version.ref = "flyway" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
