@@ -103,7 +103,7 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
     )
 
     override fun productAtcCodes(): Sequence<SourceProductAtc> = readBdpmFile(
-        path = directory.resolve(PRODUCT_ATC_FILE),
+        path = directory.resolve(BdpmFileNames.PRODUCT_ATC_CODES),
         columns = ProductAtcColumn.entries,
         mapper = { field ->
             SourceProductAtc(
@@ -114,7 +114,7 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
     )
 
     override fun dispensingConditions(): Sequence<SourceDispensingCondition> = readBdpmFile(
-        path = directory.resolve(DISPENSING_CONDITIONS_FILE),
+        path = directory.resolve(BdpmFileNames.DISPENSING_CONDITIONS),
         columns = DispensingConditionColumn.entries,
         mapper = { field ->
             SourceDispensingCondition(
@@ -138,12 +138,6 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
     }
 
     private companion object {
-        const val PRODUCTS_FILE = "CIS_bdpm.txt"
-        const val PRESENTATIONS_FILE = "CIS_CIP_bdpm.txt"
-        const val COMPOSITIONS_FILE = "CIS_COMPO_bdpm.txt"
-        const val GENERIC_GROUPS_FILE = "CIS_GENER_bdpm.txt"
-        const val PRODUCT_ATC_FILE = "CIS_MITM.txt"
-        const val DISPENSING_CONDITIONS_FILE = "CIS_CPD_bdpm.txt"
         const val SHA_256 = "SHA-256"
     }
 }

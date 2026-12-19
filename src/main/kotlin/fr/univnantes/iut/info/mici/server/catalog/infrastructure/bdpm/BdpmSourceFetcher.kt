@@ -40,7 +40,7 @@ class BdpmSourceFetcher(
             }
             block(BdpmCatalogueSource(directory = directory, updatedOn = updatedOn))
         } finally {
-            // Not suspended, so that it also runs when the refresh is cancelled: deleting four files is quick
+            // Not suspended, so that it also runs when the refresh is cancelled: deleting six files is quick
             directory.toFile().deleteRecursively()
         }
     }

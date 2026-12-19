@@ -1,5 +1,6 @@
 package fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm
 
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -25,7 +26,7 @@ class BdpmSourceFetcherTest {
     private val requested = mutableListOf<String>()
 
     @Test
-    fun `gives the date of the banner and the four downloaded files`(@TempDir parent: Path) {
+    fun `gives the date of the banner and the six downloaded files`(@TempDir parent: Path) {
         val (updatedOn, fingerprint) = withFetcher(parent = parent) { fetcher ->
             fetcher.withSource { source -> source.updatedOn() to source.fingerprint() }
         }
@@ -39,6 +40,13 @@ class BdpmSourceFetcherTest {
             expected = listOf("/telechargement") + BdpmFileNames.ALL.map { "/download/file/$it" },
             actual = requested,
         )
+    }
+
+    @Test
+    fun `gives a source that reads every downloaded file`(@TempDir parent: Path) {
+        val counts = withFetcher(parent = parent) { fetcher -> fetcher.withSource(::countLines) }
+
+        assertEquals(expected = countLines(BdpmCatalogueSource(directory = samples, updatedOn = null)), actual = counts)
     }
 
     @Test
@@ -113,6 +121,16 @@ class BdpmSourceFetcherTest {
             runBlocking { block(BdpmSourceFetcher(client = client, siteUrl = SITE, temporaryParent = parent)) }
         }
     }
+
+    // Lines read from each file of [source], in the order of BdpmFileNames.ALL
+    private fun countLines(source: CatalogueSource): List<Int> = listOf(
+        source.products().count(),
+        source.presentations().count(),
+        source.compositions().count(),
+        source.genericGroupMembers().count(),
+        source.productAtcCodes().count(),
+        source.dispensingConditions().count(),
+    )
 
     private fun assertNothingLeftIn(parent: Path) {
         Files.list(parent).use { files -> assertTrue(files.toList().isEmpty(), "files left in $parent") }

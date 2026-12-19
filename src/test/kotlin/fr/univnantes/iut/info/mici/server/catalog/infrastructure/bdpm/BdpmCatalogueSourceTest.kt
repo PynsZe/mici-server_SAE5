@@ -192,6 +192,17 @@ class BdpmCatalogueSourceTest {
     }
 
     @Test
+    fun `gives another fingerprint when the dispensing conditions change`(@TempDir copy: Path) {
+        copySamples(to = copy)
+        Files.writeString(copy.resolve(DISPENSING_CONDITIONS_FILE), "\n", StandardOpenOption.APPEND)
+
+        assertNotEquals(
+            illegal = source.fingerprint(),
+            actual = BdpmCatalogueSource(directory = copy, updatedOn = null).fingerprint(),
+        )
+    }
+
+    @Test
     fun `gives another fingerprint when a line moves from one file to the next`(
         @TempDir before: Path,
         @TempDir after: Path,
@@ -222,6 +233,7 @@ class BdpmCatalogueSourceTest {
     private companion object {
         const val PRODUCTS_FILE = "CIS_bdpm.txt"
         const val PRESENTATIONS_FILE = "CIS_CIP_bdpm.txt"
+        const val DISPENSING_CONDITIONS_FILE = "CIS_CPD_bdpm.txt"
         const val MOVED_LINE = "moved line\n"
     }
 }
