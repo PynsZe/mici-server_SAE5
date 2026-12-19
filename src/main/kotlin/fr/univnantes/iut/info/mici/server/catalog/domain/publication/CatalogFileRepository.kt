@@ -1,6 +1,5 @@
 package fr.univnantes.iut.info.mici.server.catalog.domain.publication
 
-// #41 étape 3 : port de publication, implémenté par ExposedCatalogFileRepository (étape 6)
 /** Published versions of the catalog files: the files the phone can download, and the list the manifest reads. */
 interface CatalogFileRepository {
     /**

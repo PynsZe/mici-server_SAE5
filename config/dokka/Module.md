@@ -24,6 +24,11 @@ statuses.
 Imports of the catalog: their identifier, their summary, the check that refuses an empty or truncated source, and the
 repository that stores an import in one transaction.
 
+# Package fr.univnantes.iut.info.mici.server.catalog.domain.publication
+
+Catalog files published for the phone after each import: what a published version is, how it is built and stored,
+and how many versions stay downloadable, so that a phone that just read the manifest can still download its file.
+
 # Package fr.univnantes.iut.info.mici.server.catalog.domain.source
 
 What a catalog source publishes, line by line, and the interface the import reads it through: a new source (Info

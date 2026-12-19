@@ -4,7 +4,6 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportId
 import java.time.Instant
 import java.time.LocalDate
 
-// #41 étape 3 : les métadonnées d'une version publiée, celles que le manifeste (#42) donnera au téléphone
 /**
  * One version of a catalog file, as the manifest describes it to the phone.
  *

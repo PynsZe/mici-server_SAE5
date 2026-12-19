@@ -4,7 +4,6 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportId
 import java.time.Instant
 import java.time.LocalDate
 
-// #41 étape 3 : fabrique de CatalogFile valides pour les tests du domaine
 // A valid version of the catalog file, to change one property at a time in the tests
 internal fun catalogFile(
     version: Long = 42,

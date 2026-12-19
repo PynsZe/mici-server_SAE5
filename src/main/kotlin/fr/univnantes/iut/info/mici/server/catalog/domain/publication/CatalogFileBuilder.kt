@@ -1,6 +1,5 @@
 package fr.univnantes.iut.info.mici.server.catalog.domain.publication
 
-// #41 étape 3 : port (interface) de génération, implémenté par SqliteCatalogFileBuilder (étape 5)
 /** Builds the catalog files from the stored catalog, without publishing them. */
 interface CatalogFileBuilder {
     /**
