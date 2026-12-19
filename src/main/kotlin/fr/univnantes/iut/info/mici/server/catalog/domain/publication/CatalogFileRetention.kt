@@ -1,6 +1,5 @@
 package fr.univnantes.iut.info.mici.server.catalog.domain.publication
 
-// #41 étape 3 : règle métier « garder les 3 dernières versions », testée sans base ni disque
 /**
  * How many versions of each catalog file stay downloadable: a phone that read the manifest just before a new version
  * can still download the file it was given.
