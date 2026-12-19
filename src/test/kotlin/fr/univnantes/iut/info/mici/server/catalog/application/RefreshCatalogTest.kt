@@ -10,10 +10,12 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportSummary
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSourceFetcher
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceComposition
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceDispensingCondition
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceFingerprint
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGroupMember
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProductAtc
 import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 import kotlin.test.Test
@@ -142,6 +144,10 @@ class RefreshCatalogTest {
         override fun compositions(): Sequence<SourceComposition> = emptySequence()
 
         override fun genericGroupMembers(): Sequence<SourceGenericGroupMember> = emptySequence()
+
+        override fun productAtcCodes(): Sequence<SourceProductAtc> = emptySequence()
+
+        override fun dispensingConditions(): Sequence<SourceDispensingCondition> = emptySequence()
     }
 
     private companion object {

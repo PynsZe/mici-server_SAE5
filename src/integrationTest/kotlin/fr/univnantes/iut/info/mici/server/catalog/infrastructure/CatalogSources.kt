@@ -28,8 +28,6 @@ internal class InMemoryCatalogueSource(
     private val presentations: List<SourcePresentation> = emptyList(),
     private val compositions: List<SourceComposition> = emptyList(),
     private val genericGroupMembers: List<SourceGenericGroupMember> = emptyList(),
-    private val updatedOn: LocalDate? = null,
-    private val fingerprint: SourceFingerprint = SourceFingerprint("0".repeat(64)),
     private val productAtcCodes: List<SourceProductAtc> = emptyList(),
     private val dispensingConditions: List<SourceDispensingCondition> = emptyList(),
 ) : CatalogueSource {
@@ -45,7 +43,7 @@ internal class InMemoryCatalogueSource(
 
     override fun genericGroupMembers() = genericGroupMembers.asSequence()
 
-    override fun fingerprint() = fingerprint
+    override fun fingerprint() = SourceFingerprint("0".repeat(64))
 
     override fun productAtcCodes() = productAtcCodes.asSequence()
 
@@ -56,6 +54,12 @@ internal class InMemoryCatalogueSource(
 internal class DatedCatalogueSource(source: CatalogueSource, private val updatedOn: LocalDate) :
     CatalogueSource by source {
     override fun updatedOn() = updatedOn
+}
+
+// A source with its own fingerprint
+internal class FingerprintedCatalogueSource(source: CatalogueSource, private val fingerprint: SourceFingerprint) :
+    CatalogueSource by source {
+    override fun fingerprint() = fingerprint
 }
 
 // A source whose last file is cut: reading it fails once the other files are stored

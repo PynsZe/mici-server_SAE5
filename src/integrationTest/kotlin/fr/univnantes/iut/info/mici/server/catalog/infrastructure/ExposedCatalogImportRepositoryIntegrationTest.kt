@@ -269,9 +269,8 @@ class ExposedCatalogImportRepositoryIntegrationTest {
     @Test
     fun `a successful import records the date and the fingerprint of its source`() {
         val source = DatedCatalogueSource(
-            source = InMemoryCatalogueSource(
-                products = listOf(product(cisCode = CIS_A)),
-                updatedOn = SOURCE_DATE,
+            source = FingerprintedCatalogueSource(
+                source = InMemoryCatalogueSource(products = listOf(product(cisCode = CIS_A))),
                 fingerprint = FINGERPRINT_A,
             ),
             updatedOn = SOURCE_DATE,
@@ -372,8 +371,8 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         importId to repository.store(importId = importId, source = source)
     }
 
-    private fun sourceWith(fingerprint: SourceFingerprint) = InMemoryCatalogueSource(
-        products = listOf(product(cisCode = CIS_A), product(cisCode = CIS_B)),
+    private fun sourceWith(fingerprint: SourceFingerprint) = FingerprintedCatalogueSource(
+        source = InMemoryCatalogueSource(products = listOf(product(cisCode = CIS_A), product(cisCode = CIS_B))),
         fingerprint = fingerprint,
     )
 
