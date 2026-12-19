@@ -333,6 +333,33 @@ class CatalogConstraintsIntegrationTest {
         insertInteraction(substances = seed.substanceIds.first to MISSING_ID)
     }
 
+    @Test
+    fun `a catalog file is catalog or availability`() =
+        assertRejected(Violation.CHECK) { insertCatalogFile(importId = seed.importId, name = "notice") }
+
+    @Test
+    fun `a catalog file is never empty`() =
+        assertRejected(Violation.CHECK) { insertCatalogFile(importId = seed.importId, sizeBytes = 0) }
+
+    @Test
+    fun `a sha256 is 64 lowercase hexadecimal characters`() =
+        assertRejected(Violation.CHECK) { insertCatalogFile(importId = seed.importId, sha256 = "A".repeat(64)) }
+
+    @Test
+    fun `a content fingerprint is 64 lowercase hexadecimal characters`() = assertRejected(Violation.CHECK) {
+        insertCatalogFile(importId = seed.importId, contentFingerprint = "a".repeat(63))
+    }
+
+    @Test
+    fun `a version of a file is published once`() = assertRejected(Violation.UNIQUE) {
+        insertCatalogFile(importId = seed.importId)
+        insertCatalogFile(importId = seed.importId)
+    }
+
+    @Test
+    fun `a catalog file comes from an existing import`() =
+        assertRejected(Violation.FOREIGN_KEY) { insertCatalogFile(importId = MISSING_ID) }
+
     // No ON DELETE CASCADE: a referenced row is flagged as withdrawn, never deleted with its dependents
 
     @Test
@@ -400,7 +427,7 @@ class CatalogConstraintsIntegrationTest {
     private companion object {
         const val MISSING_ID = 999_999L
         const val OTHER_CIS = "60000002"
-        const val FOREIGN_KEY_COUNT = 14
+        const val FOREIGN_KEY_COUNT = 15
         val NEGATIVE_PRICE = "-0.01".toBigDecimal()
     }
 }
