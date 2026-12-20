@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.5.0 (2026-12-20)
+
+Jalon : [Sprint 5](https://gitlab.univ-nantes.fr/groups/but-info-etu/info3/e2627/sae5/eq1-2/-/milestones?search_title=Sprint%205&state=all) · [Comparer v0.4.0...v0.5.0](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/compare/v0.4.0...v0.5.0)
+
+### Nouveautés
+
+- ingest the BDPM catalog (!74), par Mathis TONG--HATET
+- Limit the requests per IP on the catalog routes (!75), par Niels PLU
+- Import the ATC codes and show a therapeutic class (!78), par Niels PLU
+- Import the prescription and dispensing conditions (!79), par Niels PLU
+
+### Technique
+
+- Give an English example in the commit message hook (!70), par Niels PLU
+- Remove the dead code of the server (!76), par Niels PLU
+
+### Documentation
+
+- Link the public code documentation (!69), par Niels PLU
+- Reduce the catalog file to the columns the app uses (!72), par Niels PLU
+- Record the per-IP limit decided in QO-1 (!73), par Niels PLU
+
+### Autres
+
+- Let the PO accept and merge every merge request (!68), par Niels PLU
+- Find a source for storage, administration advice and side effects (!71), par Niels PLU
+
+### Tickets livrés
+
+- [#32 ingest the BDPM catalog](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/32)
+- [#50 Import the ATC codes and show a therapeutic class](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/50)
+- [#51 Import the prescription and dispensing conditions](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/51)
+- [#52 Find a source for storage, administration advice and side effects](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/52)
+- [#57 Reduce the catalog file to the columns the app uses](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/57)
+- [#58 Limit the requests per IP on the catalog routes](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/58)
+- [#60 Remove the dead code of the server](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/60)
+
 ## 0.4.0 (2026-12-11)
 
 Jalon : [Sprint 4](https://gitlab.univ-nantes.fr/groups/but-info-etu/info3/e2627/sae5/eq1-2/-/milestones?search_title=Sprint%204&state=all) · [Comparer v0.3.0...v0.4.0](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/compare/v0.3.0...v0.4.0)
@@ -59,6 +96,7 @@ Jalon : [Sprint 3](https://gitlab.univ-nantes.fr/groups/but-info-etu/info3/e2627
 - [#38 Do not send the exception text in a 500 response](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/38)
 - [#39 Verify the Gradle distribution checksum](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/39)
 - [#44 Forbid predictable random and raw SQL in production code](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/44)
+- [#48 Hide the real search among batches of catalog requests](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/work_items/48)
 
 ## 0.2.0 (2026-11-15)
 
