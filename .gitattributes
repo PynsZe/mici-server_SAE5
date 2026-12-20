@@ -9,3 +9,6 @@
 *.bat text eol=crlf
 
 *.jar binary
+
+# Samples of the BDPM files: kept byte for byte (Windows-1252 or UTF-8, CRLF or LF), as the real files are
+src/test/resources/bdpm/** binary

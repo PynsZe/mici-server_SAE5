@@ -1,0 +1,52 @@
+package fr.univnantes.iut.info.mici.server.catalog.domain.ingestion
+
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
+import java.time.LocalDate
+
+/**
+ * Stored imports of the catalog and the catalog they fill. Each function runs in its own transaction, so that a
+ * failed import can still be recorded as failed.
+ */
+interface CatalogImportRepository {
+    /**
+     * Records the start of an import, with the status `running`.
+     *
+     * @param source name of the source, such as `bdpm`.
+     * @return the identifier of the new import.
+     */
+    suspend fun start(source: String): ImportId
+
+    /**
+     * Stores what the source publishes, in one transaction: adds and updates the lines, replaces the compositions, the
+     * generic group members and the ATC codes, then marks as withdrawn what the source no longer publishes. Nothing is
+     * changed if it throws. Throws as well if another import is running.
+     *
+     * @param importId import that sees the lines, from [start].
+     * @param source source to read.
+     * @return the numbers of lines imported and newly withdrawn.
+     */
+    suspend fun store(importId: ImportId, source: CatalogueSource): ImportSummary
+
+    /**
+     * Marks an import as succeeded.
+     *
+     * @param importId import to mark, from [start].
+     * @param sourceUpdatedOn date the source was last updated, shown for the licence; null when it is unknown.
+     */
+    suspend fun succeed(importId: ImportId, sourceUpdatedOn: LocalDate?)
+
+    /**
+     * Marks an import as failed; the catalog keeps what the last successful import stored.
+     *
+     * @param importId import to mark, from [start].
+     * @param message why the import failed.
+     */
+    suspend fun fail(importId: ImportId, message: String)
+
+    /**
+     * Counts the medicinal products that are not withdrawn, to compare a new source with the stored catalog.
+     *
+     * @return the number of medicinal products whose `withdrawn_at` is null; 0 before the first import.
+     */
+    suspend fun activeProductCount(): Int
+}

@@ -8,6 +8,6 @@ if ! echo "$FIRST_LINE" | grep -Eq "$PATTERN"; then
   echo "[ERREUR] Message de commit non conforme : $FIRST_LINE"
   echo "  Format attendu : type(scope): description"
   echo "  Types : feat, fix, docs, style, refactor, test, chore, ci"
-  echo "  Exemple : feat(scan): lecture OCR de l'ordonnance"
+  echo "  Exemple : feat(scan): read the prescription with OCR (en anglais)"
   exit 1
 fi

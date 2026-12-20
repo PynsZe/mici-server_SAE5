@@ -17,7 +17,7 @@ Les jobs `commit-lint`, `secret-detection` et `lint`, le modèle `.mici-gradle` 
 | `check` | `dependency-issues` | Dans le pipeline planifié seulement, quand `dependency-scan` échoue : ouvre ou met à jour un ticket par bibliothèque vulnérable, voir [Failles des dépendances](#failles-des-dépendances) |
 | `build` | `build` | Le projet et les tests compilent |
 | `build` | `docs` | La documentation HTML du code se génère sans avertissement (Dokka), voir [Documentation du code](code-quality.md#documentation-du-code) |
-| `build` | `pages` | Sur `dev` seulement, après `docs` : publie sa documentation sur GitLab Pages, sans relancer Gradle |
+| `build` | `pages` | Sur `dev` seulement, après `docs` : publie sa documentation sur GitLab Pages ([version de dev](https://mici-server-e18b17.univ-nantes.io/)), sans relancer Gradle |
 | `test` | `test` | Les tests JUnit passent ; mesure aussi la couverture de code (JaCoCo) |
 | `test` | `integration-test` | Les tests d'intégration passent, sur un PostgreSQL démarré comme service du job |
 | `test` | `mutation` | La qualité des tests, avec les tests de mutation (PIT, composant `mutation` de mici_ci) : échoue sous les seuils, voir [Tests de mutation](testing.md#tests-de-mutation) |

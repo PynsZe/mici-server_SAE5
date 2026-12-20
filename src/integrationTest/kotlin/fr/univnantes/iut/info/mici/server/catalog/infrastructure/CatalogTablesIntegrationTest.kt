@@ -38,6 +38,9 @@ class CatalogTablesIntegrationTest {
             insertProductSubstance(productId = productId, substanceId = substances.first)
             insertProductExcipient(productId = productId, excipientId = insertExcipient())
             insertGenericGroupMember(groupId = insertGenericGroup(), productId = productId)
+            insertProductAtc(productId = productId)
+            insertDispensingCondition(productId = productId)
+            insertProductDispensing(productId = productId)
             insertInteraction(substances)
             productId
         }
@@ -62,6 +65,9 @@ class CatalogTablesIntegrationTest {
                 ProductExcipientTable,
                 GenericGroupTable,
                 GenericGroupMemberTable,
+                ProductAtcTable,
+                DispensingConditionTable,
+                ProductDispensingTable,
                 InteractionTable,
             ).forEach { table ->
                 assertEquals(
@@ -71,6 +77,17 @@ class CatalogTablesIntegrationTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun `the migration writes the therapeutic classes kept by the team`() {
+        val classes = transaction { AtcClassTable.selectAll().toList() }
+
+        assertEquals(expected = 16, actual = classes.map { it[AtcClassTable.label] }.toSet().size)
+        assertEquals(
+            expected = setOf("L04AB", "L04AC", "L04AG", "L04AG03", "L04AG05"),
+            actual = classes.filter { it[AtcClassTable.biotherapy] }.map { it[AtcClassTable.atcPrefix] }.toSet(),
+        )
     }
 
     @Test
@@ -137,6 +154,14 @@ class CatalogTablesIntegrationTest {
             "interaction",
         )
         val CATALOG_TABLES = TABLES_WITH_UPDATED_AT +
-            setOf("product_substance", "product_excipient", "generic_group_member")
+            setOf(
+                "product_substance",
+                "product_excipient",
+                "generic_group_member",
+                "product_atc",
+                "atc_class",
+                "dispensing_condition",
+                "product_dispensing",
+            )
     }
 }

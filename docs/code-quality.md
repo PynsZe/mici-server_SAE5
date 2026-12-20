@@ -50,48 +50,50 @@ Les KDoc s'écrivent en anglais, courtes : elles disent ce que la classe garanti
 | Konsist, règle 30 | Chaque paquet a sa description dans `config/dokka/Module.md` |
 | La relecture | Ce que dit la KDoc : une garantie utile, pas le nom de la classe reformulé |
 
-Une fonction à corps expression écrit son type de retour (`fun random(): TreatmentId = ...`) : Konsist ne lit pas un type inféré, et refuserait alors un `@return`.
+Une fonction à corps expression écrit son type de retour (`fun isEmpty(): Boolean = ...`) : Konsist ne lit pas un type inféré, et refuserait alors un `@return`.
 
 Un exemple par couche :
 
 ```kotlin
 // domain : résumé, @property, @throws
 /**
- * Treatment of the demonstration slice; a valid instance always has a name.
+ * Official code of a medicinal product (code CIS), so that it cannot be mixed up with another code.
  *
- * @property id identifies the treatment.
- * @property name name of the treatment, never blank.
- * @throws IllegalArgumentException if [name] is blank.
+ * @property value the 8 digits of the code.
+ * @throws IllegalArgumentException if [value] is not made of 8 digits.
  */
-data class Treatment(val id: TreatmentId, val name: String)
+@JvmInline
+value class CisCode(val value: String)
 
 // application : @param, @return et @throws de invoke
 /**
- * Creates the treatment, then saves it.
+ * Records the import, checks that the source is not empty or truncated, stores it, then marks the import as
+ * succeeded with the date of the source. ...
  *
- * @param name name of the treatment, not blank.
- * @return the saved treatment, with its new id.
- * @throws IllegalArgumentException if [name] is blank; nothing is saved then.
+ * @param source source to import.
+ * @return what the import changed in the catalog.
+ * @throws IllegalStateException if the source has no medicinal product, or more than 10 % fewer than the stored
+ * catalog.
  */
-operator fun invoke(name: String): Treatment
+suspend operator fun invoke(source: CatalogueSource): ImportSummary
 
-// api : un @property par val, et une fonction de conversion complète
+// api : un @property par val
 /**
- * A treatment as the API returns it.
+ * One published catalog file, as the manifest lists it.
  *
- * @property id id of the treatment, as a UUID string.
- * @property name name of the treatment.
+ * @property path path to download the file from.
+ * @property version version of its content.
  */
 @Serializable
-data class TreatmentResponse(val id: String, val name: String)
+data class CatalogFileResponse(val path: String, val version: Long)
 
-// infrastructure : la classe seulement, ses override reprennent la KDoc de TreatmentRepository
+// infrastructure : la classe et ses paramètres, ses override reprennent la KDoc de CatalogImportRepository
 /**
- * [TreatmentRepository] in memory, safe to share between threads, which keeps the treatments in the order they were
- * saved and replaces the one with the same id. Temporary: replaced by an Exposed implementation once the database is
- * set up.
+ * Imports of the catalog stored in PostgreSQL, in the catalog tables.
+ *
+ * @param database database that holds the catalog.
  */
-class InMemoryTreatmentRepository : TreatmentRepository
+class ExposedCatalogImportRepository(private val database: Database) : CatalogImportRepository
 
 // shared : KDoc complète d'une fonction qui ne vient pas d'une interface
 /**
@@ -105,15 +107,15 @@ class InMemoryTreatmentRepository : TreatmentRepository
 suspend fun <T> Database.query(dispatcher: CoroutineDispatcher = Dispatchers.IO, block: JdbcTransaction.() -> T): T
 
 // plugins : une phrase
-/** Installs the validation of the request bodies; each slice adds its own rules here. */
-fun Application.configureRequestValidation()
+/** Installs the typed routes of Ktor Resources. */
+fun Application.configureResources()
 ```
 
 **Documentation HTML.** `./gradlew dokkaGenerate` la produit avec [Dokka](https://kotlinlang.org/docs/dokka-introduction.html) dans `build/dokka/html/` : ouvrir `build/dokka/html/index.html` dans un navigateur. Dans une merge request : « Voir les artefacts exposés » > **Documentation KDoc**, produite par le job `docs` et gardée une semaine.
 
 - En CI, l'en-tête affiche la branche et le commit de la documentation (variable `DOCS_VERSION`, posée par le job `docs`) ; en local, la version de Gradle, `0.0.0-SNAPSHOT`.
 - La dernière documentation de `dev` se télécharge en archive : [documentation de dev](https://gitlab.univ-nantes.fr/but-info-etu/info3/e2627/sae5/eq1-2/mici_server/-/jobs/artifacts/dev/download?job=docs). Dézipper, puis ouvrir `build/dokka/html/index.html`. GitLab garde les artefacts du dernier pipeline réussi, même après une semaine.
-- Le job `pages` publie aussi la documentation de `dev` sur GitLab Pages, réservée aux membres du projet. Pour l'instant, le site ne s'ouvre pas : la connexion échoue (« The redirect URI included is not valid »), à cause d'un réglage de l'instance GitLab de l'université, que le projet ne peut pas corriger. En attendant, utiliser l'archive ci-dessus.
+- Le job `pages` publie aussi la documentation de `dev` sur GitLab Pages, en accès public : [documentation du code (version de dev)](https://mici-server-e18b17.univ-nantes.io/). Le site n'est mis à jour qu'à une fusion dans `dev` qui touche le code ; le haut de la page indique la branche et le commit publiés.
 - Un avertissement Dokka (type introuvable, lien `[Xxx]` cassé) fait échouer la tâche, et donc le job `docs`.
 - `config/dokka/Module.md` décrit le module et chaque paquet en une ou deux phrases, sans lister les classes : Dokka le fait. Un nouveau paquet y ajoute son titre `# Package <nom>` (règle 30).
 - `config/dokka/mici.css` applique les couleurs de MICI, garde un contraste d'au moins 4,5:1 dans les thèmes clair et sombre, et affiche une seule fois les descriptions de `Module.md`. C'est le même fichier que celui de mici_client : un changement se fait dans les deux dépôts. Ses règles visent des classes internes de Dokka 2.3.0 : à revérifier, en clair et en sombre, à chaque mise à jour de Dokka. Celles qui masquent les onglets de plateformes n'ont pas d'effet ici, le serveur n'ayant qu'une plateforme.

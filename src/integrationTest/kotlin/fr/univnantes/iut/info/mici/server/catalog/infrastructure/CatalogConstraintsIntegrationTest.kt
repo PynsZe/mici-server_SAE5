@@ -11,7 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-// Each test breaks one rule of V001 on an otherwise valid row, and expects PostgreSQL to refuse it
+// Each test breaks one rule of the migrations on an otherwise valid row, and expects PostgreSQL to refuse it
 class CatalogConstraintsIntegrationTest {
 
     // Each test starts on an empty catalog with these rows
@@ -237,6 +237,66 @@ class CatalogConstraintsIntegrationTest {
         insertGenericGroupMember(groupId = MISSING_ID, productId = seed.productId)
     }
 
+    // product_atc
+
+    @Test
+    fun `an ATC code shorter than a level 4 code is refused`() =
+        assertRejected(Violation.CHECK) { insertProductAtc(productId = seed.productId, atcCode = "N02B") }
+
+    @Test
+    fun `an ATC code in lower case is refused`() =
+        assertRejected(Violation.CHECK) { insertProductAtc(productId = seed.productId, atcCode = "n02be01") }
+
+    @Test
+    fun `a product has one ATC code`() = assertRejected(Violation.UNIQUE) {
+        insertProductAtc(productId = seed.productId)
+        insertProductAtc(productId = seed.productId, atcCode = "N02BE")
+    }
+
+    @Test
+    fun `an ATC code refers to an existing product`() =
+        assertRejected(Violation.FOREIGN_KEY) { insertProductAtc(productId = MISSING_ID) }
+
+    // dispensing_condition
+
+    @Test
+    fun `a dispensing condition needs a label`() =
+        assertRejected(Violation.CHECK) { insertDispensingCondition(productId = seed.productId, label = "") }
+
+    @Test
+    fun `a product has each dispensing condition once`() = assertRejected(Violation.UNIQUE) {
+        insertDispensingCondition(productId = seed.productId)
+        insertDispensingCondition(productId = seed.productId)
+    }
+
+    @Test
+    fun `a dispensing condition refers to an existing product`() =
+        assertRejected(Violation.FOREIGN_KEY) { insertDispensingCondition(productId = MISSING_ID) }
+
+    // product_dispensing
+
+    @Test
+    fun `a product has one dispensing`() = assertRejected(Violation.UNIQUE) {
+        insertProductDispensing(productId = seed.productId)
+        insertProductDispensing(productId = seed.productId, hospitalOnly = true)
+    }
+
+    @Test
+    fun `a dispensing refers to an existing product`() =
+        assertRejected(Violation.FOREIGN_KEY) { insertProductDispensing(productId = MISSING_ID) }
+
+    // atc_class
+
+    @Test
+    fun `an ATC prefix that does not start an ATC code is refused`() =
+        assertRejected(Violation.CHECK) { insertAtcClass(prefix = "C10A0") }
+
+    @Test
+    fun `a therapeutic class needs a label`() = assertRejected(Violation.CHECK) { insertAtcClass(label = "") }
+
+    @Test
+    fun `an ATC prefix has one class`() = assertRejected(Violation.UNIQUE) { insertAtcClass(prefix = "L04AB") }
+
     // interaction
 
     @Test
@@ -340,7 +400,7 @@ class CatalogConstraintsIntegrationTest {
     private companion object {
         const val MISSING_ID = 999_999L
         const val OTHER_CIS = "60000002"
-        const val FOREIGN_KEY_COUNT = 11
+        const val FOREIGN_KEY_COUNT = 14
         val NEGATIVE_PRICE = "-0.01".toBigDecimal()
     }
 }

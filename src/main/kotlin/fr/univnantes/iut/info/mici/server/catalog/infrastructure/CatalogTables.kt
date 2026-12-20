@@ -11,7 +11,7 @@ import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 /**
  * Exposed mapping of the catalog tables (DSL only).
  *
- * The schema is owned by Flyway (V001), so these objects declare no indexes,
+ * The schema is owned by the Flyway migrations, so these objects declare no indexes,
  * no constraints and no created_at/updated_at (handled by DEFAULT now() and a trigger).
  * Exposed never creates these tables (no SchemaUtils.create).
  */
@@ -110,6 +110,36 @@ internal object GenericGroupMemberTable : Table("generic_group_member") {
     val sortOrder = integer("sort_order").nullable()
 
     override val primaryKey = PrimaryKey(groupId, productId)
+}
+
+internal object ProductAtcTable : Table("product_atc") {
+    val productId = reference("product_id", MedicinalProductTable.id)
+    val atcCode = text("atc_code")
+
+    override val primaryKey = PrimaryKey(productId)
+}
+
+internal object AtcClassTable : Table("atc_class") {
+    val atcPrefix = text("atc_prefix")
+    val label = text("label")
+    val biotherapy = bool("is_biotherapy")
+
+    override val primaryKey = PrimaryKey(atcPrefix)
+}
+
+internal object DispensingConditionTable : Table("dispensing_condition") {
+    val productId = reference("product_id", MedicinalProductTable.id)
+    val label = text("label")
+
+    override val primaryKey = PrimaryKey(productId, label)
+}
+
+internal object ProductDispensingTable : Table("product_dispensing") {
+    val productId = reference("product_id", MedicinalProductTable.id)
+    val hospitalOnly = bool("hospital_only")
+    val prescriptionOnly = bool("prescription_only")
+
+    override val primaryKey = PrimaryKey(productId)
 }
 
 internal object InteractionTable : Table("interaction") {
