@@ -51,12 +51,15 @@ fun main(args: Array<String>) {
         arguments = arguments,
         filesDirectory = config.catalogFilesDirectory(),
     )
-    LoggerFactory
-        .getLogger("CatalogImport")
-        .info(
-            "Catalog imported from {}, BDPM of {}: {}",
-            arguments.directory,
-            arguments.sourceUpdatedOn,
-            outcome.summary,
-        )
+    val logger = LoggerFactory.getLogger("CatalogImport")
+    logger.info(
+        "Catalog imported from {}, BDPM of {}: {}",
+        arguments.directory,
+        arguments.sourceUpdatedOn,
+        outcome.summary,
+    )
+    if (outcome.publishedFiles.isEmpty()) logger.info("Catalog files unchanged: no new version")
+    outcome.publishedFiles.forEach { file ->
+        logger.info("Published {}: {} bytes, sha256 {}", file.fileName, file.sizeBytes, file.sha256.value)
+    }
 }
