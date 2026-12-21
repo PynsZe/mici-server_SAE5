@@ -30,7 +30,6 @@ repository that stores an import in one transaction.
 What a catalog source publishes, line by line, and the interface the import reads it through: a new source (Info
 Médicament) implements it without changing the import.
 
-<!-- #41 étape 10 : nouveau paquet décrit (règle Konsist 30) -->
 # Package fr.univnantes.iut.info.mici.server.catalog.domain.publication
 
 Catalog files published for the phone: their names, their versions with size and SHA-256, how many versions stay
@@ -46,7 +45,6 @@ the import that writes a source into them in one transaction. It never creates o
 Catalog source that reads the files of the BDPM: their columns, their encodings (UTF-8 or Windows-1252, depending on
 the file), the formats of their values and the translation of their status labels.
 
-<!-- #41 étape 10 : nouveau paquet décrit (règle Konsist 30) -->
 # Package fr.univnantes.iut.info.mici.server.catalog.infrastructure.publication
 
 Catalog files as gzipped SQLite databases: read from the catalog of PostgreSQL with only the columns the app uses,

@@ -8,7 +8,6 @@ import org.jetbrains.exposed.v1.jdbc.Database
 import java.nio.file.Files
 import java.nio.file.Path
 
-// #41 étape 7 : lit CATALOG_FILES_DIR (application.yaml) et crée le dossier s'il manque
 /**
 * Reads the folder of the catalog files from the catalogFiles section of the configuration (CATALOG_FILES_DIR), and
 * creates it when it is missing.
@@ -26,4 +25,3 @@ fun generateCatalogFiles(database: Database, directory: Path) = GenerateCatalogF
     builder = SqliteCatalogFileBuilder(database = database, directory = directory),
     filesRepository = ExposedCatalogFileRepository(database = database, directory = directory),
 )
-// #41 étape 7 : lit CATALOG_FILES_DIR (application.yaml) et crée le dossier s'il manque

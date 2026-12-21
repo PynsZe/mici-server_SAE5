@@ -3,7 +3,6 @@ package fr.univnantes.iut.info.mici.server.plugins
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportSummary
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFile
 
-// #41 étape 8 : ce que la commande renvoie, le bilan de l'import et les fichiers publiés
 /**
  * What the import command did.
  *

@@ -46,7 +46,6 @@ class CatalogImportCommandIntegrationTest {
         val import = transaction { CatalogImportTable.selectAll().single() }
         assertEquals(expected = "succeeded", actual = import[CatalogImportTable.status])
         assertEquals(expected = SOURCE_DATE, actual = import[CatalogImportTable.sourceUpdatedOn])
-        // #41 étape 9 : la commande publie bien le fichier catalog de l'import n° 1
         assertEquals(expected = listOf("catalog-1.db.gz"), actual = outcome.publishedFiles.map { it.fileName })
         assertEquals(expected = true, actual = filesDirectory.resolve("catalog-1.db.gz").exists())
     }
