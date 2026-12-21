@@ -46,12 +46,17 @@ fun main(args: Array<String>) {
     val arguments = CatalogImportArguments.parse(args.toList())
     val config = ConfigLoader.load("application.yaml")
 
-    val summary = runCatalogImport(
+    val outcome = runCatalogImport(
         settings = config.databaseSettings(),
         arguments = arguments,
         filesDirectory = config.catalogFilesDirectory(),
     )
     LoggerFactory
         .getLogger("CatalogImport")
-        .info("Catalog imported from {}, BDPM of {}: {}", arguments.directory, arguments.sourceUpdatedOn, summary)
+        .info(
+            "Catalog imported from {}, BDPM of {}: {}",
+            arguments.directory,
+            arguments.sourceUpdatedOn,
+            outcome.summary,
+        )
 }
