@@ -247,6 +247,22 @@ Sur les fichiers du 18/12/2026 :
 - `severity` : `contraindicated`, `not_recommended`, `precaution` ou `consider`. Ces niveaux reprennent ceux du thésaurus de l'ANSM et seront revus selon la source retenue.
 - `source` et `source_ref` : d'où vient l'information. Elle n'est jamais présentée sans source.
 
+### Licences des données publiées
+
+Vérifiées le 21/12/2026 (#63). Toutes ces données peuvent être dans le fichier `catalog`.
+
+| Donnée | Source | Licence | Obligations |
+|---|---|---|---|
+| `product_dispensing`, déduit de `CIS_CPD_bdpm.txt` | [BDPM](https://base-donnees-publique.medicaments.gouv.fr/telechargement) | [Licence Ouverte 1.0](https://base-donnees-publique.medicaments.gouv.fr/docs/telechargement/licence_bdpm.pdf) | Citer la source et sa date de mise à jour ; ne pas altérer ni dénaturer les données ; ne suggérer aucune caution officielle |
+| `product_atc`, lu dans `CIS_MITM.txt` | BDPM | Licence Ouverte 1.0 | Les mêmes |
+| Classification ATC (préfixes de `atc_class`) | [Centre collaborateur de l'OMS, Oslo](https://atcddd.fhi.no/copyright_disclaimer/) | Copyright du centre | Citer le centre ; pas de copie ni de diffusion commerciale ; ne pas modifier la classification |
+| Libellés et `is_biotherapy` de `atc_class` | L'équipe | Aucune licence externe | Ne pas les présenter comme ceux de l'OMS |
+
+- Les codes ATC sont publiés sans modification. Les libellés de l'OMS ne sont jamais repris, même traduits.
+- « Sur ordonnance » et « Hôpital » sont des informations dérivées, autorisées par la licence : la règle ne va jamais au-delà de ce que dit la source.
+- La date affichée est celle de la base, donnée sur la page de téléchargement. Certains fichiers ont une autre date : `CIS_MITM.txt` datait du 13/10/2026 quand la base datait du 30/11/2026.
+- En janvier 2027, la BDPM devient Info Médicament : le catalogue reste figé à la date du dernier import, qui est affichée, et changer de source ne demanderait qu'une nouvelle implémentation de `CatalogueSource`.
+
 ### Correspondance des statuts BDPM
 
 L'import traduit les libellés de la BDPM en codes. Un libellé absent de ces tableaux fait échouer l'import (`status = 'failed'`) : il faut alors l'ajouter ici et dans une migration.
@@ -329,7 +345,6 @@ Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_a
 | Interaction | remplir la table, avec une source fiable | QO-2 : décision provisoire (a) en v1, la table est prête pour la suite |
 | Excipient | remplir les deux tables | selon le spike : la source les fournit-elle ? |
 | Spécialité | informations importantes | QO-5 : distinguer retrait définitif et rupture temporaire |
-| Source du catalogue | importer depuis Info Médicament (data.gouv) à la place de la BDPM | la BDPM devient Info Médicament en janvier 2027 |
 
 Chaque ajout passera par une migration Flyway (`V004__xxx.sql`, etc.). Une migration appliquée n'est jamais modifiée. L'import sera isolé derrière une interface (`CatalogueSource`) : changer de source ne devrait pas changer le schéma, tant que les codes CIS et CIP restent les mêmes.
 
@@ -345,7 +360,6 @@ Autres :
 
 4. Résolu au spike du 15/12/2026 : les libellés réels sont ceux des tableaux de « Correspondance des statuts BDPM », plus un libellé d'arrêt de commercialisation traduit par `discontinued`. Un libellé nouveau fera échouer l'import.
 5. Résolu au spike du 15/12/2026 : `generic_type` vaut 0, 1, 2 ou 4 (aucun 3) ; le sens de 2 et 4 reste à documenter.
-6. Format des nouveaux fichiers d'Info Médicament : l'import en dépendra.
-7. Sources à ajouter pour ces deux dates : la BDPM devient Info Médicament en janvier 2027, et le thésaurus de l'ANSM disparaît en juin 2027.
+6. Source à ajouter pour cette date : le thésaurus de l'ANSM disparaît en juin 2027.
 
 Décidé : les colonnes de la source que l'application n'utilise pas aujourd'hui (`cip7`, `link_number`, `dispensing_fee_eur`, `sort_order`, etc.) sont conservées dans V001, leur impact est faible. L'import ne supprime jamais de ligne, sauf la composition et les membres des groupes génériques, remplacés à chaque import (#32), les codes ATC (#50) et les conditions de délivrance (#51).
