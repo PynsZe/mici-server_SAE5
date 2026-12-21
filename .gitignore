@@ -26,3 +26,7 @@ Thumbs.db
 # Logs / divers
 *.log
 *.swp
+
+# Published catalog files
+/catalog-files/
+

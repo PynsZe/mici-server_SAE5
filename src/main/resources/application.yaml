@@ -20,6 +20,9 @@ proxy:
 apiDocs:
   enabled: "$API_DOCS_ENABLED:true"
 
+catalogFiles:
+  directory: "$CATALOG_FILES_DIR"
+
 postgres:
   url: "$DB_URL"
   user: "$DB_USER"
