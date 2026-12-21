@@ -1,0 +1,287 @@
+package fr.univnantes.iut.info.mici.server.catalog.infrastructure.publication
+
+import fr.univnantes.iut.info.mici.server.catalog.application.GenerateCatalogFiles
+import fr.univnantes.iut.info.mici.server.catalog.application.ImportCatalog
+import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFile
+import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileName
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
+import fr.univnantes.iut.info.mici.server.catalog.infrastructure.CatalogFileTable
+import fr.univnantes.iut.info.mici.server.catalog.infrastructure.DatedCatalogueSource
+import fr.univnantes.iut.info.mici.server.catalog.infrastructure.ExposedCatalogImportRepository
+import fr.univnantes.iut.info.mici.server.catalog.infrastructure.InMemoryCatalogueSource
+import fr.univnantes.iut.info.mici.server.catalog.infrastructure.SAMPLE_FILES
+import fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm.BdpmCatalogueSource
+import fr.univnantes.iut.info.mici.server.catalog.infrastructure.composition
+import fr.univnantes.iut.info.mici.server.catalog.infrastructure.dispensingCondition
+import fr.univnantes.iut.info.mici.server.catalog.infrastructure.presentation
+import fr.univnantes.iut.info.mici.server.catalog.infrastructure.product
+import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase
+import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase.transaction
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.MessageDigest
+import java.sql.Connection
+import java.sql.DriverManager
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.HexFormat
+import java.util.Locale
+import java.util.zip.GZIPInputStream
+import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.name
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+// From a small import to the files the phone downloads (docs/api-catalog.md, « Fichiers publiés »)
+class CatalogFileGenerationIntegrationTest {
+
+    // A new folder for each test, since JUnit creates an instance per test
+    private val directory: Path = Files.createTempDirectory("catalog-files")
+
+    private val importCatalog = ImportCatalog(ExposedCatalogImportRepository(IntegrationDatabase.database))
+
+    @BeforeEach
+    fun emptyCatalog() {
+        IntegrationDatabase.truncateTables()
+    }
+
+    @AfterEach
+    fun deleteFiles() {
+        directory.toFile().deleteRecursively()
+    }
+
+    @Test
+    fun `the sample import gives a catalog file that SQLite opens, with its size and its sha256`() {
+        import(DatedCatalogueSource(BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = null), SOURCE_DATE))
+
+        val file = generate().single()
+
+        val path = directory.resolve(FIRST_FILE)
+        assertEquals(expected = listOf(FIRST_FILE), actual = directory.listDirectoryEntries().map { it.name })
+        assertEquals(expected = Files.size(path), actual = file.sizeBytes)
+        assertEquals(expected = sha256Of(path), actual = file.sha256.value)
+        assertEquals(expected = listOf(file), actual = publishedRows())
+        withSqlite(path) {
+            assertEquals(expected = PUBLISHED_COLUMNS, actual = columns())
+            assertEquals(expected = listOf(listOf<Any?>(1)), actual = rows("PRAGMA user_version"))
+            assertEquals(expected = emptyList(), actual = rows("SELECT name FROM sqlite_master WHERE type = 'index'"))
+            assertEquals(
+                expected = listOf(listOf<Any?>("catalog", 1, 1, "2026-11-27", GENERATED_AT.toString())),
+                actual = rows("SELECT * FROM catalog_info"),
+            )
+            assertEquals(expected = listOf(listOf<Any?>(3)), actual = rows("SELECT count(*) FROM medicinal_product"))
+        }
+    }
+
+    @Test
+    fun `the sample import publishes the ATC class and the dispensing of adalimumab`() {
+        import(BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = null))
+
+        generate()
+
+        withSqlite(directory.resolve(FIRST_FILE)) {
+            assertEquals(
+                expected = listOf(listOf<Any?>("L04AB04", "Anti-TNF alpha", 1, 0, 1)),
+                actual = rows(
+                    "SELECT a.atc_code, c.label, c.is_biotherapy, m.hospital_only, m.prescription_only " +
+                        "FROM medicinal_product m JOIN product_atc a USING (cis_code) " +
+                        "JOIN atc_class c ON c.atc_prefix = 'L04AB' WHERE m.cis_code = '$HUMIRA'",
+                ),
+            )
+            assertEquals(
+                expected = listOf(listOf<Any?>(1)),
+                actual = rows("SELECT hospital_only FROM medicinal_product WHERE cis_code = '$SAMPLE_WITHOUT_ATC'"),
+            )
+        }
+    }
+
+    @Test
+    fun `a product without dispensing condition has neither hospital_only nor prescription_only`() {
+        import(InMemoryCatalogueSource(products = listOf(product(cisCode = CIS))))
+
+        generate()
+
+        withSqlite(directory.resolve(FIRST_FILE)) {
+            assertEquals(
+                expected = listOf(listOf(null, null)),
+                actual = rows("SELECT hospital_only, prescription_only FROM medicinal_product"),
+            )
+        }
+    }
+
+    @Test
+    fun `withdrawn products are published, withdrawn presentations are not`() {
+        val cisCodes = (1..20).map { "%08d".format(Locale.ROOT, 60_000_000 + it) }
+        import(
+            InMemoryCatalogueSource(
+                products = cisCodes.map { product(it) },
+                presentations = cisCodes.mapIndexed { index, cis -> presentation(cisCode = cis, cip13 = cip13(index)) },
+            ),
+        )
+        val kept = cisCodes.dropLast(1)
+        import(
+            InMemoryCatalogueSource(
+                products = kept.map { product(it) },
+                presentations = kept.mapIndexed { index, cis -> presentation(cisCode = cis, cip13 = cip13(index)) },
+            ),
+        )
+
+        generate()
+
+        withSqlite(directory.resolve("catalog-2.db.gz")) {
+            assertEquals(
+                expected = listOf(listOf<Any?>(20, 1)),
+                actual = rows("SELECT count(*), count(withdrawn_at) FROM medicinal_product"),
+            )
+            assertEquals(
+                expected = listOf(listOf<Any?>(19, 1467.31)),
+                actual = rows("SELECT count(*), max(price_with_fees_eur) FROM product_presentation"),
+            )
+        }
+    }
+
+    @Test
+    fun `lines that differ only by the dosage become one in product_substance`() {
+        val twoDosages =
+            listOf(composition(cisCode = CIS), composition(cisCode = CIS).copy(dosage = "1 g", linkNumber = 2))
+        import(InMemoryCatalogueSource(products = listOf(product(cisCode = CIS)), compositions = twoDosages))
+
+        generate()
+
+        withSqlite(directory.resolve(FIRST_FILE)) {
+            assertEquals(
+                expected = listOf(listOf<Any?>(CIS, "01", "SA")),
+                actual = rows("SELECT * FROM product_substance"),
+            )
+        }
+    }
+
+    @Test
+    fun `a second import without change creates no version`() {
+        val source = BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = null)
+        import(source)
+        val first = generate()
+        import(source)
+
+        val second = generate()
+
+        assertEquals(expected = 1, actual = first.size)
+        assertEquals(expected = emptyList(), actual = second)
+        assertEquals(expected = first, actual = publishedRows())
+        assertEquals(expected = listOf(FIRST_FILE), actual = directory.listDirectoryEntries().map { it.name })
+    }
+
+    @Test
+    fun `the 4th version deletes the 1st`() {
+        (1..4).forEach { version ->
+            import(InMemoryCatalogueSource(products = listOf(product(cisCode = CIS, name = "MÉDICAMENT v$version"))))
+            generate()
+        }
+
+        assertEquals(expected = listOf(4L, 3L, 2L), actual = publishedRows().map { it.version.value })
+        assertEquals(
+            expected = listOf("catalog-2.db.gz", "catalog-3.db.gz", "catalog-4.db.gz"),
+            actual = directory.listDirectoryEntries().map { it.name }.sorted(),
+        )
+    }
+
+    @Test
+    fun `nothing is published before the first successful import`() {
+        assertEquals(expected = emptyList(), actual = generate())
+        assertEquals(expected = emptyList(), actual = directory.listDirectoryEntries())
+    }
+
+    private fun import(source: CatalogueSource) {
+        runBlocking { importCatalog(source) }
+    }
+
+    private fun generate(): List<CatalogFile> {
+        val database = IntegrationDatabase.database
+        val generate = GenerateCatalogFiles(
+            builder = SqliteCatalogFileBuilder(database, directory, Clock.fixed(GENERATED_AT, ZoneOffset.UTC)),
+            filesRepository = ExposedCatalogFileRepository(database, directory),
+        )
+        return runBlocking { generate() }
+    }
+
+    private fun publishedRows(): List<CatalogFile> = runBlocking {
+        ExposedCatalogFileRepository(
+            IntegrationDatabase.database,
+            directory,
+        ).published(CatalogFileName.CATALOG)
+    }.also { files ->
+        assertEquals(
+            expected = files.size.toLong(),
+            actual = transaction { CatalogFileTable.selectAll().count() },
+        )
+    }
+
+    private class SqliteFile(private val connection: Connection) {
+        fun rows(sql: String): List<List<Any?>> = connection.createStatement().use { statement ->
+            statement.executeQuery(sql).use { result ->
+                generateSequence { result.takeIf { it.next() } }
+                    .map { row -> (1..row.metaData.columnCount).map(row::getObject) }
+                    .toList()
+            }
+        }
+
+        fun columns(): Map<String, List<String>> =
+            rows("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+                .map { checkNotNull(it.single()).toString() }
+                .associateWith { table -> rows("PRAGMA table_info($table)").map { checkNotNull(it[1]).toString() } }
+    }
+
+    private fun withSqlite(gzipped: Path, block: SqliteFile.() -> Unit) {
+        val database = directory.resolve("opened.db")
+        GZIPInputStream(Files.newInputStream(gzipped)).use { Files.copy(it, database) }
+        try {
+            DriverManager.getConnection("jdbc:sqlite:$database").use { SqliteFile(it).block() }
+        } finally {
+            Files.delete(database)
+        }
+    }
+
+    private fun sha256Of(path: Path): String =
+        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(path)))
+
+    // A valid CIP13 for each index: 34009300000 then two digits
+    private fun cip13(index: Int) = "34009300000%02d".format(Locale.ROOT, index)
+
+    private companion object {
+        const val HUMIRA = "60234100"
+        const val SAMPLE_WITHOUT_ATC = "62000002"
+        const val CIS = "60000001"
+        const val FIRST_FILE = "catalog-1.db.gz"
+        val SOURCE_DATE: LocalDate = LocalDate.of(2026, 11, 27)
+        val GENERATED_AT: Instant = Instant.parse("2026-12-18T03:00:00Z")
+
+        // docs/api-catalog.md, « Fichiers publiés »: the same column names repeat across tables, as in the document
+        @Suppress("StringLiteralDuplication")
+        val PUBLISHED_COLUMNS = mapOf(
+            "atc_class" to listOf("atc_prefix", "label", "is_biotherapy"),
+            "catalog_info" to listOf("name", "format", "version", "source_updated_on", "generated_at"),
+            "generic_group_member" to listOf("group_code", "cis_code", "generic_type"),
+            "medicinal_product" to listOf(
+                "cis_code", "name", "pharmaceutical_form", "administration_routes", "authorization_status",
+                "marketing_status", "withdrawn_at", "hospital_only", "prescription_only",
+            ),
+            "product_atc" to listOf("cis_code", "atc_code"),
+            "product_presentation" to listOf(
+                "cip13",
+                "cis_code",
+                "label",
+                "marketing_status",
+                "reimbursement_rate_percent",
+                "price_with_fees_eur",
+            ),
+            "product_substance" to listOf("cis_code", "substance_code", "nature"),
+            "substance" to listOf("substance_code", "name"),
+        )
+    }
+}
