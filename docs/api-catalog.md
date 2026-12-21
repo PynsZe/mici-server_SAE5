@@ -71,7 +71,7 @@ Chaque fichier est une base SQLite compressée en gzip (`.db.gz`), décompressé
 
 | Table | Colonnes | Utilisées pour |
 |---|---|---|
-| `medicinal_product` | `cis_code`, `name`, `pharmaceutical_form`, `administration_routes`, `authorization_status`, `marketing_status`, `withdrawn_at` | La recherche et la fiche ; « commercialisé en France » ; l'alerte « médicament retiré » (QO-5) |
+| `medicinal_product` | `cis_code`, `name`, `pharmaceutical_form`, `administration_routes`, `authorization_status`, `marketing_status`, `withdrawn_at`, `hospital_only`, `prescription_only` | La recherche et la fiche ; « commercialisé en France » ; l'alerte « médicament retiré » (QO-5) ; la rubrique « Délivrance » (#51) |
 | `product_presentation` | `cip13`, `cis_code`, `label`, `marketing_status`, `reimbursement_rate_percent`, `price_with_fees_eur` | Le prix et le remboursement de chaque boîte (F-TRAIT-3) ; le lien avec `availability` |
 | `substance` | `substance_code`, `name` | La recherche par molécule ; les allergies (F-TRAIT-4) |
 | `product_substance` | `cis_code`, `substance_code`, `nature` | La substance de la fiche ; les allergies |
@@ -92,7 +92,13 @@ Dans `catalog`, la clé de `product_substance` est (`cis_code`, `substance_code`
 
 Les présentations retirées (`withdrawn_at` renseigné) ne sont pas publiées. Les spécialités retirées le sont, avec leur `withdrawn_at`, pour l'alerte « médicament retiré » (QO-5). Une spécialité retirée peut donc n'avoir aucune présentation, ni prix : la fiche doit le prévoir.
 
-Les conditions de délivrance seront ajoutées par #51. Tant qu'aucun fichier n'est publié (#41), le format 1 peut encore changer sans passer à `/v2/`.
+Valeurs des colonnes, SQLite n'ayant ni booléen ni date :
+
+- `administration_routes` : les voies séparées par `;`, comme dans la BDPM (`cutanée;orale`), `NULL` si la source n'en donne pas.
+- `withdrawn_at` et `generated_at` : instant ISO 8601 en UTC (`2026-12-18T03:00:00Z`) ; `source_updated_on` : date ISO (`2026-11-27`).
+- `hospital_only`, `prescription_only` et `is_biotherapy` : `1` ou `0`. `hospital_only` et `prescription_only` valent `NULL` pour une spécialité sans condition de délivrance : la fiche n'affiche alors rien (#51).
+
+Tant que le premier fichier n'est pas déployé, le format 1 peut encore changer sans passer à `/v2/`.
 
 `availability` contient la table `availability`.
 
@@ -299,7 +305,11 @@ Pendant la mise à jour, le téléphone garde à la fois l'ancien catalogue, le 
 
 ## Génération sur le serveur
 
-- Après chaque import réussi, le serveur génère les fichiers SQLite depuis PostgreSQL avec `org.xerial:sqlite-jdbc`, sans index de recherche, puis calcule leur `sha256`.
+- Après chaque import réussi, le serveur génère les fichiers SQLite depuis PostgreSQL avec `org.xerial:sqlite-jdbc`, sans index de recherche, puis calcule leur `sha256` (`GenerateCatalogFiles`). Les lignes sont lues en une transaction, depuis le dernier import réussi.
+- Il calcule aussi une empreinte du contenu, sur les lignes triées par clé, sans `generated_at`. Si elle est la même que celle de la dernière version, le fichier généré est effacé et aucune version n'est créée.
+- Un fichier est construit dans le dossier `CATALOG_FILES_DIR` sous un nom temporaire (`.catalog-….db.gz.part`), puis renommé en `catalog-<version>.db.gz` et ajouté à la table `catalog_file`. Un fichier à moitié écrit n'est donc jamais proposé. Les versions au-delà des 3 dernières sont retirées de la table, puis effacées du disque.
+- Si la génération échoue, l'import reste réussi et les versions déjà publiées ne changent pas.
+- `availability` n'est pas encore généré : sa table n'existe pas encore (voir [data-model.md](data-model.md#évolutions-prévues)).
 - Les fichiers sont rangés dans le dossier `CATALOG_FILES_DIR`, hors de la base.
 - Le serveur ne journalise pas les deux routes.
 - Les fichiers de la BDPM n'ont pas tous le même encodage (vérifié le 27/11/2026). L'import lit chacun avec le sien, et sépare les colonnes aux tabulations.
