@@ -27,18 +27,14 @@ repository that stores an import in one transaction.
 
 # Package fr.univnantes.iut.info.mici.server.catalog.domain.publication
 
-Catalog files published for the phone after each import: what a published version is, how it is built and stored,
-and how many versions stay downloadable, so that a phone that just read the manifest can still download its file.
+Catalog files published for the phone after each import: their names, their versions with size and SHA-256, the
+interfaces that build and publish them, and how many versions stay downloadable, so that a phone that just read the
+manifest can still download its file.
 
 # Package fr.univnantes.iut.info.mici.server.catalog.domain.source
 
 What a catalog source publishes, line by line, and the interface the import reads it through: a new source (Info
 Médicament) implements it without changing the import.
-
-# Package fr.univnantes.iut.info.mici.server.catalog.domain.publication
-
-Catalog files published for the phone: their names, their versions with size and SHA-256, how many versions stay
-downloadable, and the interfaces that build them and publish them.
 
 # Package fr.univnantes.iut.info.mici.server.catalog.infrastructure
 
