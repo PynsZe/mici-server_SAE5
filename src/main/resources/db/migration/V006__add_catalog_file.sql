@@ -7,5 +7,10 @@ CREATE TABLE catalog_file (
     source_updated_on   DATE,
     generated_at        TIMESTAMPTZ NOT NULL,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (name, version)
 );
+
+CREATE TRIGGER trg_catalog_file_updated_at
+    BEFORE UPDATE ON catalog_file
+    FOR EACH ROW EXECUTE FUNCTION set_updated_at();

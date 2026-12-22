@@ -18,10 +18,12 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.upsert
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.time.LocalDate
 import java.time.ZoneOffset
 
 /**
@@ -77,6 +79,16 @@ class ExposedCatalogFileRepository(
             }
         }
         withContext(ioDispatcher) { Files.deleteIfExists(directory.resolve(file.fileName)) }
+    }
+
+    override suspend fun updateSourceDate(file: CatalogFile, sourceUpdatedOn: LocalDate?) {
+        database.query {
+            CatalogFileTable.update({
+                CatalogFileTable.name.eq(file.name.value) and CatalogFileTable.version.eq(file.version.value)
+            }) { row ->
+                row[CatalogFileTable.sourceUpdatedOn] = sourceUpdatedOn
+            }
+        }
     }
 
     override suspend fun isAvailable(file: CatalogFile): Boolean =

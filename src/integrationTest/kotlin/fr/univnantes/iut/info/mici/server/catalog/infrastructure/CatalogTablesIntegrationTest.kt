@@ -152,6 +152,7 @@ class CatalogTablesIntegrationTest {
             "excipient",
             "generic_group",
             "interaction",
+            "catalog_file",
         )
         val CATALOG_TABLES = TABLES_WITH_UPDATED_AT +
             setOf(
@@ -162,7 +163,6 @@ class CatalogTablesIntegrationTest {
                 "atc_class",
                 "dispensing_condition",
                 "product_dispensing",
-                "catalog_file",
             )
     }
 }

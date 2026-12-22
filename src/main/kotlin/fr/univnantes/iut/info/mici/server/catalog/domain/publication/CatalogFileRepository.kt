@@ -1,5 +1,7 @@
 package fr.univnantes.iut.info.mici.server.catalog.domain.publication
 
+import java.time.LocalDate
+
 /** Published versions of the catalog files: the files the phone can download, and the list the manifest reads. */
 interface CatalogFileRepository {
     /**
@@ -33,4 +35,12 @@ interface CatalogFileRepository {
      * @return false when its file was deleted outside the server, for example with its folder.
      */
     suspend fun isAvailable(file: CatalogFile): Boolean
+
+    /**
+     * Changes the date of the source of a published version, shown on the phone, without changing its file.
+     *
+     * @param file published version to update.
+     * @param sourceUpdatedOn new date of the source; null when it is unknown.
+     */
+    suspend fun updateSourceDate(file: CatalogFile, sourceUpdatedOn: LocalDate?)
 }

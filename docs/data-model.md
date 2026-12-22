@@ -145,6 +145,7 @@ Le schéma complet est écrit dans les migrations de `src/main/resources/db/migr
 - Clé : (`name`, `version`). `version` est l'import qui a produit le fichier.
 - `size_bytes` et `sha256` : ceux du fichier compressé, que le téléphone vérifie après le téléchargement.
 - `content_fingerprint` : SHA-256 des lignes du fichier, sans `generated_at`. Si un import donne la même empreinte que la dernière version, aucune version n'est créée.
+- `source_updated_on` : date de la source, que la licence oblige à afficher. Si seule cette date change, elle est mise à jour sur la dernière version (`updated_at` et son trigger), sans nouveau fichier : elle peut alors être plus récente que celle de `catalog_info` dans le fichier.
 - Seules les 3 dernières versions de chaque fichier sont gardées : les plus anciennes sont supprimées, avec leur fichier. C'est la seule table, avec celles remplacées à chaque import, dont des lignes sont supprimées.
 
 **`medicinal_product`** : une spécialité, identifiée par son code CIS.

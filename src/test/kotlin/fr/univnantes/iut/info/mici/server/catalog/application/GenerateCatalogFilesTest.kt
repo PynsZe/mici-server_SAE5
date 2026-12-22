@@ -10,6 +10,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.publication.Sha256
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Path
 import java.time.Instant
+import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -73,6 +74,18 @@ class GenerateCatalogFilesTest {
         assertEquals(expected = listOf(file(version = 2)), actual = published)
         assertEquals(expected = listOf(file(version = 2)), actual = files.versions)
         assertEquals(expected = listOf(file(version = 1)), actual = files.removed)
+    }
+
+    @Test
+    fun `a new date of the source updates the last version without creating one`() {
+        files.versions.add(file(version = 1))
+        val builder = FakeBuilder(file(version = 2).copy(sourceUpdatedOn = NEW_DATE))
+
+        val published = runBlocking { GenerateCatalogFiles(builder, files)() }
+
+        assertEquals(expected = emptyList(), actual = published)
+        assertEquals(expected = listOf(file(version = 1).copy(sourceUpdatedOn = NEW_DATE)), actual = files.versions)
+        assertEquals(expected = listOf(PATH), actual = builder.discarded)
     }
 
     @Test
@@ -143,10 +156,15 @@ class GenerateCatalogFilesTest {
         }
 
         override suspend fun isAvailable(file: CatalogFile) = file !in missing
+
+        override suspend fun updateSourceDate(file: CatalogFile, sourceUpdatedOn: LocalDate?) {
+            versions[versions.indexOf(file)] = file.copy(sourceUpdatedOn = sourceUpdatedOn)
+        }
     }
 
     private companion object {
         val PATH: Path = Path.of("catalog.db.gz.part")
+        val NEW_DATE: LocalDate = LocalDate.of(2026, 12, 20)
 
         fun file(version: Long, content: Char = 'b') = CatalogFile(
             name = CatalogFileName.CATALOG,

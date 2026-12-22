@@ -24,7 +24,8 @@ class GenerateCatalogFiles(
     /**
      * Builds each file from the last successful import and publishes it, unless its content is the same as its last
      * published version: an import that changes nothing creates no version. A file missing from the disk is published
-     * again, so that the manifest never names an absent file. Then deletes the versions beyond the retention. A file
+     * again, so that the manifest never names an absent file. When only the date of the source changed, the date of the
+     * last version is updated: the phone shows the right date without downloading the file again. Then deletes the versions beyond the retention. A file
      * built but not published is deleted.
      *
      * @return the versions published by this call; empty when nothing changed or no import has succeeded yet.
@@ -37,12 +38,22 @@ class GenerateCatalogFiles(
             val latest = filesRepository.published(name).firstOrNull()
 
             when {
-                latest == null || latest.contentFingerprint != draft.file.contentFingerprint ->
+                latest == null || latest.contentFingerprint != draft.file.contentFingerprint -> {
                     filesRepository.publish(draft)
+                }
 
-                !filesRepository.isAvailable(latest) -> republish(latest, draft)
+                !filesRepository.isAvailable(latest) -> {
+                    republish(latest, draft)
+                }
 
-                else -> null
+                latest.sourceUpdatedOn != draft.file.sourceUpdatedOn -> {
+                    filesRepository.updateSourceDate(latest, draft.file.sourceUpdatedOn)
+                    null
+                }
+
+                else -> {
+                    null
+                }
             }
         } finally {
             withContext(NonCancellable) { builder.discard(draft) }

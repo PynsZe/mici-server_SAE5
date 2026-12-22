@@ -206,6 +206,21 @@ class CatalogFileGenerationIntegrationTest {
     }
 
     @Test
+    fun `a new date of the source only updates the date of the last version`() {
+        val source = BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = null)
+        import(DatedCatalogueSource(source, SOURCE_DATE))
+        val first = generate().single()
+        val newDate = SOURCE_DATE.plusDays(1)
+        import(DatedCatalogueSource(source, newDate))
+
+        val second = generate()
+
+        assertEquals(expected = emptyList(), actual = second)
+        assertEquals(expected = listOf(first.copy(sourceUpdatedOn = newDate)), actual = publishedRows())
+        assertEquals(expected = listOf(FIRST_FILE), actual = directory.listDirectoryEntries().map { it.name })
+    }
+
+    @Test
     fun `the 4th version deletes the 1st`() {
         (1..4).forEach { version ->
             import(InMemoryCatalogueSource(products = listOf(product(cisCode = CIS, name = "MÉDICAMENT v$version"))))
