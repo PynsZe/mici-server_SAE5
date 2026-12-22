@@ -57,19 +57,22 @@ Le catalogue des médicaments vient de la BDPM. **Le serveur l'importe tout seul
 1. Il lit sur [la page de téléchargement de la BDPM](https://base-donnees-publique.medicaments.gouv.fr/telechargement) la date de mise à jour du bandeau (« Dernière mise à jour le … »), que la licence impose d'afficher dans l'application.
 2. Il télécharge `CIS_bdpm.txt`, `CIS_CIP_bdpm.txt`, `CIS_COMPO_bdpm.txt`, `CIS_GENER_bdpm.txt`, `CIS_MITM.txt` et `CIS_CPD_bdpm.txt` dans un dossier temporaire, supprimé ensuite dans tous les cas.
 3. Il calcule l'empreinte SHA-256 des six fichiers. Si elle est celle du dernier import réussi, il n'importe rien. Sinon, il importe les fichiers en une seule transaction.
+4. Il génère le fichier `catalog` que le téléphone télécharge dans `CATALOG_FILES_DIR`, même si rien n'a été importé : une génération qui avait échoué est refaite, et un contenu identique ne crée pas de version (voir [Génération sur le serveur](docs/api-catalog.md#génération-sur-le-serveur)).
 
 Les logs disent ce qui s'est passé :
 
 ```
 [main] INFO  CatalogRefresh - Catalog refresh every 1d
 [DefaultDispatcher-worker-3] INFO  CatalogRefresh - Catalog imported from the BDPM: ImportSummary(importedProductCount=15884, importedPresentationCount=20943, newlyWithdrawnCount=0)
+[DefaultDispatcher-worker-3] INFO  CatalogRefresh - Published catalog-12.db.gz: … bytes, sha256 …
 [DefaultDispatcher-worker-8] INFO  CatalogRefresh - BDPM unchanged since the last import: nothing imported
+[DefaultDispatcher-worker-8] INFO  CatalogRefresh - Catalog files unchanged: no new version
 ```
 
 - On compare le contenu des fichiers plutôt que les dates, parce que les dates ne suffisent pas : le bandeau peut rester au 30/11 alors que les prix ont changé le 17/12 (voir [Modèle de données](docs/data-model.md)).
 - Rien n'est jamais supprimé : ce que la BDPM ne publie plus est marqué `withdrawn_at`.
 - Les lignes qui citent une spécialité absente de `CIS_bdpm.txt` sont ignorées et signalées par un `WARN` (5 présentations et 2 501 membres de groupes génériques sur la BDPM du 27/11/2026).
-- Un import qui échoue ne change rien au catalogue, et il est noté `failed` dans `catalog_import` avec sa raison. Il échoue aussi si un autre import est en cours, ou si la source a perdu plus de 10 % des spécialités actives (fichier probablement tronqué). Une page sans date lisible ou un téléchargement en erreur arrêtent la mise à jour avant l'import. Dans tous ces cas, le log `Catalog refresh failed` donne la raison, et la mise à jour suivante a lieu comme prévu.
+- Un import qui échoue ne change rien au catalogue, et il est noté `failed` dans `catalog_import` avec sa raison. Il échoue aussi si un autre import est en cours, ou si la source a perdu plus de 10 % des spécialités actives (fichier probablement tronqué). Une page sans date lisible ou un téléchargement en erreur arrêtent la mise à jour avant l'import. Si la génération des fichiers échoue, l'import reste réussi. Dans tous ces cas, les fichiers déjà publiés ne changent pas, le log `Catalog refresh failed` donne la raison, et la mise à jour suivante a lieu comme prévu.
 - Sans accès réseau (en train, par exemple), mettre `CATALOG_REFRESH_ENABLED=false` dans `.env` : sinon, chaque démarrage écrit cette erreur dans les logs.
 
 ### Importer à la main
@@ -123,7 +126,7 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | `API_DOCS_ENABLED` | `false` désactive la page Swagger et la spécification OpenAPI (activées par défaut) |
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_REQUESTS_WINDOW_SECONDS` | Requêtes légères (manifeste) permises par adresse IP et durée de la fenêtre en secondes : 60 par 60 s par défaut (voir [Routes](docs/api-catalog.md#routes)) |
 | `RATE_LIMIT_DOWNLOADS` / `RATE_LIMIT_DOWNLOADS_WINDOW_SECONDS` | Téléchargements de fichiers du catalogue permis par adresse IP et durée de la fenêtre : 10 par 60 s par défaut |
-| `CATALOG_FILES_DIR` | Dossier des fichiers du catalogue téléchargés par le téléphone, créé s'il manque (`./catalog-files` dans `.env.example`, ignoré par Git). Obligatoire pour `importCatalog` |
+| `CATALOG_FILES_DIR` | Dossier des fichiers du catalogue téléchargés par le téléphone, créé s'il manque (`./catalog-files` dans `.env.example`, ignoré par Git). Obligatoire pour `importCatalog` et pour la mise à jour automatique |
 | `TRUSTED_PROXY` | `true` seulement derrière le reverse proxy : l'adresse IP est alors lue dans `X-Forwarded-For` (`false` par défaut) |
 | `CATALOG_REFRESH_ENABLED` | **Obligatoire**, sans valeur par défaut : `true` pour que le serveur importe la BDPM tout seul, `false` sinon, par exemple sans accès réseau (voir [Importer le catalogue](#importer-le-catalogue)) |
 | `CATALOG_REFRESH_INTERVAL` | Temps entre deux mises à jour du catalogue, écrit comme `24h` ou `1d` : au moins 1 heure, 24 heures par défaut |
