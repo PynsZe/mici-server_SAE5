@@ -7,6 +7,12 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.CatalogImport
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.CatalogRefresh
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportId
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportSummary
+import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFile
+import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileBuilder
+import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileDraft
+import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileName
+import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileRepository
+import fr.univnantes.iut.info.mici.server.catalog.domain.publication.Sha256
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSourceFetcher
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceComposition
@@ -17,6 +23,8 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentati
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProductAtc
 import kotlinx.coroutines.runBlocking
+import java.nio.file.Path
+import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,14 +33,27 @@ import kotlin.test.assertSame
 
 class RefreshCatalogTest {
 
+    private val files = InMemoryCatalogFiles()
+
     @Test
     fun `imports nothing when the source has the fingerprint of the last successful import`() {
+        val repository = RecordingRepository(lastFingerprint = FINGERPRINT)
+        files.versions += FILE
+
+        val result = runBlocking { refresh(repository = repository)() }
+
+        assertEquals(expected = CatalogRefresh.Unchanged(publishedFiles = emptyList()), actual = result)
+        assertEquals(expected = emptyList(), actual = repository.calls)
+    }
+
+    @Test
+    fun `generates the files when the source did not change, so that a failed generation is done again`() {
         val repository = RecordingRepository(lastFingerprint = FINGERPRINT)
 
         val result = runBlocking { refresh(repository = repository)() }
 
-        assertEquals(expected = CatalogRefresh.Unchanged, actual = result)
-        assertEquals(expected = emptyList(), actual = repository.calls)
+        assertEquals(expected = CatalogRefresh.Unchanged(publishedFiles = listOf(FILE)), actual = result)
+        assertEquals(expected = listOf(FILE), actual = files.versions)
     }
 
     @Test
@@ -41,7 +62,10 @@ class RefreshCatalogTest {
 
         val result = runBlocking { refresh(repository = repository)() }
 
-        assertEquals(expected = CatalogRefresh.Imported(summary = SUMMARY), actual = result)
+        assertEquals(
+            expected = CatalogRefresh.Imported(summary = SUMMARY, publishedFiles = listOf(FILE)),
+            actual = result,
+        )
         assertEquals(expected = listOf("start", "store", "succeed $FINGERPRINT_VALUE"), actual = repository.calls)
     }
 
@@ -51,7 +75,10 @@ class RefreshCatalogTest {
 
         val result = runBlocking { refresh(repository = repository)() }
 
-        assertEquals(expected = CatalogRefresh.Imported(summary = SUMMARY), actual = result)
+        assertEquals(
+            expected = CatalogRefresh.Imported(summary = SUMMARY, publishedFiles = listOf(FILE)),
+            actual = result,
+        )
     }
 
     @Test
@@ -65,6 +92,7 @@ class RefreshCatalogTest {
 
         assertSame(expected = downloadError, actual = thrown)
         assertEquals(expected = emptyList(), actual = repository.calls)
+        assertEquals(expected = emptyList(), actual = files.versions)
     }
 
     @Test
@@ -76,10 +104,53 @@ class RefreshCatalogTest {
 
         assertSame(expected = storeError, actual = thrown)
         assertEquals(expected = listOf("start", "store", "fail"), actual = repository.calls)
+        assertEquals(expected = emptyList(), actual = files.versions)
+    }
+
+    @Test
+    fun `throws the error of the generation, after a successful import`() {
+        val repository = RecordingRepository(lastFingerprint = null)
+        val publishError = IllegalStateException("disk full")
+        files.failure = publishError
+
+        val thrown = assertFailsWith<IllegalStateException> { runBlocking { refresh(repository = repository)() } }
+
+        assertSame(expected = publishError, actual = thrown)
+        assertEquals(expected = listOf("start", "store", "succeed $FINGERPRINT_VALUE"), actual = repository.calls)
     }
 
     private fun refresh(repository: RecordingRepository, fetcher: CatalogueSourceFetcher = FakeFetcher()) =
-        RefreshCatalog(fetcher = fetcher, catalogImport = repository, importCatalog = ImportCatalog(repository))
+        RefreshCatalog(
+            fetcher = fetcher,
+            catalogImport = repository,
+            importCatalog = ImportCatalog(repository),
+            generateCatalogFiles = GenerateCatalogFiles(builder = OneFileBuilder, filesRepository = files),
+        )
+
+    /** Always builds [FILE]: the content of the catalog does not matter here. */
+    private object OneFileBuilder : CatalogFileBuilder {
+        override suspend fun build(name: CatalogFileName) = CatalogFileDraft(file = FILE, path = Path.of("part"))
+
+        override suspend fun discard(draft: CatalogFileDraft) = Unit
+    }
+
+    /** Published versions kept in memory, and fails to publish on demand. */
+    private class InMemoryCatalogFiles : CatalogFileRepository {
+        val versions = mutableListOf<CatalogFile>()
+        var failure: Exception? = null
+
+        override suspend fun published(name: CatalogFileName) = versions.filter { it.name == name }
+
+        override suspend fun publish(draft: CatalogFileDraft): CatalogFile {
+            failure?.let { throw it }
+            versions += draft.file
+            return draft.file
+        }
+
+        override suspend fun remove(file: CatalogFile) {
+            versions -= file
+        }
+    }
 
     /** Gives a source with one product and the fingerprint [FINGERPRINT], or fails like a download. */
     private class FakeFetcher(private val error: Exception? = null) : CatalogueSourceFetcher {
@@ -155,5 +226,14 @@ class RefreshCatalogTest {
         val FINGERPRINT = SourceFingerprint(FINGERPRINT_VALUE)
         val OTHER_FINGERPRINT = SourceFingerprint("f".repeat(64))
         val SUMMARY = ImportSummary(importedProductCount = 1, importedPresentationCount = 0, newlyWithdrawnCount = 0)
+        val FILE = CatalogFile(
+            name = CatalogFileName.CATALOG,
+            version = ImportId(1L),
+            sizeBytes = 1_000,
+            sha256 = Sha256("a".repeat(64)),
+            contentFingerprint = Sha256("b".repeat(64)),
+            sourceUpdatedOn = null,
+            generatedAt = Instant.parse("2026-12-18T03:00:00Z"),
+        )
     }
 }

@@ -58,7 +58,7 @@ class CatalogRefreshScheduleTest {
                     when (results.size) {
                         1 -> error("BDPM site unreachable")
 
-                        2 -> CatalogRefresh.Unchanged
+                        2 -> CatalogRefresh.Unchanged(publishedFiles = emptyList())
 
                         // Ends the loop as the server does when it stops
                         else -> throw CancellationException("server stopped")
