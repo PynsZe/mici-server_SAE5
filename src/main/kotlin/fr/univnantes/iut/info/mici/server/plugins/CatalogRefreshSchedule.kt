@@ -99,6 +99,7 @@ private suspend fun refreshOnce(refresh: suspend () -> CatalogRefresh) {
             is CatalogRefresh.Unchanged -> logger.info("BDPM unchanged since the last import: nothing imported")
             is CatalogRefresh.Imported -> logger.info("Catalog imported from the BDPM: {}", result.summary)
         }
+        logger.logPublishedFiles(result.publishedFiles)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

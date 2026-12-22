@@ -27,3 +27,16 @@ fun generateCatalogFiles(database: Database, directory: Path) = GenerateCatalogF
     builder = SqliteCatalogFileBuilder(database = database, directory = directory),
     filesRepository = ExposedCatalogFileRepository(database = database, directory = directory),
 )
+
+// Same lines for the import command and the automatic refresh
+internal fun Logger.logPublishedFiles(files: List<CatalogFile>) {
+    if (files.isEmpty()) info("Catalog files unchanged: no new version")
+    files.forEach { file ->
+        info(
+            "Published {}: {} bytes, sha256 {}",
+            file.fileName,
+            file.sizeBytes,
+            file.sha256.value,
+        )
+    }
+}
