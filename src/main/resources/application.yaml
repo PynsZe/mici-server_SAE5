@@ -21,7 +21,7 @@ apiDocs:
   enabled: "$API_DOCS_ENABLED:true"
 
 catalogFiles:
-  directory: "$CATALOG_FILES_DIR"
+  directory: "$CATALOG_FILES_DIR:./catalog-files"
 
 postgres:
   url: "$DB_URL"
