@@ -29,6 +29,18 @@ internal object CatalogImportTable : Table("catalog_import") {
     override val primaryKey = PrimaryKey(id)
 }
 
+internal object CatalogFileTable : Table("catalog_file") {
+    val name = text("name")
+    val version = reference("version", CatalogImportTable.id)
+    val sizeBytes = long("size_bytes")
+    val sha256 = text("sha256")
+    val contentFingerprint = text("content_fingerprint")
+    val sourceUpdatedOn = date("source_updated_on").nullable()
+    val generatedAt = timestampWithTimeZone("generated_at")
+
+    override val primaryKey = PrimaryKey(name, version)
+}
+
 internal object SubstanceTable : Table("substance") {
     val id = long("id").autoIncrement()
     val substanceCode = text("substance_code")

@@ -14,6 +14,9 @@ and the slices.
 Use cases that import the catalog from a source: one records the import, stores what the source publishes, then marks
 the import as succeeded, or as failed without changing the catalog; the other fetches the source and imports it only
 when its fingerprint changed since the last successful import.
+Use cases of the catalog. One imports it from a source: it records the import, stores what the source publishes, then
+marks the import as succeeded, or as failed without changing the catalog. The other generates the files the phone
+downloads after a successful import, unless their content did not change.
 
 # Package fr.univnantes.iut.info.mici.server.catalog.domain
 
@@ -25,10 +28,20 @@ statuses.
 Imports of the catalog: their identifier, their summary, the check that refuses an empty or truncated source, the
 repository that stores an import in one transaction, and what an automatic refresh did.
 
+# Package fr.univnantes.iut.info.mici.server.catalog.domain.publication
+
+Catalog files published for the phone after each import: what a published version is, how it is built and stored,
+and how many versions stay downloadable, so that a phone that just read the manifest can still download its file.
+
 # Package fr.univnantes.iut.info.mici.server.catalog.domain.source
 
 What a catalog source publishes, line by line, its fingerprint, and the interfaces the import reads and fetches it
 through: a new source (Info Médicament) implements them without changing the import.
+
+# Package fr.univnantes.iut.info.mici.server.catalog.domain.publication
+
+Catalog files published for the phone: their names, their versions with size and SHA-256, how many versions stay
+downloadable, and the interfaces that build them and publish them.
 
 # Package fr.univnantes.iut.info.mici.server.catalog.infrastructure
 
@@ -41,10 +54,15 @@ Catalog source that reads the files of the BDPM: their columns, their encodings 
 the file), the formats of their values and the translation of their status labels. Also downloads them, with the date
 of the last update read on the download page.
 
+# Package fr.univnantes.iut.info.mici.server.catalog.infrastructure.publication
+
+Catalog files as gzipped SQLite databases: read from the catalog of PostgreSQL with only the columns the app uses,
+written with sqlite-jdbc, then moved into CATALOG_FILES_DIR and listed in the table catalog_file.
+
 # Package fr.univnantes.iut.info.mici.server.plugins
 
 Ktor configuration and composition root: the plugins, the database connection and its migrations, the routing where
-the slices are wired, the automatic refresh of the catalog, and the command that imports the catalog outside the
+the slices are wired, the automatic refresh of the catalog, generate the files, and the command that imports the catalog outside the
 server. Nothing depends on it.
 
 # Package fr.univnantes.iut.info.mici.server.shared.infrastructure

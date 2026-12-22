@@ -24,6 +24,9 @@ catalogRefresh:
   enabled: "$CATALOG_REFRESH_ENABLED"
   interval: "$CATALOG_REFRESH_INTERVAL:24h"
 
+catalogFiles:
+  directory: "$CATALOG_FILES_DIR"
+
 postgres:
   url: "$DB_URL"
   user: "$DB_USER"

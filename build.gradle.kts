@@ -92,6 +92,7 @@ dependencies {
     implementation(libs.hikari)
     implementation(libs.flyway.core)
     implementation(libs.flyway.postgresql)
+    implementation(libs.sqlite.jdbc)
 
     // Tests (JUnit 5)
     testImplementation(kotlin("test"))

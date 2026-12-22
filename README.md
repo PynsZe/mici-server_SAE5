@@ -80,11 +80,16 @@ Pour importer des fichiers déjà téléchargés, par exemple une ancienne versi
 ./gradlew importCatalog --args="chemin/du/dossier 2026-11-27"
 ```
 
+La commande applique les migrations, importe les fichiers en une seule transaction (environ 5 secondes), puis génère le fichier `catalog` que le téléphone télécharge dans `CATALOG_FILES_DIR` (voir [Fichiers publiés](docs/api-catalog.md#fichiers-publiés)). Elle affiche le bilan :
 La date est celle du bandeau de la page de téléchargement. La commande applique les migrations, importe les fichiers en une seule transaction (environ 5 secondes), puis affiche le bilan :
 
 ```
 [main] INFO  CatalogImport - Catalog imported from …, BDPM of 2026-11-27: ImportSummary(importedProductCount=15884, importedPresentationCount=20945, newlyWithdrawnCount=0)
+[main] INFO  CatalogImport - Published catalog-1.db.gz: … bytes, sha256 …
 ```
+
+- Si le contenu du fichier n'a pas changé depuis la dernière version, aucune version n'est créée (`Catalog files unchanged: no new version`). Seules les 3 dernières versions sont gardées.
+- Si la génération échoue, l'import reste réussi et la commande se termine en erreur : le téléphone garde la version précédente.
 
 Cet import enregistre aussi l'empreinte des fichiers : l'import automatique suivant ne réimporte pas les mêmes fichiers.
 
@@ -118,6 +123,7 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | `API_DOCS_ENABLED` | `false` désactive la page Swagger et la spécification OpenAPI (activées par défaut) |
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_REQUESTS_WINDOW_SECONDS` | Requêtes légères (manifeste) permises par adresse IP et durée de la fenêtre en secondes : 60 par 60 s par défaut (voir [Routes](docs/api-catalog.md#routes)) |
 | `RATE_LIMIT_DOWNLOADS` / `RATE_LIMIT_DOWNLOADS_WINDOW_SECONDS` | Téléchargements de fichiers du catalogue permis par adresse IP et durée de la fenêtre : 10 par 60 s par défaut |
+| `CATALOG_FILES_DIR` | Dossier des fichiers du catalogue téléchargés par le téléphone, créé s'il manque (`./catalog-files` dans `.env.example`, ignoré par Git). Obligatoire pour `importCatalog` |
 | `TRUSTED_PROXY` | `true` seulement derrière le reverse proxy : l'adresse IP est alors lue dans `X-Forwarded-For` (`false` par défaut) |
 | `CATALOG_REFRESH_ENABLED` | **Obligatoire**, sans valeur par défaut : `true` pour que le serveur importe la BDPM tout seul, `false` sinon, par exemple sans accès réseau (voir [Importer le catalogue](#importer-le-catalogue)) |
 | `CATALOG_REFRESH_INTERVAL` | Temps entre deux mises à jour du catalogue, écrit comme `24h` ou `1d` : au moins 1 heure, 24 heures par défaut |
