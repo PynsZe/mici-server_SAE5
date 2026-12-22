@@ -58,7 +58,7 @@ L'application ne vérifie pas l'âge minimal d'un médicament : aucune source ou
 
 | Fichier | Contenu | Sur le téléphone | Téléchargé (gzip) |
 |---|---|---|---|
-| `catalog` | Spécialités, présentations, substances, génériques, codes ATC | 13,6 Mo, index compris | 1,26 Mo |
+| `catalog` | Spécialités, présentations, substances, génériques, codes ATC | 13,5 Mo, index compris | 1,26 Mo |
 | `availability` | Disponibilité | 0,19 Mo | 15 ko |
 | `notice-common` | Conservation de toutes les spécialités, rubriques 2 à 4 des traitements des MICI | 11 Mo | 2,8 Mo |
 | `notice-{lot}` | Rubriques 2 à 4 des autres spécialités, 512 lots | Seulement les groupes lus | 90 ko (médiane estimée) |
@@ -275,18 +275,18 @@ SELECT cis_code, name FROM medicinal_product WHERE name LIKE ? || '%' ESCAPE '\'
 
 Sur la BDPM du 14/12/2026, « praz » (335 résultats), « adalimumab » (46) et « humira » (5) donnent les mêmes résultats qu'avec un index qui garde le texte. Aucun nom ne commence par une lettre accentuée : le début de nom n'a pas besoin d'ignorer les accents.
 
-Le téléphone construit aussi les index secondaires : présentations et génériques par CIS, composition par substance. Mesures sur la BDPM du 14/12/2026 :
+Le téléphone construit aussi les index secondaires : présentations et génériques par CIS, composition par substance. Mesures sur la BDPM du 30/11/2026, avec le fichier produit par `importCatalog` :
 
 | Index | Téléchargé (gzip) | Sur le téléphone |
 |---|---|---|
-| Publiés dans `catalog` | 6,01 Mo | 13,0 Mo |
-| Construits sur le téléphone | 1,26 Mo | 13,6 Mo |
+| Publiés dans `catalog` | 6,01 Mo | 12,9 Mo |
+| Construits sur le téléphone | 1,26 Mo | 13,5 Mo |
 
-L'index trigramme se compresse mal : le publier multiplierait le téléchargement par 4,8. Sur le téléphone, le fichier est plus gros de 0,55 Mo, parce que le serveur passe un `VACUUM` sur ce qu'il publie, et que le téléphone n'en passe pas après la construction : le `VACUUM` peut demander jusqu'à deux fois la taille du fichier en place libre, pour 4 % de gain.
+L'index trigramme se compresse mal : le publier multiplierait le téléchargement par 4,8. Sur le téléphone, le fichier est plus gros de 0,56 Mo, parce que le serveur passe un `VACUUM` sur ce qu'il publie, et que le téléphone n'en passe pas après la construction : le `VACUUM` peut demander jusqu'à deux fois la taille du fichier en place libre, pour 4 % de gain.
 
-La construction prend 0,3 s sur un PC. Sur un téléphone Android 7, elle prendrait 2 à 5 s : c'est une estimation au jugé, pour un PC 5 à 10 fois plus rapide. Elle se fait en arrière-plan, jamais sur le thread de l'interface, une fois par version.
+La construction prend 0,2 s sur un PC. Sur un téléphone Android 7, elle prendrait 2 à 5 s : c'est une estimation au jugé, pour un PC 5 à 10 fois plus rapide. Elle se fait en arrière-plan, jamais sur le thread de l'interface, une fois par version.
 
-Méthode de mesure et script : voir #41.
+Méthode de mesure : le fichier `catalog-<version>.db.gz` produit par `importCatalog` est décompressé, puis les index et `product_fts` ci-dessus y sont construits avec `sqlite3` (temps donné par `.timer on`). La ligne « Publiés dans `catalog` » ajoute un `VACUUM` et une compression gzip de niveau 6, celle du serveur.
 
 Le tokenizer `trigram` avec `remove_diacritics` demande SQLite 3.45 ou plus. Le SQLite d'Android 7 (`minSdk = 24`) est en 3.9. Le catalogue est donc ouvert avec SQLCipher, que l'application embarque déjà, et une passphrase vide : il n'est pas chiffré, puisque ses données sont publiques. Il reste dans un fichier séparé de `mici.db`.
 
