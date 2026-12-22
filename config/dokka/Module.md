@@ -11,12 +11,10 @@ and the slices.
 
 # Package fr.univnantes.iut.info.mici.server.catalog.application
 
-Use cases that import the catalog from a source: one records the import, stores what the source publishes, then marks
-the import as succeeded, or as failed without changing the catalog; the other fetches the source and imports it only
-when its fingerprint changed since the last successful import.
 Use cases of the catalog. One imports it from a source: it records the import, stores what the source publishes, then
-marks the import as succeeded, or as failed without changing the catalog. The other generates the files the phone
-downloads after a successful import, unless their content did not change.
+marks the import as succeeded, or as failed without changing the catalog. One generates the files the phone downloads
+after a successful import, unless their content did not change. The last one fetches the source, imports it only when
+its fingerprint changed since the last successful import, then generates the files.
 
 # Package fr.univnantes.iut.info.mici.server.catalog.domain
 
@@ -27,11 +25,6 @@ statuses.
 
 Imports of the catalog: their identifier, their summary, the check that refuses an empty or truncated source, the
 repository that stores an import in one transaction, and what an automatic refresh did.
-
-# Package fr.univnantes.iut.info.mici.server.catalog.domain.publication
-
-Catalog files published for the phone after each import: what a published version is, how it is built and stored,
-and how many versions stay downloadable, so that a phone that just read the manifest can still download its file.
 
 # Package fr.univnantes.iut.info.mici.server.catalog.domain.source
 
@@ -62,8 +55,8 @@ written with sqlite-jdbc, then moved into CATALOG_FILES_DIR and listed in the ta
 # Package fr.univnantes.iut.info.mici.server.plugins
 
 Ktor configuration and composition root: the plugins, the database connection and its migrations, the routing where
-the slices are wired, the automatic refresh of the catalog, generate the files, and the command that imports the catalog outside the
-server. Nothing depends on it.
+the slices are wired, the automatic refresh of the catalog and of its files, the generation of the files, and the
+command that imports the catalog outside the server. Nothing depends on it.
 
 # Package fr.univnantes.iut.info.mici.server.shared.infrastructure
 
