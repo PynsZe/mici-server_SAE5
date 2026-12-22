@@ -306,11 +306,11 @@ Pendant la mise à jour, le téléphone garde à la fois l'ancien catalogue, le 
 ## Génération sur le serveur
 
 - Après chaque import réussi, le serveur génère les fichiers SQLite depuis PostgreSQL avec `org.xerial:sqlite-jdbc`, sans index de recherche, puis calcule leur `sha256` (`GenerateCatalogFiles`). Les lignes sont lues en une transaction, depuis le dernier import réussi.
+- La génération est lancée par `./gradlew importCatalog`, juste après l'import. L'import automatique (#59) ne la lance pas encore : il met à jour la base, mais pas les fichiers publiés.
 - Il calcule aussi une empreinte du contenu, sur les lignes triées par clé, sans `generated_at`. Si elle est la même que celle de la dernière version, le fichier généré est effacé et aucune version n'est créée.
 - Un fichier est construit dans le dossier `CATALOG_FILES_DIR` sous un nom temporaire (`.catalog-….db.gz.part`), puis renommé en `catalog-<version>.db.gz` et ajouté à la table `catalog_file`. Un fichier à moitié écrit n'est donc jamais proposé. Les versions au-delà des 3 dernières sont retirées de la table, puis effacées du disque.
 - Si la génération échoue, l'import reste réussi et les versions déjà publiées ne changent pas.
 - `availability` n'est pas encore généré : sa table n'existe pas encore (voir [data-model.md](data-model.md#évolutions-prévues)).
-- Les fichiers sont rangés dans le dossier `CATALOG_FILES_DIR`, hors de la base.
 - Le serveur ne journalise pas les deux routes.
 - Les fichiers de la BDPM n'ont pas tous le même encodage (vérifié le 27/11/2026). L'import lit chacun avec le sien, et sépare les colonnes aux tabulations.
   - `CIS_CIP_bdpm.txt` est en UTF-8, avec des fins de ligne LF. Lu en Windows-1252, il ne lève aucune erreur mais donne « comprimÃ© ».

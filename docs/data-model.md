@@ -8,8 +8,7 @@ Le serveur ne stocke que le catalogue public des médicaments (source initiale :
 
 Le serveur ne stocke aucune donnée de santé. QO-3 est décidée dans mici_server#29 : le téléphone télécharge le catalogue complet et fait toutes les recherches en local. Le serveur n'a pas de route de recherche (voir [api-catalog.md](api-catalog.md)).
 
-Le schéma est créé par les migrations Flyway `V001__init_catalog.sql`, `V002__add_product_atc.sql`, `V003__add_atc_class.sql`, `V004__add_dispensing_condition.sql`, `V005__add_product_dispensing.sql` et `V006__add_catalog_file.sql`. Les tables du catalogue sont remplies par un import depuis la source, jamais par le client, sauf `atc_class`, tenue par l'équipe dans les migrations. Une table de traçabilité (`catalog_import`) donne la date de mise à jour de la source, que l'application doit afficher. `catalog_file` liste les fichiers publiés pour le téléphone.
-Le schéma est créé par les migrations Flyway `V001__init_catalog.sql`, `V002__add_product_atc.sql`, `V003__add_atc_class.sql`, `V004__add_dispensing_condition.sql`, `V005__add_product_dispensing.sql` et `V006__add_catalog_import_fingerprint.sql`. Les tables du catalogue sont remplies par un import depuis la source, jamais par le client, sauf `atc_class`, tenue par l'équipe dans les migrations. Une table de traçabilité (`catalog_import`) donne la date de mise à jour de la source, que l'application doit afficher.
+Le schéma est créé par les migrations Flyway `V001__init_catalog.sql`, `V002__add_product_atc.sql`, `V003__add_atc_class.sql`, `V004__add_dispensing_condition.sql`, `V005__add_product_dispensing.sql`, `V006__add_catalog_file.sql` et `V007__add_catalog_import_fingerprint.sql`. Les tables du catalogue sont remplies par un import depuis la source, jamais par le client, sauf `atc_class`, tenue par l'équipe dans les migrations. Une table de traçabilité (`catalog_import`) donne la date de mise à jour de la source, que l'application doit afficher. `catalog_file` liste les fichiers publiés pour le téléphone.
 
 ## Diagramme
 
@@ -141,7 +140,7 @@ Le schéma complet est écrit dans les migrations de `src/main/resources/db/migr
 - `source` : nom de la source (`bdpm`). `source_updated_on` : date de mise à jour publiée par la source. C'est la « date de dernière mise à jour du catalogue » à afficher (licence de réutilisation, QO-5).
 - Les fichiers de la BDPM ne contiennent pas cette date : elle est donnée en paramètre de l'import (#32). Une source qui la publie, comme Info Médicament, pourra la lire elle-même, sans changer l'import.
 - `status` : `running`, `succeeded` ou `failed`. Seuls les imports réussis comptent pour la date affichée.
-- `source_fingerprint` (migration `V006`) : empreinte SHA-256 des fichiers de la source, en hexadécimal minuscule. L'import automatique (#59) télécharge les fichiers, calcule leur empreinte et ne lance l'import que si elle diffère de celle du dernier import réussi. Ainsi, une source inchangée ne crée ni import ni nouvelle version des fichiers du téléphone. On compare le contenu plutôt que les dates, parce que les dates ne suffisent pas : le 17/12/2026, le bandeau de la BDPM indiquait le 30/11 alors que `CIS_CIP_bdpm.txt` (les prix) datait du 17/12, et les réponses de téléchargement n'ont ni `Last-Modified` ni `ETag`. La colonne vaut `NULL` pour les imports antérieurs à `V006`.
+- `source_fingerprint` (migration `V007`) : empreinte SHA-256 des fichiers de la source, en hexadécimal minuscule. L'import automatique (#59) télécharge les fichiers, calcule leur empreinte et ne lance l'import que si elle diffère de celle du dernier import réussi. Ainsi, une source inchangée ne crée ni import ni nouvelle version des fichiers du téléphone. On compare le contenu plutôt que les dates, parce que les dates ne suffisent pas : le 17/12/2026, le bandeau de la BDPM indiquait le 30/11 alors que `CIS_CIP_bdpm.txt` (les prix) datait du 17/12, et les réponses de téléchargement n'ont ni `Last-Modified` ni `ETag`. La colonne vaut `NULL` pour les imports antérieurs à `V007`.
 
 **`catalog_file`** : une ligne par version publiée d'un fichier que le téléphone télécharge (voir [Fichiers publiés](api-catalog.md#fichiers-publiés)). Le fichier lui-même est dans le dossier `CATALOG_FILES_DIR`, sous le nom `<name>-<version>.db.gz`, jamais dans la base.
 
@@ -349,7 +348,7 @@ Toutes les tables ont `created_at`, et celles qui peuvent changer ont `updated_a
 | Spécialité | informations importantes | QO-5 : distinguer retrait définitif et rupture temporaire |
 | Source du catalogue | importer depuis Info Médicament (data.gouv) à la place de la BDPM | la BDPM devient Info Médicament en janvier 2027 |
 
-Chaque ajout passera par une migration Flyway (`V007__xxx.sql`, etc.). Une migration appliquée n'est jamais modifiée. L'import sera isolé derrière une interface (`CatalogueSource`) : changer de source ne devrait pas changer le schéma, tant que les codes CIS et CIP restent les mêmes.
+Chaque ajout passera par une migration Flyway (`V008__xxx.sql`, etc.). Une migration appliquée n'est jamais modifiée. L'import sera isolé derrière une interface (`CatalogueSource`) : changer de source ne devrait pas changer le schéma, tant que les codes CIS et CIP restent les mêmes.
 
 ## Questions ouvertes
 
