@@ -17,8 +17,8 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
-import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.upsert
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -29,7 +29,7 @@ import java.time.ZoneOffset
  *
  * @param database database that holds the list.
  * @param directory folder of the published files (CATALOG_FILES_DIR), on the same disk as the files built.
- * @param ioDispatcher threads that delete the files, Dispatchers.IO by default.
+ * @param ioDispatcher threads that check and delete the files, Dispatchers.IO by default.
  */
 class ExposedCatalogFileRepository(
     private val database: Database,
@@ -48,9 +48,9 @@ class ExposedCatalogFileRepository(
     override suspend fun publish(draft: CatalogFileDraft): CatalogFile {
         val file = draft.file
         // The row is visible once committed, after the whole file is in place: the list never names a partial file.
-        // If the move fails, the row is rolled back.
+        // If the move fails, the row is rolled back. The same version is replaced when its file is published again.
         database.query {
-            CatalogFileTable.insert { row ->
+            CatalogFileTable.upsert { row ->
                 row[name] = file.name.value
                 row[version] = file.version.value
                 row[sizeBytes] = file.sizeBytes
@@ -78,6 +78,9 @@ class ExposedCatalogFileRepository(
         }
         withContext(ioDispatcher) { Files.deleteIfExists(directory.resolve(file.fileName)) }
     }
+
+    override suspend fun isAvailable(file: CatalogFile): Boolean =
+        withContext(ioDispatcher) { Files.isRegularFile(directory.resolve(file.fileName)) }
 
     private fun ResultRow.toCatalogFile() = CatalogFile(
         name = CatalogFileName.entries.single { it.value == this[CatalogFileTable.name] },

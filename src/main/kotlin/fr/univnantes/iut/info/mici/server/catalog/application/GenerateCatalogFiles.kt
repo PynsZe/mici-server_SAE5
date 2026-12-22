@@ -2,6 +2,7 @@ package fr.univnantes.iut.info.mici.server.catalog.application
 
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFile
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileBuilder
+import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileDraft
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileName
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileRepository
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileRetention
@@ -22,8 +23,9 @@ class GenerateCatalogFiles(
 ) {
     /**
      * Builds each file from the last successful import and publishes it, unless its content is the same as its last
-     * published version: an import that changes nothing creates no version. Then deletes the versions beyond the
-     * retention. A file built but not published is deleted.
+     * published version: an import that changes nothing creates no version. A file missing from the disk is published
+     * again, so that the manifest never names an absent file. Then deletes the versions beyond the retention. A file
+     * built but not published is deleted.
      *
      * @return the versions published by this call; empty when nothing changed or no import has succeeded yet.
      */
@@ -34,10 +36,13 @@ class GenerateCatalogFiles(
         val published = try {
             val latest = filesRepository.published(name).firstOrNull()
 
-            if (latest?.contentFingerprint == draft.file.contentFingerprint) {
-                null
-            } else {
-                filesRepository.publish(draft)
+            when {
+                latest == null || latest.contentFingerprint != draft.file.contentFingerprint ->
+                    filesRepository.publish(draft)
+
+                !filesRepository.isAvailable(latest) -> republish(latest, draft)
+
+                else -> null
             }
         } finally {
             withContext(NonCancellable) { builder.discard(draft) }
@@ -49,6 +54,16 @@ class GenerateCatalogFiles(
             }
         }
 
+        return published
+    }
+
+    // Same version without a new import: its record is replaced. Otherwise the new version takes the place of the
+    // version whose file is gone.
+    private suspend fun republish(missing: CatalogFile, draft: CatalogFileDraft): CatalogFile {
+        val published = filesRepository.publish(draft)
+        if (published.version != missing.version) {
+            filesRepository.remove(missing)
+        }
         return published
     }
 }

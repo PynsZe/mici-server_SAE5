@@ -50,6 +50,32 @@ class GenerateCatalogFilesTest {
     }
 
     @Test
+    fun `a missing file is published again under the same version`() {
+        files.versions.add(file(version = 1))
+        files.missing.add(file(version = 1))
+        val builder = FakeBuilder(file(version = 1))
+
+        val published = runBlocking { GenerateCatalogFiles(builder, files)() }
+
+        assertEquals(expected = listOf(file(version = 1)), actual = published)
+        assertEquals(expected = listOf(file(version = 1)), actual = files.versions)
+        assertEquals(expected = emptyList(), actual = files.removed)
+        assertEquals(expected = listOf(PATH), actual = builder.discarded)
+    }
+
+    @Test
+    fun `a missing file is replaced by the new version of an unchanged import`() {
+        files.versions.add(file(version = 1))
+        files.missing.add(file(version = 1))
+
+        val published = runBlocking { GenerateCatalogFiles(FakeBuilder(file(version = 2)), files)() }
+
+        assertEquals(expected = listOf(file(version = 2)), actual = published)
+        assertEquals(expected = listOf(file(version = 2)), actual = files.versions)
+        assertEquals(expected = listOf(file(version = 1)), actual = files.removed)
+    }
+
+    @Test
     fun `compares with the most recent version only`() {
         files.versions.addAll(listOf(file(version = 1, content = 'c'), file(version = 2, content = 'd')))
 
@@ -98,6 +124,7 @@ class GenerateCatalogFilesTest {
     private class InMemoryCatalogFiles : CatalogFileRepository {
         val versions = mutableListOf<CatalogFile>()
         val removed = mutableListOf<CatalogFile>()
+        val missing = mutableListOf<CatalogFile>()
         var failure: Exception? = null
 
         override suspend fun published(name: CatalogFileName) =
@@ -105,6 +132,7 @@ class GenerateCatalogFilesTest {
 
         override suspend fun publish(draft: CatalogFileDraft): CatalogFile {
             failure?.let { throw it }
+            versions.removeAll { it.name == draft.file.name && it.version == draft.file.version }
             versions.add(draft.file)
             return draft.file
         }
@@ -113,6 +141,8 @@ class GenerateCatalogFilesTest {
             versions.remove(file)
             removed.add(file)
         }
+
+        override suspend fun isAvailable(file: CatalogFile) = file !in missing
     }
 
     private companion object {
