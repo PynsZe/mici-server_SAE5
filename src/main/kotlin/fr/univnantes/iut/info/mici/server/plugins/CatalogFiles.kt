@@ -1,10 +1,12 @@
 package fr.univnantes.iut.info.mici.server.plugins
 
 import fr.univnantes.iut.info.mici.server.catalog.application.GenerateCatalogFiles
+import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFile
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.publication.ExposedCatalogFileRepository
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.publication.SqliteCatalogFileBuilder
 import io.ktor.server.config.ApplicationConfig
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.slf4j.Logger
 import java.nio.file.Files
 import java.nio.file.Path
 

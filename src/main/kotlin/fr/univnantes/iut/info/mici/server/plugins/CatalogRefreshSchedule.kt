@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
+import java.nio.file.Path
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -51,10 +52,11 @@ fun ApplicationConfig.catalogRefreshSettings(): CatalogRefreshSettings? {
 }
 
 /**
- * Imports the BDPM without a member of the team: once at startup, then after each interval, only when it changed.
- * The HTTP client and the refreshes stop with the application.
+ * Imports the BDPM without a member of the team: once at startup, then after each interval, only when it changed. Each
+ * refresh then generates the files the phone downloads, into [filesDirectory]. The HTTP client and the refreshes stop
+ * with the application.
  */
-fun Application.scheduleCatalogRefresh(database: AppDatabase, settings: CatalogRefreshSettings) {
+fun Application.scheduleCatalogRefresh(database: AppDatabase, settings: CatalogRefreshSettings, filesDirectory: Path) {
     // Open for the whole life of the application, closed when it stops
     @Suppress("MissingUseCall")
     val client = HttpClient(CIO) {
@@ -71,6 +73,7 @@ fun Application.scheduleCatalogRefresh(database: AppDatabase, settings: CatalogR
         fetcher = BdpmSourceFetcher(client = client),
         catalogImport = repository,
         importCatalog = ImportCatalog(repository),
+        generateCatalogFiles = generateCatalogFiles(database = database.exposed, directory = filesDirectory),
     )
     logger.info("Catalog refresh every {}", settings.interval)
     launch { refreshEvery(interval = settings.interval, refresh = refreshCatalog::invoke) }
@@ -91,13 +94,14 @@ internal suspend fun refreshEvery(interval: Duration, refresh: suspend () -> Cat
 @Suppress("TooGenericExceptionCaught")
 private suspend fun refreshOnce(refresh: suspend () -> CatalogRefresh) {
     try {
-        when (val result = refresh()) {
-            CatalogRefresh.Unchanged -> logger.info("BDPM unchanged since the last import: nothing imported")
+        val result = refresh()
+        when (result) {
+            is CatalogRefresh.Unchanged -> logger.info("BDPM unchanged since the last import: nothing imported")
             is CatalogRefresh.Imported -> logger.info("Catalog imported from the BDPM: {}", result.summary)
         }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        logger.error("Catalog refresh failed, the catalog is unchanged: {}", e.message, e)
+        logger.error("Catalog refresh failed, the published files are unchanged: {}", e.message, e)
     }
 }
