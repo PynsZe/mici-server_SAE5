@@ -4,6 +4,7 @@ import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.insert
 import java.math.BigDecimal
 import java.sql.ResultSet
+import java.time.LocalDate
 import java.time.OffsetDateTime
 
 // Valid rows by default: a test changes one argument to check the constraint that guards it.
@@ -14,11 +15,13 @@ internal fun insertImport(
     status: String = "running",
     finishedAt: OffsetDateTime? = null,
     sourceFingerprint: String? = null,
+    sourceUpdatedOn: LocalDate? = null,
 ): Long = CatalogImportTable.insert { row ->
     row[sourceCol] = source
     row[CatalogImportTable.status] = status
     row[CatalogImportTable.finishedAt] = finishedAt
     row[CatalogImportTable.sourceFingerprint] = sourceFingerprint
+    row[CatalogImportTable.sourceUpdatedOn] = sourceUpdatedOn
 }[CatalogImportTable.id]
 
 internal fun insertSubstance(code: String = "1234", name: String = "PARACÉTAMOL"): Long = SubstanceTable.insert { row ->

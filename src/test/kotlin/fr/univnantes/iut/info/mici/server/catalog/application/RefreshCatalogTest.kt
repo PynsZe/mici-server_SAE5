@@ -57,6 +57,18 @@ class RefreshCatalogTest {
     }
 
     @Test
+    fun `gives the new date of an unchanged source to the last import and to the last version of the files`() {
+        val repository = RecordingRepository(lastFingerprint = FINGERPRINT)
+        files.versions += FILE
+
+        val result = runBlocking { refresh(repository = repository, fetcher = FakeFetcher(updatedOn = NEW_DATE))() }
+
+        assertEquals(expected = CatalogRefresh.Unchanged(publishedFiles = emptyList()), actual = result)
+        assertEquals(expected = listOf("update source date $NEW_DATE"), actual = repository.calls)
+        assertEquals(expected = listOf(FILE.copy(sourceUpdatedOn = NEW_DATE)), actual = files.versions)
+    }
+
+    @Test
     fun `imports the source when its fingerprint changed`() {
         val repository = RecordingRepository(lastFingerprint = OTHER_FINGERPRINT)
 
@@ -124,12 +136,13 @@ class RefreshCatalogTest {
             fetcher = fetcher,
             catalogImport = repository,
             importCatalog = ImportCatalog(repository),
-            generateCatalogFiles = GenerateCatalogFiles(builder = OneFileBuilder, filesRepository = files),
+            generateCatalogFiles = GenerateCatalogFiles(builder = OneFileBuilder(repository), filesRepository = files),
         )
 
-    /** Always builds [FILE]: the content of the catalog does not matter here. */
-    private object OneFileBuilder : CatalogFileBuilder {
-        override suspend fun build(name: CatalogFileName) = CatalogFileDraft(file = FILE, path = Path.of("part"))
+    /** Always builds [FILE], with the date of the last import, like the real builder: the content does not matter. */
+    private class OneFileBuilder(private val repository: RecordingRepository) : CatalogFileBuilder {
+        override suspend fun build(name: CatalogFileName) =
+            CatalogFileDraft(file = FILE.copy(sourceUpdatedOn = repository.sourceDate), path = Path.of("part"))
 
         override suspend fun discard(draft: CatalogFileDraft) = Unit
     }
@@ -158,11 +171,12 @@ class RefreshCatalogTest {
         }
     }
 
-    /** Gives a source with one product and the fingerprint [FINGERPRINT], or fails like a download. */
-    private class FakeFetcher(private val error: Exception? = null) : CatalogueSourceFetcher {
+    /** Gives a source with one product, the fingerprint [FINGERPRINT] and [updatedOn], or fails like a download. */
+    private class FakeFetcher(private val error: Exception? = null, private val updatedOn: LocalDate? = null) :
+        CatalogueSourceFetcher {
         override suspend fun <T> withSource(block: suspend (CatalogueSource) -> T): T {
             error?.let { throw it }
-            return block(OneProductSource)
+            return block(OneProductSource(updatedOn))
         }
     }
 
@@ -172,6 +186,7 @@ class RefreshCatalogTest {
         private val storeError: Exception? = null,
     ) : CatalogImportRepository {
         val calls = mutableListOf<String>()
+        var sourceDate: LocalDate? = null
 
         override suspend fun start(source: String): ImportId {
             calls += "start"
@@ -195,12 +210,17 @@ class RefreshCatalogTest {
         override suspend fun activeProductCount(): Int = 0
 
         override suspend fun lastSucceededFingerprint(): SourceFingerprint? = lastFingerprint
+
+        override suspend fun updateLastSucceededSourceDate(sourceUpdatedOn: LocalDate) {
+            calls += "update source date $sourceUpdatedOn"
+            sourceDate = sourceUpdatedOn
+        }
     }
 
-    private object OneProductSource : CatalogueSource {
+    private class OneProductSource(private val updatedOn: LocalDate?) : CatalogueSource {
         override val name = "bdpm"
 
-        override fun updatedOn(): LocalDate? = null
+        override fun updatedOn(): LocalDate? = updatedOn
 
         override fun fingerprint(): SourceFingerprint = FINGERPRINT
 
@@ -231,6 +251,7 @@ class RefreshCatalogTest {
         const val FINGERPRINT_VALUE = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
         val FINGERPRINT = SourceFingerprint(FINGERPRINT_VALUE)
         val OTHER_FINGERPRINT = SourceFingerprint("f".repeat(64))
+        val NEW_DATE: LocalDate = LocalDate.of(2026, 12, 20)
         val SUMMARY = ImportSummary(importedProductCount = 1, importedPresentationCount = 0, newlyWithdrawnCount = 0)
         val FILE = CatalogFile(
             name = CatalogFileName.CATALOG,

@@ -56,7 +56,7 @@ Le catalogue des médicaments vient de la BDPM. **Le serveur l'importe tout seul
 
 1. Il lit sur [la page de téléchargement de la BDPM](https://base-donnees-publique.medicaments.gouv.fr/telechargement) la date de mise à jour du bandeau (« Dernière mise à jour le … »), que la licence impose d'afficher dans l'application.
 2. Il télécharge `CIS_bdpm.txt`, `CIS_CIP_bdpm.txt`, `CIS_COMPO_bdpm.txt`, `CIS_GENER_bdpm.txt`, `CIS_MITM.txt` et `CIS_CPD_bdpm.txt` dans un dossier temporaire, supprimé ensuite dans tous les cas.
-3. Il calcule l'empreinte SHA-256 des six fichiers. Si elle est celle du dernier import réussi, il n'importe rien. Sinon, il importe les fichiers en une seule transaction.
+3. Il calcule l'empreinte SHA-256 des six fichiers. Si elle est celle du dernier import réussi, il n'importe rien, mais reporte sur cet import la date du bandeau si elle a changé. Sinon, il importe les fichiers en une seule transaction.
 4. Il génère le fichier `catalog` que le téléphone télécharge dans `CATALOG_FILES_DIR`, même si rien n'a été importé : une génération qui avait échoué est refaite, et un contenu identique ne crée pas de version (voir [Génération sur le serveur](docs/api-catalog.md#génération-sur-le-serveur)).
 
 Les logs disent ce qui s'est passé :

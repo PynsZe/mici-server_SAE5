@@ -137,7 +137,7 @@ Le schéma complet est écrit dans les migrations de `src/main/resources/db/migr
 
 **`catalog_import`** : une ligne par import du catalogue.
 
-- `source` : nom de la source (`bdpm`). `source_updated_on` : date de mise à jour publiée par la source. C'est la « date de dernière mise à jour du catalogue » à afficher (licence de réutilisation, QO-5).
+- `source` : nom de la source (`bdpm`). `source_updated_on` : date de mise à jour publiée par la source. C'est la « date de dernière mise à jour du catalogue » à afficher (licence de réutilisation, QO-5). Si l'import automatique trouve les mêmes fichiers avec une nouvelle date, il la reporte sur le dernier import réussi, sans en créer un nouveau.
 - Les fichiers de la BDPM ne contiennent pas cette date : elle est donnée en paramètre de l'import (#32). Une source qui la publie, comme Info Médicament, pourra la lire elle-même, sans changer l'import.
 - `status` : `running`, `succeeded` ou `failed`. Seuls les imports réussis comptent pour la date affichée.
 - `source_fingerprint` (migration `V007`) : empreinte SHA-256 des fichiers de la source, en hexadécimal minuscule. L'import automatique (#59) télécharge les fichiers, calcule leur empreinte et ne lance l'import que si elle diffère de celle du dernier import réussi. Ainsi, une source inchangée ne crée ni import ni nouvelle version des fichiers du téléphone. On compare le contenu plutôt que les dates, parce que les dates ne suffisent pas : le 17/12/2026, le bandeau de la BDPM indiquait le 30/11 alors que `CIS_CIP_bdpm.txt` (les prix) datait du 17/12, et les réponses de téléchargement n'ont ni `Last-Modified` ni `ETag`. La colonne vaut `NULL` pour les imports antérieurs à `V007`.

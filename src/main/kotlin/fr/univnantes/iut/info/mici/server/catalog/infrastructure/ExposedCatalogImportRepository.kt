@@ -72,6 +72,24 @@ class ExposedCatalogImportRepository(private val database: Database) : CatalogIm
             ?.let(::SourceFingerprint)
     }
 
+    override suspend fun updateLastSucceededSourceDate(sourceUpdatedOn: LocalDate) {
+        database.query {
+            val last = CatalogImportTable
+                .select(CatalogImportTable.id, CatalogImportTable.sourceUpdatedOn)
+                .where { CatalogImportTable.status eq STATUS_SUCCEEDED }
+                .orderBy(CatalogImportTable.id, SortOrder.DESC)
+                .limit(1)
+                .singleOrNull()
+
+            // Same date: no update, so that updated_at keeps the day the date really changed
+            if (last != null && last[CatalogImportTable.sourceUpdatedOn] != sourceUpdatedOn) {
+                CatalogImportTable.update({ CatalogImportTable.id eq last[CatalogImportTable.id] }) { row ->
+                    row[CatalogImportTable.sourceUpdatedOn] = sourceUpdatedOn
+                }
+            }
+        }
+    }
+
     private suspend fun finish(
         importId: ImportId,
         status: String,

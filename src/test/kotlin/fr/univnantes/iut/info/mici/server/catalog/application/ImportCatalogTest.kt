@@ -155,6 +155,8 @@ class ImportCatalogTest {
         override suspend fun activeProductCount(): Int = activeProducts
 
         override suspend fun lastSucceededFingerprint(): SourceFingerprint? = null
+
+        override suspend fun updateLastSucceededSourceDate(sourceUpdatedOn: LocalDate) = Unit
     }
 
     /** Source named bdpm with [productCount] products and nothing else, whose fingerprint is [FINGERPRINT]. */

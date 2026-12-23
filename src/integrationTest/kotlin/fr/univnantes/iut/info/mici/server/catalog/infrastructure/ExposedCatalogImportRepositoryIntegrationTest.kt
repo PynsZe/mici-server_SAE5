@@ -316,6 +316,29 @@ class ExposedCatalogImportRepositoryIntegrationTest {
     }
 
     @Test
+    fun `a new date of the source goes to the last successful import only`() {
+        val earlier = transaction { insertImport(status = SUCCEEDED, sourceUpdatedOn = SOURCE_DATE) }
+        val last = transaction { insertImport(status = SUCCEEDED, sourceUpdatedOn = SOURCE_DATE) }
+        val failed = transaction { insertImport(status = FAILED) }
+
+        runBlocking { repository.updateLastSucceededSourceDate(NEW_SOURCE_DATE) }
+
+        assertEquals(
+            expected = mapOf(earlier to SOURCE_DATE, last to NEW_SOURCE_DATE, failed to null),
+            actual = storedSourceDates(),
+        )
+    }
+
+    @Test
+    fun `a new date of the source changes nothing before the first successful import`() {
+        val failed = transaction { insertImport(status = FAILED) }
+
+        runBlocking { repository.updateLastSucceededSourceDate(NEW_SOURCE_DATE) }
+
+        assertEquals(expected = mapOf(failed to null), actual = storedSourceDates())
+    }
+
+    @Test
     fun `a failed import changes nothing in the catalog and is recorded as failed`() {
         val (firstImport, _) = import(FULL_SOURCE)
         val cutSource = CutCatalogueSource(RENAMED_SOURCE)
@@ -412,6 +435,12 @@ class ExposedCatalogImportRepositoryIntegrationTest {
             }
     }
 
+    private fun storedSourceDates(): Map<Long, LocalDate?> = transaction {
+        CatalogImportTable.selectAll().associate { row ->
+            row[CatalogImportTable.id] to row[CatalogImportTable.sourceUpdatedOn]
+        }
+    }
+
     private fun count(table: Table): Int = transaction { table.selectAll().count().toInt() }
 
     private companion object {
@@ -431,6 +460,7 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         const val SUCCEEDED = "succeeded"
         const val FAILED = "failed"
         val SOURCE_DATE: LocalDate = LocalDate.of(2026, 11, 27)
+        val NEW_SOURCE_DATE: LocalDate = LocalDate.of(2026, 12, 17)
         val FINGERPRINT_A = SourceFingerprint("a".repeat(64))
         val FINGERPRINT_B = SourceFingerprint("b".repeat(64))
         val ON_PRESCRIPTION = Dispensing(isHospitalOnly = false, isPrescriptionOnly = true)

@@ -21,8 +21,10 @@ class RefreshCatalog(
 ) {
     /**
      * Fetches the source and imports it only when its fingerprint differs from the one of the last successful import,
-     * so that an unchanged source records no import. Then generates the files, even when nothing was imported: a
-     * generation that failed after the last import is done again, and an unchanged content creates no version.
+     * so that an unchanged source records no import. An unchanged source with a new date gives that date to the last
+     * successful import, since the license asks to show it. Then generates the files, even when nothing was imported:
+     * a generation that failed after the last import is done again, an unchanged content creates no version, and a new
+     * date only updates the one of the last version.
      *
      * @return [CatalogRefresh.Unchanged] when the source did not change, [CatalogRefresh.Imported] with what the
      * import changed otherwise; both with the files published.
@@ -31,7 +33,12 @@ class RefreshCatalog(
      */
     suspend operator fun invoke(): CatalogRefresh {
         val summary = fetcher.withSource { source ->
-            if (source.fingerprint() == catalogImport.lastSucceededFingerprint()) null else importCatalog(source)
+            if (source.fingerprint() == catalogImport.lastSucceededFingerprint()) {
+                source.updatedOn()?.let { catalogImport.updateLastSucceededSourceDate(it) }
+                null
+            } else {
+                importCatalog(source)
+            }
         }
         val publishedFiles = generateCatalogFiles()
         return if (summary == null) {

@@ -59,4 +59,13 @@ interface CatalogImportRepository {
      * before the fingerprints were recorded.
      */
     suspend fun lastSucceededFingerprint(): SourceFingerprint?
+
+    /**
+     * Changes the date of the source of the last successful import, when the source did not change but its date did:
+     * the license asks to show the right date, and the files the phone downloads read it from that import. Does
+     * nothing before the first successful import, or when the date is already the same.
+     *
+     * @param sourceUpdatedOn new date the source was last updated.
+     */
+    suspend fun updateLastSucceededSourceDate(sourceUpdatedOn: LocalDate)
 }
