@@ -134,7 +134,7 @@ class CatalogFileGenerationIntegrationTest {
 
         generate()
 
-        withSqlite(directory.resolve("catalog-2.db.gz")) {
+        withSqlite(directory.resolve(SECOND_FILE)) {
             assertEquals(
                 expected = listOf(listOf<Any?>(20, 1)),
                 actual = rows("SELECT count(*), count(withdrawn_at) FROM medicinal_product"),
@@ -178,6 +178,49 @@ class CatalogFileGenerationIntegrationTest {
     }
 
     @Test
+    fun `a file deleted from the disk is published again under the same version`() {
+        import(BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = null))
+        val first = generate()
+        Files.delete(directory.resolve(FIRST_FILE))
+
+        val again = generate()
+
+        assertEquals(expected = first, actual = again)
+        assertEquals(expected = first, actual = publishedRows())
+        assertEquals(expected = listOf(FIRST_FILE), actual = directory.listDirectoryEntries().map { it.name })
+    }
+
+    @Test
+    fun `a file deleted from the disk is replaced by the next unchanged import`() {
+        val source = BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = null)
+        import(source)
+        generate()
+        Files.delete(directory.resolve(FIRST_FILE))
+        import(source)
+
+        val again = generate()
+
+        assertEquals(expected = listOf(2L), actual = again.map { it.version.value })
+        assertEquals(expected = again, actual = publishedRows())
+        assertEquals(expected = listOf(SECOND_FILE), actual = directory.listDirectoryEntries().map { it.name })
+    }
+
+    @Test
+    fun `a new date of the source only updates the date of the last version`() {
+        val source = BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = null)
+        import(DatedCatalogueSource(source, SOURCE_DATE))
+        val first = generate().single()
+        val newDate = SOURCE_DATE.plusDays(1)
+        import(DatedCatalogueSource(source, newDate))
+
+        val second = generate()
+
+        assertEquals(expected = emptyList(), actual = second)
+        assertEquals(expected = listOf(first.copy(sourceUpdatedOn = newDate)), actual = publishedRows())
+        assertEquals(expected = listOf(FIRST_FILE), actual = directory.listDirectoryEntries().map { it.name })
+    }
+
+    @Test
     fun `the 4th version deletes the 1st`() {
         (1..4).forEach { version ->
             import(InMemoryCatalogueSource(products = listOf(product(cisCode = CIS, name = "MÉDICAMENT v$version"))))
@@ -186,7 +229,7 @@ class CatalogFileGenerationIntegrationTest {
 
         assertEquals(expected = listOf(4L, 3L, 2L), actual = publishedRows().map { it.version.value })
         assertEquals(
-            expected = listOf("catalog-2.db.gz", "catalog-3.db.gz", "catalog-4.db.gz"),
+            expected = listOf(SECOND_FILE, "catalog-3.db.gz", "catalog-4.db.gz"),
             actual = directory.listDirectoryEntries().map { it.name }.sorted(),
         )
     }
@@ -258,6 +301,7 @@ class CatalogFileGenerationIntegrationTest {
         const val SAMPLE_WITHOUT_ATC = "62000002"
         const val CIS = "60000001"
         const val FIRST_FILE = "catalog-1.db.gz"
+        const val SECOND_FILE = "catalog-2.db.gz"
         val SOURCE_DATE: LocalDate = LocalDate.of(2026, 11, 27)
         val GENERATED_AT: Instant = Instant.parse("2026-12-18T03:00:00Z")
 

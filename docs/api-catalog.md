@@ -305,9 +305,10 @@ Pendant la mise à jour, le téléphone garde à la fois l'ancien catalogue, le 
 
 ## Génération sur le serveur
 
-- Après chaque import réussi, le serveur génère les fichiers SQLite depuis PostgreSQL avec `org.xerial:sqlite-jdbc`, sans index de recherche, puis calcule leur `sha256` (`GenerateCatalogFiles`). Les lignes sont lues en une transaction, depuis le dernier import réussi.
+- Après chaque import réussi, le serveur génère les fichiers SQLite depuis PostgreSQL avec `org.xerial:sqlite-jdbc`, sans index de recherche, puis calcule leur `sha256` (`GenerateCatalogFiles`). Les lignes sont lues en une transaction `REPEATABLE READ` depuis le dernier import réussi : un import qui se termine pendant la génération n'y apparaît pas.
 - La génération est lancée par `./gradlew importCatalog`, juste après l'import, et par chaque mise à jour automatique (#59), même quand la BDPM n'a pas changé : une génération qui a échoué après un import est ainsi refaite à la mise à jour suivante, et un contenu identique ne crée pas de version.
-- Il calcule aussi une empreinte du contenu, sur les lignes triées par clé, sans `generated_at`. Si elle est la même que celle de la dernière version, le fichier généré est effacé et aucune version n'est créée.
+- Il calcule aussi une empreinte du contenu, sur les lignes triées par clé, sans `generated_at`. Si elle est la même que celle de la dernière version, le fichier généré est effacé et aucune version n'est créée. Exception : si le fichier de la dernière version a disparu du disque, il est republié. Sans nouvel import, il garde la même version et sa ligne est remplacée. Sinon, il prend la version du nouvel import et l'ancienne ligne est retirée.
+- Si seule la date de la source a changé, `source_updated_on` est mis à jour sur la dernière version, sans nouveau fichier. Le manifeste donne donc la bonne date sans faire retélécharger le fichier : c'est elle que le téléphone affiche, pas celle de `catalog_info`.
 - Un fichier est construit dans le dossier `CATALOG_FILES_DIR` sous un nom temporaire (`.catalog-….db.gz.part`), puis renommé en `catalog-<version>.db.gz` et ajouté à la table `catalog_file`. Un fichier à moitié écrit n'est donc jamais proposé. Les versions au-delà des 3 dernières sont retirées de la table, puis effacées du disque.
 - Si la génération échoue, l'import reste réussi et les versions déjà publiées ne changent pas.
 - `availability` n'est pas encore généré : sa table n'existe pas encore (voir [data-model.md](data-model.md#évolutions-prévues)).

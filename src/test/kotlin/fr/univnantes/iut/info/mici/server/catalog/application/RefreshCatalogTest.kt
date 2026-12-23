@@ -150,6 +150,12 @@ class RefreshCatalogTest {
         override suspend fun remove(file: CatalogFile) {
             versions -= file
         }
+
+        override suspend fun isAvailable(file: CatalogFile) = true
+
+        override suspend fun updateSourceDate(file: CatalogFile, sourceUpdatedOn: LocalDate?) {
+            versions[versions.indexOf(file)] = file.copy(sourceUpdatedOn = sourceUpdatedOn)
+        }
     }
 
     /** Gives a source with one product and the fingerprint [FINGERPRINT], or fails like a download. */

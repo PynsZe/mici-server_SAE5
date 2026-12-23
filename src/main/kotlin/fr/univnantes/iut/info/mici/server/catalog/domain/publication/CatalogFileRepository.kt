@@ -1,5 +1,7 @@
 package fr.univnantes.iut.info.mici.server.catalog.domain.publication
 
+import java.time.LocalDate
+
 /** Published versions of the catalog files: the files the phone can download, and the list the manifest reads. */
 interface CatalogFileRepository {
     /**
@@ -11,8 +13,8 @@ interface CatalogFileRepository {
     suspend fun published(name: CatalogFileName): List<CatalogFile>
 
     /**
-     * Makes a built file downloadable: moves it to its final place, then records it. Nothing is published if it
-     * throws.
+     * Makes a built file downloadable: moves it to its final place, then records it, replacing the record of the same
+     * version if there is one. Nothing is published if it throws.
      *
      * @param draft file built by a [CatalogFileBuilder].
      * @return the published version.
@@ -25,4 +27,20 @@ interface CatalogFileRepository {
      * @param file version to remove.
      */
     suspend fun remove(file: CatalogFile)
+
+    /**
+     * Tells whether the file of a published version is still on the disk.
+     *
+     * @param file published version to check.
+     * @return false when its file was deleted outside the server, for example with its folder.
+     */
+    suspend fun isAvailable(file: CatalogFile): Boolean
+
+    /**
+     * Changes the date of the source of a published version, shown on the phone, without changing its file.
+     *
+     * @param file published version to update.
+     * @param sourceUpdatedOn new date of the source; null when it is unknown.
+     */
+    suspend fun updateSourceDate(file: CatalogFile, sourceUpdatedOn: LocalDate?)
 }

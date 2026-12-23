@@ -126,7 +126,7 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | `API_DOCS_ENABLED` | `false` désactive la page Swagger et la spécification OpenAPI (activées par défaut) |
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_REQUESTS_WINDOW_SECONDS` | Requêtes légères (manifeste) permises par adresse IP et durée de la fenêtre en secondes : 60 par 60 s par défaut (voir [Routes](docs/api-catalog.md#routes)) |
 | `RATE_LIMIT_DOWNLOADS` / `RATE_LIMIT_DOWNLOADS_WINDOW_SECONDS` | Téléchargements de fichiers du catalogue permis par adresse IP et durée de la fenêtre : 10 par 60 s par défaut |
-| `CATALOG_FILES_DIR` | Dossier des fichiers du catalogue téléchargés par le téléphone, créé s'il manque (`./catalog-files` dans `.env.example`, ignoré par Git). Obligatoire pour `importCatalog` et pour la mise à jour automatique |
+| `CATALOG_FILES_DIR` | Dossier des fichiers du catalogue téléchargés par le téléphone, créé s'il manque : `./catalog-files` par défaut (ignoré par Git) |
 | `TRUSTED_PROXY` | `true` seulement derrière le reverse proxy : l'adresse IP est alors lue dans `X-Forwarded-For` (`false` par défaut) |
 | `CATALOG_REFRESH_ENABLED` | **Obligatoire**, sans valeur par défaut : `true` pour que le serveur importe la BDPM tout seul, `false` sinon, par exemple sans accès réseau (voir [Importer le catalogue](#importer-le-catalogue)) |
 | `CATALOG_REFRESH_INTERVAL` | Temps entre deux mises à jour du catalogue, écrit comme `24h` ou `1d` : au moins 1 heure, 24 heures par défaut |

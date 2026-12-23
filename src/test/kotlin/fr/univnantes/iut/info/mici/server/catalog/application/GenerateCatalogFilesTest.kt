@@ -10,6 +10,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.publication.Sha256
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Path
 import java.time.Instant
+import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -46,6 +47,44 @@ class GenerateCatalogFilesTest {
 
         assertEquals(expected = emptyList(), actual = published)
         assertEquals(expected = listOf(file(version = 1)), actual = files.versions)
+        assertEquals(expected = listOf(PATH), actual = builder.discarded)
+    }
+
+    @Test
+    fun `a missing file is published again under the same version`() {
+        files.versions.add(file(version = 1))
+        files.missing.add(file(version = 1))
+        val builder = FakeBuilder(file(version = 1))
+
+        val published = runBlocking { GenerateCatalogFiles(builder, files)() }
+
+        assertEquals(expected = listOf(file(version = 1)), actual = published)
+        assertEquals(expected = listOf(file(version = 1)), actual = files.versions)
+        assertEquals(expected = emptyList(), actual = files.removed)
+        assertEquals(expected = listOf(PATH), actual = builder.discarded)
+    }
+
+    @Test
+    fun `a missing file is replaced by the new version of an unchanged import`() {
+        files.versions.add(file(version = 1))
+        files.missing.add(file(version = 1))
+
+        val published = runBlocking { GenerateCatalogFiles(FakeBuilder(file(version = 2)), files)() }
+
+        assertEquals(expected = listOf(file(version = 2)), actual = published)
+        assertEquals(expected = listOf(file(version = 2)), actual = files.versions)
+        assertEquals(expected = listOf(file(version = 1)), actual = files.removed)
+    }
+
+    @Test
+    fun `a new date of the source updates the last version without creating one`() {
+        files.versions.add(file(version = 1))
+        val builder = FakeBuilder(file(version = 2).copy(sourceUpdatedOn = NEW_DATE))
+
+        val published = runBlocking { GenerateCatalogFiles(builder, files)() }
+
+        assertEquals(expected = emptyList(), actual = published)
+        assertEquals(expected = listOf(file(version = 1).copy(sourceUpdatedOn = NEW_DATE)), actual = files.versions)
         assertEquals(expected = listOf(PATH), actual = builder.discarded)
     }
 
@@ -98,6 +137,7 @@ class GenerateCatalogFilesTest {
     private class InMemoryCatalogFiles : CatalogFileRepository {
         val versions = mutableListOf<CatalogFile>()
         val removed = mutableListOf<CatalogFile>()
+        val missing = mutableListOf<CatalogFile>()
         var failure: Exception? = null
 
         override suspend fun published(name: CatalogFileName) =
@@ -105,6 +145,7 @@ class GenerateCatalogFilesTest {
 
         override suspend fun publish(draft: CatalogFileDraft): CatalogFile {
             failure?.let { throw it }
+            versions.removeAll { it.name == draft.file.name && it.version == draft.file.version }
             versions.add(draft.file)
             return draft.file
         }
@@ -113,10 +154,17 @@ class GenerateCatalogFilesTest {
             versions.remove(file)
             removed.add(file)
         }
+
+        override suspend fun isAvailable(file: CatalogFile) = file !in missing
+
+        override suspend fun updateSourceDate(file: CatalogFile, sourceUpdatedOn: LocalDate?) {
+            versions[versions.indexOf(file)] = file.copy(sourceUpdatedOn = sourceUpdatedOn)
+        }
     }
 
     private companion object {
         val PATH: Path = Path.of("catalog.db.gz.part")
+        val NEW_DATE: LocalDate = LocalDate.of(2026, 12, 20)
 
         fun file(version: Long, content: Char = 'b') = CatalogFile(
             name = CatalogFileName.CATALOG,

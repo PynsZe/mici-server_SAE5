@@ -30,7 +30,7 @@ import java.util.zip.GZIPOutputStream
 
 /**
  * Builds the catalog files as gzipped SQLite databases (docs/api-catalog.md, « Fichiers publiés »), from the catalog of
- * the last successful import, read in one transaction.
+ * the last successful import, read in one REPEATABLE READ transaction.
  *
  * @param database database that holds the catalog.
  * @param directory where the files are built: the folder of the published files, so that publishing them is a rename.
@@ -44,7 +44,10 @@ class SqliteCatalogFileBuilder(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : CatalogFileBuilder {
 
-    override suspend fun build(name: CatalogFileName): CatalogFileDraft? = database.query {
+    // REPEATABLE READ: every query sees the same snapshot, even if another import commits during the build
+    override suspend fun build(name: CatalogFileName): CatalogFileDraft? = database.query(
+        isolation = Connection.TRANSACTION_REPEATABLE_READ,
+    ) {
         lastSucceededImport()?.let { (version, sourceUpdatedOn) ->
             val info = FileInfo(
                 name = name,
