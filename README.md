@@ -73,8 +73,7 @@ Les logs disent ce qui s'est passé :
 - Rien n'est jamais supprimé : ce que la BDPM ne publie plus est marqué `withdrawn_at`.
 - Les lignes qui citent une spécialité absente de `CIS_bdpm.txt` sont ignorées et signalées par un `WARN` (5 présentations et 2 501 membres de groupes génériques sur la BDPM du 27/11/2026).
 - Un import qui échoue ne change rien au catalogue, et il est noté `failed` dans `catalog_import` avec sa raison. Il échoue aussi si un autre import est en cours, ou si la source a perdu plus de 10 % des spécialités actives (fichier probablement tronqué). Une page sans date lisible ou un téléchargement en erreur arrêtent la mise à jour avant l'import. Si la génération des fichiers échoue, l'import reste réussi. Dans tous ces cas, les fichiers déjà publiés ne changent pas, le log `Catalog refresh failed` donne la raison, et la mise à jour suivante a lieu comme prévu.
-- Sans accès réseau (en train, par exemple), mettre `CATALOG_REFRESH_ENABLED=false` dans `.env` : sinon, chaque démarrage écrit cette erreur dans les logs.
-
+- En dev, laisser false (valeur de .env.example) et importer à la main ; mettre true sur le serveur déployé, ou pour tester l'import automatique
 ### Importer à la main
 
 Pour importer des fichiers déjà téléchargés, par exemple une ancienne version de la BDPM, mettre les six fichiers listés plus haut dans un même dossier. La base doit tourner (`docker compose up -d`), puis :
@@ -128,7 +127,7 @@ Définies dans `.env` (modèle : `.env.example`). Le fichier `.env` n'est jamais
 | `RATE_LIMIT_DOWNLOADS` / `RATE_LIMIT_DOWNLOADS_WINDOW_SECONDS` | Téléchargements de fichiers du catalogue permis par adresse IP et durée de la fenêtre : 10 par 60 s par défaut |
 | `CATALOG_FILES_DIR` | Dossier des fichiers du catalogue téléchargés par le téléphone, créé s'il manque : `./catalog-files` par défaut (ignoré par Git) |
 | `TRUSTED_PROXY` | `true` seulement derrière le reverse proxy : l'adresse IP est alors lue dans `X-Forwarded-For` (`false` par défaut) |
-| `CATALOG_REFRESH_ENABLED` | **Obligatoire**, sans valeur par défaut : `true` pour que le serveur importe la BDPM tout seul, `false` sinon, par exemple sans accès réseau (voir [Importer le catalogue](#importer-le-catalogue)) |
+| `CATALOG_REFRESH_ENABLED` | **Obligatoire**, sans valeur par défaut : `false` pour éviter le téléchargement à chaque run du serveur, sinon `true` pour que le serveur importe la BDPM tout seul |
 | `CATALOG_REFRESH_INTERVAL` | Temps entre deux mises à jour du catalogue, écrit comme `24h` ou `1d` : au moins 1 heure, 24 heures par défaut |
 
 ## Documentation
