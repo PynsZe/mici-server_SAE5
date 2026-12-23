@@ -82,8 +82,7 @@ Pour importer des fichiers déjà téléchargés, par exemple une ancienne versi
 ./gradlew importCatalog --args="chemin/du/dossier 2026-11-27"
 ```
 
-La commande applique les migrations, importe les fichiers en une seule transaction (environ 5 secondes), puis génère le fichier `catalog` que le téléphone télécharge dans `CATALOG_FILES_DIR` (voir [Fichiers publiés](docs/api-catalog.md#fichiers-publiés)). Elle affiche le bilan :
-La date est celle du bandeau de la page de téléchargement. La commande applique les migrations, importe les fichiers en une seule transaction (environ 5 secondes), puis affiche le bilan :
+La date est celle du bandeau de la page de téléchargement. La commande applique les migrations, importe les fichiers en une seule transaction (environ 5 secondes), puis génère le fichier `catalog` que le téléphone télécharge dans `CATALOG_FILES_DIR` (voir [Fichiers publiés](docs/api-catalog.md#fichiers-publiés)). Elle affiche le bilan :
 
 ```
 [main] INFO  CatalogImport - Catalog imported from …, BDPM of 2026-11-27: ImportSummary(importedProductCount=15884, importedPresentationCount=20945, newlyWithdrawnCount=0)
