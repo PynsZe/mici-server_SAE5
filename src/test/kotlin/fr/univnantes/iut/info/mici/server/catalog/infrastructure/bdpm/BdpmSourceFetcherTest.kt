@@ -87,6 +87,24 @@ class BdpmSourceFetcherTest {
     }
 
     @Test
+    fun `does not call the block when a file is empty, so that an import never erases its data`(@TempDir parent: Path) {
+        var isBlockCalled = false
+
+        val error = assertFailsWith<IllegalStateException> {
+            withFetcher(parent = parent, emptyFile = BdpmFileNames.PRESENTATIONS) { fetcher ->
+                fetcher.withSource { isBlockCalled = true }
+            }
+        }
+
+        assertEquals(
+            expected = "Download of $SITE/download/file/${BdpmFileNames.PRESENTATIONS} returned an empty file",
+            actual = error.message,
+        )
+        assertEquals(expected = false, actual = isBlockCalled)
+        assertNothingLeftIn(parent)
+    }
+
+    @Test
     fun `downloads no file when the page has no date`(@TempDir parent: Path) {
         var isBlockCalled = false
 
@@ -106,6 +124,7 @@ class BdpmSourceFetcherTest {
         parent: Path,
         page: String = PAGE,
         missingFile: String? = null,
+        emptyFile: String? = null,
         block: suspend (BdpmSourceFetcher) -> T,
     ): T = MockEngine { request ->
         val path = request.url.encodedPath
@@ -114,6 +133,7 @@ class BdpmSourceFetcherTest {
         when {
             path == "/telechargement" -> respond(content = page, headers = HTML)
             name == missingFile -> respondError(status = HttpStatusCode.NotFound)
+            name == emptyFile -> respond(content = ByteArray(0))
             else -> respond(content = Files.readAllBytes(samples.resolve(name)))
         }
     }.use { engine ->
