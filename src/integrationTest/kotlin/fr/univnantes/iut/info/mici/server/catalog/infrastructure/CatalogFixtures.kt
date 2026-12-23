@@ -143,6 +143,23 @@ internal fun insertInteraction(
     row[sourceCol] = source
 }[InteractionTable.id]
 
+internal fun insertCatalogFile(
+    importId: Long,
+    name: String = "catalog",
+    sizeBytes: Long = 1_260_000,
+    sha256: String = "a".repeat(64),
+    contentFingerprint: String = "b".repeat(64),
+) {
+    CatalogFileTable.insert { row ->
+        row[CatalogFileTable.name] = name
+        row[version] = importId
+        row[CatalogFileTable.sizeBytes] = sizeBytes
+        row[CatalogFileTable.sha256] = sha256
+        row[CatalogFileTable.contentFingerprint] = contentFingerprint
+        row[generatedAt] = OffsetDateTime.parse("2026-12-18T03:00:00Z")
+    }
+}
+
 // Every row of a raw SQL query, read by transform
 internal fun <T> JdbcTransaction.rows(sql: String, transform: (ResultSet) -> T): List<T> = exec(sql) { resultSet ->
     generateSequence { resultSet.takeIf { it.next() }?.let(transform) }.toList()
