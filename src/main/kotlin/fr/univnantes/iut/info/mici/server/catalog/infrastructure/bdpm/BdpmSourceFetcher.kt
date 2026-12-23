@@ -15,7 +15,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Fetches the BDPM from its site: reads the date of the last update on the download page, then downloads the four
+ * Fetches the BDPM from its site: reads the date of the last update on the download page, then downloads the six
  * files of the catalog into a temporary directory, deleted once used.
  *
  * @param client HTTP client that downloads, with its timeouts.
