@@ -36,6 +36,7 @@ class BdpmSourceFetcher(
         return try {
             BdpmFileNames.ALL.forEach { name ->
                 val bytes = download("$FILES_PATH/$name").bodyAsBytes()
+                check(bytes.isNotEmpty()) { "Download of $siteUrl$FILES_PATH/$name returned an empty file" }
                 withContext(ioDispatcher) { Files.write(directory.resolve(name), bytes) }
             }
             block(BdpmCatalogueSource(directory = directory, updatedOn = updatedOn))
