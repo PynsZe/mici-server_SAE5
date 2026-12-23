@@ -58,4 +58,11 @@ interface CatalogueSource {
      * @return every condition of every product, as the source writes them; none for a product without condition.
      */
     fun dispensingConditions(): Sequence<SourceDispensingCondition>
+
+    /**
+     * Computes the fingerprint of what the source publishes, to tell whether it changed since the last import.
+     *
+     * @return the same fingerprint as long as the content of the source does not change.
+     */
+    fun fingerprint(): SourceFingerprint
 }

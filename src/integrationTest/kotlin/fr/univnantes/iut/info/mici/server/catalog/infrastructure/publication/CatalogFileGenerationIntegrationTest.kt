@@ -2,10 +2,14 @@ package fr.univnantes.iut.info.mici.server.catalog.infrastructure.publication
 
 import fr.univnantes.iut.info.mici.server.catalog.application.GenerateCatalogFiles
 import fr.univnantes.iut.info.mici.server.catalog.application.ImportCatalog
+import fr.univnantes.iut.info.mici.server.catalog.application.RefreshCatalog
+import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.CatalogRefresh
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFile
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileName
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSourceFetcher
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.CatalogFileTable
+import fr.univnantes.iut.info.mici.server.catalog.infrastructure.CatalogImportTable
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.DatedCatalogueSource
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.ExposedCatalogImportRepository
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.InMemoryCatalogueSource
@@ -44,7 +48,9 @@ class CatalogFileGenerationIntegrationTest {
     // A new folder for each test, since JUnit creates an instance per test
     private val directory: Path = Files.createTempDirectory("catalog-files")
 
-    private val importCatalog = ImportCatalog(ExposedCatalogImportRepository(IntegrationDatabase.database))
+    private val importRepository = ExposedCatalogImportRepository(IntegrationDatabase.database)
+
+    private val importCatalog = ImportCatalog(importRepository)
 
     @BeforeEach
     fun emptyCatalog() {
@@ -221,6 +227,22 @@ class CatalogFileGenerationIntegrationTest {
     }
 
     @Test
+    fun `a refresh of the same files with a new date updates the date of the import and of the last version`() {
+        val first = refresh(updatedOn = SOURCE_DATE)
+        val newDate = SOURCE_DATE.plusDays(1)
+
+        val second = refresh(updatedOn = newDate)
+
+        val firstFile = (first as CatalogRefresh.Imported).publishedFiles.single()
+        assertEquals(expected = CatalogRefresh.Unchanged(publishedFiles = emptyList()), actual = second)
+        assertEquals(
+            expected = listOf(newDate),
+            actual = transaction { CatalogImportTable.selectAll().map { it[CatalogImportTable.sourceUpdatedOn] } },
+        )
+        assertEquals(expected = listOf(firstFile.copy(sourceUpdatedOn = newDate)), actual = publishedRows())
+    }
+
+    @Test
     fun `the 4th version deletes the 1st`() {
         (1..4).forEach { version ->
             import(InMemoryCatalogueSource(products = listOf(product(cisCode = CIS, name = "MÉDICAMENT v$version"))))
@@ -244,13 +266,25 @@ class CatalogFileGenerationIntegrationTest {
         runBlocking { importCatalog(source) }
     }
 
-    private fun generate(): List<CatalogFile> {
+    private fun generate(): List<CatalogFile> = runBlocking { generateCatalogFiles()() }
+
+    private fun generateCatalogFiles(): GenerateCatalogFiles {
         val database = IntegrationDatabase.database
-        val generate = GenerateCatalogFiles(
+        return GenerateCatalogFiles(
             builder = SqliteCatalogFileBuilder(database, directory, Clock.fixed(GENERATED_AT, ZoneOffset.UTC)),
             filesRepository = ExposedCatalogFileRepository(database, directory),
         )
-        return runBlocking { generate() }
+    }
+
+    // The sample files, fetched with the given date: what the automatic refresh does, without the network
+    private fun refresh(updatedOn: LocalDate): CatalogRefresh {
+        val refresh = RefreshCatalog(
+            fetcher = SampleFetcher(updatedOn),
+            catalogImport = importRepository,
+            importCatalog = importCatalog,
+            generateCatalogFiles = generateCatalogFiles(),
+        )
+        return runBlocking { refresh() }
     }
 
     private fun publishedRows(): List<CatalogFile> = runBlocking {
@@ -263,6 +297,11 @@ class CatalogFileGenerationIntegrationTest {
             expected = files.size.toLong(),
             actual = transaction { CatalogFileTable.selectAll().count() },
         )
+    }
+
+    private class SampleFetcher(private val updatedOn: LocalDate) : CatalogueSourceFetcher {
+        override suspend fun <T> withSource(block: suspend (CatalogueSource) -> T): T =
+            block(BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = updatedOn))
     }
 
     private class SqliteFile(private val connection: Connection) {

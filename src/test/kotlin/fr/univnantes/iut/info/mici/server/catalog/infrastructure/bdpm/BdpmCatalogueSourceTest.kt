@@ -14,12 +14,15 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentati
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProductAtc
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 
 /** Reads the samples of src/test/resources/bdpm, which keep the encodings and line endings of the real files. */
 class BdpmCatalogueSourceTest {
@@ -165,5 +168,72 @@ class BdpmCatalogueSourceTest {
     fun `fails when a file is missing`(@TempDir empty: Path) {
         val emptySource = BdpmCatalogueSource(directory = empty, updatedOn = null)
         assertFailsWith<NoSuchFileException> { emptySource.products().toList() }
+    }
+
+    @Test
+    fun `gives the same fingerprint for the same files, whatever their folder and date`(@TempDir copy: Path) {
+        copySamples(to = copy)
+
+        assertEquals(
+            expected = source.fingerprint(),
+            actual = BdpmCatalogueSource(directory = copy, updatedOn = null).fingerprint(),
+        )
+    }
+
+    @Test
+    fun `gives another fingerprint when one file changes`(@TempDir copy: Path) {
+        copySamples(to = copy)
+        Files.writeString(copy.resolve(PRESENTATIONS_FILE), "\n", StandardOpenOption.APPEND)
+
+        assertNotEquals(
+            illegal = source.fingerprint(),
+            actual = BdpmCatalogueSource(directory = copy, updatedOn = null).fingerprint(),
+        )
+    }
+
+    @Test
+    fun `gives another fingerprint when the dispensing conditions change`(@TempDir copy: Path) {
+        copySamples(to = copy)
+        Files.writeString(copy.resolve(DISPENSING_CONDITIONS_FILE), "\n", StandardOpenOption.APPEND)
+
+        assertNotEquals(
+            illegal = source.fingerprint(),
+            actual = BdpmCatalogueSource(directory = copy, updatedOn = null).fingerprint(),
+        )
+    }
+
+    @Test
+    fun `gives another fingerprint when a line moves from one file to the next`(
+        @TempDir before: Path,
+        @TempDir after: Path,
+    ) {
+        copySamples(to = before)
+        copySamples(to = after)
+        Files.writeString(before.resolve(PRODUCTS_FILE), MOVED_LINE, StandardOpenOption.APPEND)
+        Files.writeString(
+            after.resolve(PRESENTATIONS_FILE),
+            MOVED_LINE + Files.readString(after.resolve(PRESENTATIONS_FILE)),
+        )
+
+        assertNotEquals(
+            illegal = BdpmCatalogueSource(directory = before, updatedOn = null).fingerprint(),
+            actual = BdpmCatalogueSource(directory = after, updatedOn = null).fingerprint(),
+        )
+    }
+
+    @Test
+    fun `cannot give a fingerprint when a file is missing`(@TempDir empty: Path) {
+        assertFailsWith<NoSuchFileException> { BdpmCatalogueSource(directory = empty, updatedOn = null).fingerprint() }
+    }
+
+    private fun copySamples(to: Path) {
+        Files.list(samples).use { files -> files.forEach { file -> Files.copy(file, to.resolve(file.fileName)) } }
+    }
+
+    private companion object {
+        const val PRODUCTS_FILE = "CIS_bdpm.txt"
+        const val PRESENTATIONS_FILE = "CIS_CIP_bdpm.txt"
+        const val DISPENSING_CONDITIONS_FILE = "CIS_CPD_bdpm.txt"
+        const val MOVED_LINE = "moved line\n"
     }
 }

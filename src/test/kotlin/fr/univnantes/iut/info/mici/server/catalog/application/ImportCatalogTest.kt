@@ -9,6 +9,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportSummary
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceComposition
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceDispensingCondition
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceFingerprint
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGroupMember
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
@@ -37,6 +38,26 @@ class ImportCatalogTest {
             expected = listOf("start bdpm", "store 7", "succeed 7 $sourceDate"),
             actual = repository.calls,
         )
+    }
+
+    @Test
+    fun `marks the import as succeeded with the fingerprint of the source`() {
+        val repository = RecordingRepository(storedSummary = summary)
+
+        runBlocking { ImportCatalog(repository)(FakeSource(productCount = 2)) }
+
+        assertEquals(expected = FINGERPRINT, actual = repository.succeededFingerprint)
+    }
+
+    @Test
+    fun `marks the import as failed, before storing anything, when the fingerprint cannot be computed`() {
+        val repository = RecordingRepository(storedSummary = summary)
+        val source = FakeSource(productCount = 2, fingerprintError = IllegalStateException("CIS_bdpm.txt is missing"))
+
+        assertFailsWith<IllegalStateException> { runBlocking { ImportCatalog(repository)(source) } }
+
+        assertEquals(expected = listOf("start bdpm", "fail 7"), actual = repository.calls)
+        assertEquals(expected = "CIS_bdpm.txt is missing", actual = repository.failMessage)
     }
 
     @Test
@@ -107,6 +128,7 @@ class ImportCatalogTest {
     ) : CatalogImportRepository {
         val calls = mutableListOf<String>()
         var failMessage: String? = null
+        var succeededFingerprint: SourceFingerprint? = null
 
         override suspend fun start(source: String): ImportId {
             calls += "start $source"
@@ -119,8 +141,9 @@ class ImportCatalogTest {
             return storedSummary
         }
 
-        override suspend fun succeed(importId: ImportId, sourceUpdatedOn: LocalDate?) {
+        override suspend fun succeed(importId: ImportId, sourceUpdatedOn: LocalDate?, fingerprint: SourceFingerprint) {
             calls += "succeed ${importId.value} ${sourceUpdatedOn ?: "no date"}"
+            succeededFingerprint = fingerprint
         }
 
         override suspend fun fail(importId: ImportId, message: String) {
@@ -130,12 +153,21 @@ class ImportCatalogTest {
         }
 
         override suspend fun activeProductCount(): Int = activeProducts
+
+        override suspend fun lastSucceededFingerprint(): SourceFingerprint? = null
+
+        override suspend fun updateLastSucceededSourceDate(sourceUpdatedOn: LocalDate) = Unit
     }
 
-    /** Source named bdpm that publishes [productCount] products and nothing else. */
-    private class FakeSource(private val productCount: Int, private val updatedOn: LocalDate? = null) :
-        CatalogueSource {
+    /** Source named bdpm with [productCount] products and nothing else, whose fingerprint is [FINGERPRINT]. */
+    private class FakeSource(
+        private val productCount: Int,
+        private val updatedOn: LocalDate? = null,
+        private val fingerprintError: Exception? = null,
+    ) : CatalogueSource {
         override val name = "bdpm"
+
+        override fun fingerprint(): SourceFingerprint = fingerprintError?.let { throw it } ?: FINGERPRINT
 
         override fun updatedOn(): LocalDate? = updatedOn
 
@@ -160,5 +192,9 @@ class ImportCatalogTest {
         override fun productAtcCodes(): Sequence<SourceProductAtc> = emptySequence()
 
         override fun dispensingConditions(): Sequence<SourceDispensingCondition> = emptySequence()
+    }
+
+    private companion object {
+        val FINGERPRINT = SourceFingerprint("0123456789abcdef".repeat(4))
     }
 }

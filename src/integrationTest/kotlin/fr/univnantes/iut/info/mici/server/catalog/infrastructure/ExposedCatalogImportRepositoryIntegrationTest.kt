@@ -9,6 +9,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.Dispensing
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportId
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportSummary
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceFingerprint
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm.BdpmCatalogueSource
 import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase
 import fr.univnantes.iut.info.mici.server.testing.IntegrationDatabase.transaction
@@ -266,18 +267,92 @@ class ExposedCatalogImportRepositoryIntegrationTest {
     }
 
     @Test
-    fun `a successful import records the date of its source`() {
+    fun `a successful import records the date and the fingerprint of its source`() {
         val source = DatedCatalogueSource(
-            source = InMemoryCatalogueSource(products = listOf(product(cisCode = CIS_A))),
+            source = FingerprintedCatalogueSource(
+                source = InMemoryCatalogueSource(products = listOf(product(cisCode = CIS_A))),
+                fingerprint = FINGERPRINT_A,
+            ),
             updatedOn = SOURCE_DATE,
         )
 
         runBlocking { ImportCatalog(repository)(source) }
 
         val import = transaction { CatalogImportTable.selectAll().single() }
-        assertEquals(expected = "succeeded", actual = import[CatalogImportTable.status])
+        assertEquals(expected = SUCCEEDED, actual = import[CatalogImportTable.status])
         assertEquals(expected = SOURCE_DATE, actual = import[CatalogImportTable.sourceUpdatedOn])
+        assertEquals(expected = FINGERPRINT_A.value, actual = import[CatalogImportTable.sourceFingerprint])
         assertNotNull(import[CatalogImportTable.finishedAt])
+    }
+
+    @Test
+    fun `an import without a date keeps the date of the last successful import`() {
+        runBlocking {
+            ImportCatalog(repository)(DatedCatalogueSource(source = sourceWith(FINGERPRINT_A), updatedOn = SOURCE_DATE))
+            ImportCatalog(repository)(sourceWith(FINGERPRINT_A))
+        }
+
+        assertEquals(expected = listOf(SOURCE_DATE, SOURCE_DATE), actual = storedSourceDates().values.toList())
+    }
+
+    @Test
+    fun `a first import without a date has no date`() {
+        runBlocking { ImportCatalog(repository)(sourceWith(FINGERPRINT_A)) }
+
+        assertEquals(expected = listOf(null), actual = storedSourceDates().values.toList())
+    }
+
+    @Test
+    fun `there is no last fingerprint before the first successful import`() {
+        transaction { insertImport(status = FAILED, sourceFingerprint = FINGERPRINT_A.value) }
+
+        assertNull(runBlocking { repository.lastSucceededFingerprint() })
+    }
+
+    @Test
+    fun `the last fingerprint is the one of the last successful import, a later failure aside`() {
+        runBlocking {
+            ImportCatalog(repository)(sourceWith(fingerprint = FINGERPRINT_A))
+            ImportCatalog(repository)(sourceWith(fingerprint = FINGERPRINT_B))
+        }
+        assertFailsWith<IllegalStateException> {
+            runBlocking { ImportCatalog(repository)(CutCatalogueSource(sourceWith(fingerprint = FINGERPRINT_A))) }
+        }
+
+        assertEquals(expected = FINGERPRINT_B, actual = runBlocking { repository.lastSucceededFingerprint() })
+    }
+
+    @Test
+    fun `there is no last fingerprint when the last successful import was made before the fingerprints`() {
+        transaction {
+            insertImport(status = SUCCEEDED, sourceFingerprint = FINGERPRINT_A.value)
+            insertImport(status = SUCCEEDED, sourceFingerprint = null)
+        }
+
+        assertNull(runBlocking { repository.lastSucceededFingerprint() })
+    }
+
+    @Test
+    fun `a new date of the source goes to the last successful import only`() {
+        val earlier = transaction { insertImport(status = SUCCEEDED, sourceUpdatedOn = SOURCE_DATE) }
+        val last = transaction { insertImport(status = SUCCEEDED, sourceUpdatedOn = SOURCE_DATE) }
+        val failed = transaction { insertImport(status = FAILED) }
+
+        runBlocking { repository.updateLastSucceededSourceDate(NEW_SOURCE_DATE) }
+
+        assertEquals(
+            expected = mapOf(earlier to SOURCE_DATE, last to NEW_SOURCE_DATE, failed to null),
+            actual = storedSourceDates(),
+        )
+    }
+
+    @Test
+    fun `a new date of the source changes nothing before the first successful import`() {
+        val failed = transaction { insertImport(status = FAILED) }
+
+        runBlocking { repository.updateLastSucceededSourceDate(NEW_SOURCE_DATE) }
+
+        assertEquals(expected = mapOf(failed to null), actual = storedSourceDates())
     }
 
     @Test
@@ -297,7 +372,7 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         val failed = transaction {
             CatalogImportTable.selectAll().where { CatalogImportTable.id neq firstImport.value }.single()
         }
-        assertEquals(expected = "failed", actual = failed[CatalogImportTable.status])
+        assertEquals(expected = FAILED, actual = failed[CatalogImportTable.status])
         assertEquals(expected = "the file is cut", actual = failed[CatalogImportTable.errorMessage])
     }
 
@@ -336,6 +411,11 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         importId to repository.store(importId = importId, source = source)
     }
 
+    private fun sourceWith(fingerprint: SourceFingerprint) = FingerprintedCatalogueSource(
+        source = InMemoryCatalogueSource(products = listOf(product(cisCode = CIS_A), product(cisCode = CIS_B))),
+        fingerprint = fingerprint,
+    )
+
     private fun storedProduct(cisCode: String): ResultRow = transaction {
         MedicinalProductTable.selectAll().where { MedicinalProductTable.cisCode eq cisCode }.single()
     }
@@ -372,6 +452,12 @@ class ExposedCatalogImportRepositoryIntegrationTest {
             }
     }
 
+    private fun storedSourceDates(): Map<Long, LocalDate?> = transaction {
+        CatalogImportTable.selectAll().orderBy(CatalogImportTable.id).associate { row ->
+            row[CatalogImportTable.id] to row[CatalogImportTable.sourceUpdatedOn]
+        }
+    }
+
     private fun count(table: Table): Int = transaction { table.selectAll().count().toInt() }
 
     private companion object {
@@ -388,7 +474,12 @@ class ExposedCatalogImportRepositoryIntegrationTest {
         const val LIST_I = "liste I"
         const val HOSPITAL_ONLY = "réservé à l'usage HOSPITALIER"
         const val UNKNOWN_IMPORT = 999L
+        const val SUCCEEDED = "succeeded"
+        const val FAILED = "failed"
         val SOURCE_DATE: LocalDate = LocalDate.of(2026, 11, 27)
+        val NEW_SOURCE_DATE: LocalDate = LocalDate.of(2026, 12, 17)
+        val FINGERPRINT_A = SourceFingerprint("a".repeat(64))
+        val FINGERPRINT_B = SourceFingerprint("b".repeat(64))
         val ON_PRESCRIPTION = Dispensing(isHospitalOnly = false, isPrescriptionOnly = true)
         val HOSPITAL_ON_PRESCRIPTION = Dispensing(isHospitalOnly = true, isPrescriptionOnly = true)
 

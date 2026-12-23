@@ -58,8 +58,5 @@ fun main(args: Array<String>) {
         arguments.sourceUpdatedOn,
         outcome.summary,
     )
-    if (outcome.publishedFiles.isEmpty()) logger.info("Catalog files unchanged: no new version")
-    outcome.publishedFiles.forEach { file ->
-        logger.info("Published {}: {} bytes, sha256 {}", file.fileName, file.sizeBytes, file.sha256.value)
-    }
+    logger.logPublishedFiles(outcome.publishedFiles)
 }

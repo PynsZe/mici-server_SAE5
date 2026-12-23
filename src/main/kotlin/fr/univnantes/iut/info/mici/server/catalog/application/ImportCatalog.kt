@@ -15,7 +15,8 @@ import kotlinx.coroutines.CancellationException
 class ImportCatalog(private val catalogImport: CatalogImportRepository) {
     /**
      * Records the import, checks that the source is not empty or truncated, stores it, then marks the import as
-     * succeeded with the date of the source. When a step after the start fails, the import is marked as failed with
+     * succeeded with the date and the fingerprint of the source.
+     * When a step after the start fails, the import is marked as failed with
      * the reason, the catalog stays as the last successful import left it, and the exception is thrown again.
      *
      * @param source source to import.
@@ -34,9 +35,17 @@ class ImportCatalog(private val catalogImport: CatalogImportRepository) {
                 activeProductCount = catalogImport.activeProductCount(),
             ).check()
 
+            // compute the fingerprint before the store to avoid crash if it fails
+            val fingerprint = source.fingerprint()
             catalogImport
                 .store(importId = importId, source = source)
-                .also { catalogImport.succeed(importId = importId, sourceUpdatedOn = source.updatedOn()) }
+                .also {
+                    catalogImport.succeed(
+                        importId = importId,
+                        sourceUpdatedOn = source.updatedOn(),
+                        fingerprint = fingerprint,
+                    )
+                }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

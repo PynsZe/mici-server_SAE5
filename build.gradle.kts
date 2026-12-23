@@ -77,6 +77,10 @@ dependencies {
     implementation(ktorLibs.server.swagger)
     implementation(ktorLibs.serialization.kotlinx.json)
 
+    // Ktor client, to download the BDPM
+    implementation(ktorLibs.client.core)
+    implementation(ktorLibs.client.cio)
+
     // Logging
     implementation(libs.logback.classic)
 
@@ -93,6 +97,7 @@ dependencies {
     // Tests (JUnit 5)
     testImplementation(kotlin("test"))
     testImplementation(ktorLibs.server.testHost)
+    testImplementation(ktorLibs.client.mock)
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)

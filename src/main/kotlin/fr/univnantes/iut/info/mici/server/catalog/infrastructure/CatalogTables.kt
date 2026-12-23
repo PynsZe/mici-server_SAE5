@@ -24,6 +24,7 @@ internal object CatalogImportTable : Table("catalog_import") {
     val errorMessage = text("error_message").nullable()
     val startedAt = timestampWithTimeZone("started_at").databaseGenerated()
     val finishedAt = timestampWithTimeZone("finished_at").nullable()
+    val sourceFingerprint = text("source_fingerprint").nullable()
 
     override val primaryKey = PrimaryKey(id)
 }

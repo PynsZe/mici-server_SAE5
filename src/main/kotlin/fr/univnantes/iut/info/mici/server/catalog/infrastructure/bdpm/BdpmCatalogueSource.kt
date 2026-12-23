@@ -6,6 +6,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.CisCode
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceComposition
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceDispensingCondition
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceFingerprint
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceGenericGroupMember
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourcePresentation
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceProduct
@@ -17,8 +18,11 @@ import fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm.BdpmFormat
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm.BdpmFormats.price
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm.BdpmFormats.rate
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.bdpm.BdpmFormats.routes
+import java.nio.file.Files
 import java.nio.file.Path
+import java.security.MessageDigest
 import java.time.LocalDate
+import java.util.HexFormat
 
 /**
  * Catalog read from the files of the BDPM (base de données publique des médicaments), downloaded beforehand into one
@@ -34,7 +38,7 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
     override fun updatedOn(): LocalDate? = updatedOn
 
     override fun products(): Sequence<SourceProduct> = readBdpmFile(
-        path = directory.resolve(PRODUCTS_FILE),
+        path = directory.resolve(BdpmFileNames.PRODUCTS),
         columns = ProductColumn.entries,
         mapper = { field ->
             SourceProduct(
@@ -50,7 +54,7 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
     )
 
     override fun presentations(): Sequence<SourcePresentation> = readBdpmFile(
-        path = directory.resolve(PRESENTATIONS_FILE),
+        path = directory.resolve(BdpmFileNames.PRESENTATIONS),
         columns = PresentationColumn.entries,
         mapper = { field ->
             SourcePresentation(
@@ -68,7 +72,7 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
     )
 
     override fun compositions(): Sequence<SourceComposition> = readBdpmFile(
-        path = directory.resolve(COMPOSITIONS_FILE),
+        path = directory.resolve(BdpmFileNames.COMPOSITIONS),
         columns = CompositionColumn.entries,
         mapper = { field ->
             SourceComposition(
@@ -85,7 +89,7 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
     )
 
     override fun genericGroupMembers(): Sequence<SourceGenericGroupMember> = readBdpmFile(
-        path = directory.resolve(GENERIC_GROUPS_FILE),
+        path = directory.resolve(BdpmFileNames.GENERIC_GROUPS),
         columns = GenericGroupColumn.entries,
         mapper = { field ->
             SourceGenericGroupMember(
@@ -99,7 +103,7 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
     )
 
     override fun productAtcCodes(): Sequence<SourceProductAtc> = readBdpmFile(
-        path = directory.resolve(PRODUCT_ATC_FILE),
+        path = directory.resolve(BdpmFileNames.PRODUCT_ATC_CODES),
         columns = ProductAtcColumn.entries,
         mapper = { field ->
             SourceProductAtc(
@@ -110,7 +114,7 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
     )
 
     override fun dispensingConditions(): Sequence<SourceDispensingCondition> = readBdpmFile(
-        path = directory.resolve(DISPENSING_CONDITIONS_FILE),
+        path = directory.resolve(BdpmFileNames.DISPENSING_CONDITIONS),
         columns = DispensingConditionColumn.entries,
         mapper = { field ->
             SourceDispensingCondition(
@@ -120,12 +124,20 @@ class BdpmCatalogueSource(private val directory: Path, private val updatedOn: Lo
         },
     )
 
+    // SHA-256 of the SHA-256 of each file, in a fixed order: a line moved from one file to another changes it too
+    override fun fingerprint(): SourceFingerprint {
+        val digest = MessageDigest.getInstance(SHA_256)
+        BdpmFileNames.ALL.forEach { file ->
+            digest.update(
+                MessageDigest
+                    .getInstance(SHA_256)
+                    .digest(Files.readAllBytes(directory.resolve(file))),
+            )
+        }
+        return SourceFingerprint(HexFormat.of().formatHex(digest.digest()))
+    }
+
     private companion object {
-        const val PRODUCTS_FILE = "CIS_bdpm.txt"
-        const val PRESENTATIONS_FILE = "CIS_CIP_bdpm.txt"
-        const val COMPOSITIONS_FILE = "CIS_COMPO_bdpm.txt"
-        const val GENERIC_GROUPS_FILE = "CIS_GENER_bdpm.txt"
-        const val PRODUCT_ATC_FILE = "CIS_MITM.txt"
-        const val DISPENSING_CONDITIONS_FILE = "CIS_CPD_bdpm.txt"
+        const val SHA_256 = "SHA-256"
     }
 }

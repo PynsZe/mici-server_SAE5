@@ -61,6 +61,14 @@ class CatalogConstraintsIntegrationTest {
     fun `an import cannot finish before it starts`() =
         assertRejected(Violation.CHECK) { insertImport(finishedAt = OffsetDateTime.now().minusDays(1)) }
 
+    @Test
+    fun `a fingerprint shorter than 64 characters is rejected`() =
+        assertRejected(Violation.CHECK) { insertImport(sourceFingerprint = "0".repeat(63)) }
+
+    @Test
+    fun `a fingerprint with a non-hexadecimal character is rejected`() =
+        assertRejected(Violation.CHECK) { insertImport(sourceFingerprint = "0".repeat(63) + "g") }
+
     // substance
 
     @Test

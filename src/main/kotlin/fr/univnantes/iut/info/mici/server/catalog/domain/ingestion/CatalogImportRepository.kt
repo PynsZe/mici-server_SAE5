@@ -1,6 +1,7 @@
 package fr.univnantes.iut.info.mici.server.catalog.domain.ingestion
 
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
+import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceFingerprint
 import java.time.LocalDate
 
 /**
@@ -31,9 +32,11 @@ interface CatalogImportRepository {
      * Marks an import as succeeded.
      *
      * @param importId import to mark, from [start].
-     * @param sourceUpdatedOn date the source was last updated, shown for the licence; null when it is unknown.
+     * @param sourceUpdatedOn date the source was last updated, shown for the licence; null when it is unknown, the
+     * date of the last successful import is then kept, so that the phone does not lose a known date.
+     * @param fingerprint fingerprint of the imported source, compared by the next imports.
      */
-    suspend fun succeed(importId: ImportId, sourceUpdatedOn: LocalDate?)
+    suspend fun succeed(importId: ImportId, sourceUpdatedOn: LocalDate?, fingerprint: SourceFingerprint)
 
     /**
      * Marks an import as failed; the catalog keeps what the last successful import stored.
@@ -49,4 +52,21 @@ interface CatalogImportRepository {
      * @return the number of medicinal products whose `withdrawn_at` is null; 0 before the first import.
      */
     suspend fun activeProductCount(): Int
+
+    /**
+     * Reads the fingerprint of the last successful import, to skip a source that did not change.
+     *
+     * @return the fingerprint of the last successful import; null before the first one, or when that import was made
+     * before the fingerprints were recorded.
+     */
+    suspend fun lastSucceededFingerprint(): SourceFingerprint?
+
+    /**
+     * Changes the date of the source of the last successful import, when the source did not change but its date did:
+     * the license asks to show the right date, and the files the phone downloads read it from that import. Does
+     * nothing before the first successful import, or when the date is already the same.
+     *
+     * @param sourceUpdatedOn new date the source was last updated.
+     */
+    suspend fun updateLastSucceededSourceDate(sourceUpdatedOn: LocalDate)
 }

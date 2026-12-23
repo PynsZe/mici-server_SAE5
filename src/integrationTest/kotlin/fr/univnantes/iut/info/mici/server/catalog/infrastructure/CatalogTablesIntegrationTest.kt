@@ -29,6 +29,19 @@ class CatalogTablesIntegrationTest {
     }
 
     @Test
+    fun `an import keeps its source fingerprint`() {
+        val fingerprint = "0123456789abcdef".repeat(4)
+        transaction { insertImport(sourceFingerprint = fingerprint) }
+
+        transaction {
+            assertEquals(
+                expected = fingerprint,
+                actual = CatalogImportTable.selectAll().single()[CatalogImportTable.sourceFingerprint],
+            )
+        }
+    }
+
+    @Test
     fun `the Exposed tables write and read a complete catalog`() {
         val productId = transaction {
             val importId = insertImport()
