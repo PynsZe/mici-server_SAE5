@@ -6,6 +6,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportSummary
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.SourceFingerprint
 import fr.univnantes.iut.info.mici.server.shared.infrastructure.query
+import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.isNull
@@ -33,10 +34,12 @@ class ExposedCatalogImportRepository(private val database: Database) : CatalogIm
     }
 
     override suspend fun succeed(importId: ImportId, sourceUpdatedOn: LocalDate?, fingerprint: SourceFingerprint) {
+        // This import is still running: the last successful one is the one before it
+        val knownDate = sourceUpdatedOn ?: database.query { lastSucceeded()?.get(CatalogImportTable.sourceUpdatedOn) }
         finish(
             importId = importId,
             status = STATUS_SUCCEEDED,
-            sourceUpdatedOn = sourceUpdatedOn,
+            sourceUpdatedOn = knownDate,
             fingerprint = fingerprint,
             errorMessage = null,
         )
@@ -60,26 +63,13 @@ class ExposedCatalogImportRepository(private val database: Database) : CatalogIm
             .toInt()
     }
 
-    // The identifiers grow with each import, and two imports never run at once: the highest one is the last
     override suspend fun lastSucceededFingerprint(): SourceFingerprint? = database.query {
-        CatalogImportTable
-            .select(CatalogImportTable.sourceFingerprint)
-            .where { CatalogImportTable.status eq STATUS_SUCCEEDED }
-            .orderBy(CatalogImportTable.id, SortOrder.DESC)
-            .limit(1)
-            .singleOrNull()
-            ?.get(CatalogImportTable.sourceFingerprint)
-            ?.let(::SourceFingerprint)
+        lastSucceeded()?.get(CatalogImportTable.sourceFingerprint)?.let(::SourceFingerprint)
     }
 
     override suspend fun updateLastSucceededSourceDate(sourceUpdatedOn: LocalDate) {
         database.query {
-            val last = CatalogImportTable
-                .select(CatalogImportTable.id, CatalogImportTable.sourceUpdatedOn)
-                .where { CatalogImportTable.status eq STATUS_SUCCEEDED }
-                .orderBy(CatalogImportTable.id, SortOrder.DESC)
-                .limit(1)
-                .singleOrNull()
+            val last = lastSucceeded()
 
             // Same date: no update, so that updated_at keeps the day the date really changed
             if (last != null && last[CatalogImportTable.sourceUpdatedOn] != sourceUpdatedOn) {
@@ -89,6 +79,15 @@ class ExposedCatalogImportRepository(private val database: Database) : CatalogIm
             }
         }
     }
+
+    // The identifiers grow with each import, and two imports never run at once: the highest one is the last.
+    // To call inside a transaction.
+    private fun lastSucceeded(): ResultRow? = CatalogImportTable
+        .select(CatalogImportTable.id, CatalogImportTable.sourceUpdatedOn, CatalogImportTable.sourceFingerprint)
+        .where { CatalogImportTable.status eq STATUS_SUCCEEDED }
+        .orderBy(CatalogImportTable.id, SortOrder.DESC)
+        .limit(1)
+        .singleOrNull()
 
     private suspend fun finish(
         importId: ImportId,

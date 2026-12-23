@@ -32,7 +32,8 @@ interface CatalogImportRepository {
      * Marks an import as succeeded.
      *
      * @param importId import to mark, from [start].
-     * @param sourceUpdatedOn date the source was last updated, shown for the licence; null when it is unknown.
+     * @param sourceUpdatedOn date the source was last updated, shown for the licence; null when it is unknown, the
+     * date of the last successful import is then kept, so that the phone does not lose a known date.
      * @param fingerprint fingerprint of the imported source, compared by the next imports.
      */
     suspend fun succeed(importId: ImportId, sourceUpdatedOn: LocalDate?, fingerprint: SourceFingerprint)

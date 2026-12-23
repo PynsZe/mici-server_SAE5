@@ -286,6 +286,23 @@ class ExposedCatalogImportRepositoryIntegrationTest {
     }
 
     @Test
+    fun `an import without a date keeps the date of the last successful import`() {
+        runBlocking {
+            ImportCatalog(repository)(DatedCatalogueSource(source = sourceWith(FINGERPRINT_A), updatedOn = SOURCE_DATE))
+            ImportCatalog(repository)(sourceWith(FINGERPRINT_A))
+        }
+
+        assertEquals(expected = listOf(SOURCE_DATE, SOURCE_DATE), actual = storedSourceDates().values.toList())
+    }
+
+    @Test
+    fun `a first import without a date has no date`() {
+        runBlocking { ImportCatalog(repository)(sourceWith(FINGERPRINT_A)) }
+
+        assertEquals(expected = listOf(null), actual = storedSourceDates().values.toList())
+    }
+
+    @Test
     fun `there is no last fingerprint before the first successful import`() {
         transaction { insertImport(status = FAILED, sourceFingerprint = FINGERPRINT_A.value) }
 
@@ -436,7 +453,7 @@ class ExposedCatalogImportRepositoryIntegrationTest {
     }
 
     private fun storedSourceDates(): Map<Long, LocalDate?> = transaction {
-        CatalogImportTable.selectAll().associate { row ->
+        CatalogImportTable.selectAll().orderBy(CatalogImportTable.id).associate { row ->
             row[CatalogImportTable.id] to row[CatalogImportTable.sourceUpdatedOn]
         }
     }
