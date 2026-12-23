@@ -36,7 +36,7 @@ Toute classe ou fonction appelée depuis un autre fichier a une KDoc, qui permet
 | Couche | KDoc attendue |
 |---|---|
 | `domain`, `application` | Complète sur tout ce qui est public : un résumé, puis `@property` pour chaque `val` du constructeur, `@param` pour chaque autre paramètre, `@return` si le résultat n'est pas `Unit`, `@throws` pour chaque exception prévue |
-| `api` | Sur chaque `XxxRequest` et `XxxResponse` : ce qu'elle représente, avec un `@property` par `val`. Complète sur les fonctions publiques (`toResponse`, `xxxRoutes`, `xxxValidation`). Les commentaires `//` au-dessus des routes restent : le générateur OpenAPI les lit, voir [Documenter une route](api-docs.md#documenter-une-route) |
+| `api` | Sur chaque `XxxRequest` et `XxxResponse` : ce qu'elle représente, avec un `@property` par `val`. Complète sur les fonctions publiques (`toResponse`, `xxxRoutes`, `xxxValidation`). La description OpenAPI des routes s'écrit avec `describe { }`, pas en KDoc, voir [Documenter une route](api-docs.md#documenter-une-route) |
 | `infrastructure`, `shared` | Sur chaque classe publique : ce qu'elle implémente et ce qu'elle a de particulier. Complète sur les fonctions publiques qui ne viennent pas d'une interface |
 | `plugins` | Une ou deux phrases par déclaration publique (une fonction `configureXxx`, `connectDatabase`...). Une classe dont le constructeur a des paramètres les décrit avec `@property` ou `@param` (`AppDatabase`, `DatabaseSettings`) |
 

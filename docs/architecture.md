@@ -144,7 +144,7 @@ Exemple pour une tranche `drug` (la fiche d'un médicament), sur le modèle de `
 5. **api** :
    - `DrugResponse` (`@Serializable`), et la conversion `fun Drug.toResponse()` ;
    - `fun Route.drugRoutes(listDrugs: ListDrugs, findDrug: FindDrug)`.
-6. **Documenter les routes** : au-dessus de chaque route, un résumé, `OperationId:` (le nom du cas d'usage), `Tag: drug` et une ligne `Response:` par code d'erreur (voir [Documenter une route](api-docs.md#documenter-une-route)).
+6. **Documenter les routes** : sur chaque route, `describe { }` avec un `summary`, l'`operationId` (le nom du cas d'usage), `tag("drug")` et un bloc par code d'erreur (voir [Documenter une route](api-docs.md#documenter-une-route)).
 7. **Branchement** :
    - dans `plugins/Routing.kt`, après la route `/_health`, ajouter le bloc de la tranche. `configureRouting(database)` reçoit un `AppDatabase`, le repository seulement `database.exposed` :
 

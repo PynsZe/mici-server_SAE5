@@ -28,38 +28,53 @@ Ce lien suit le dernier pipeline réussi de `dev`. GitLab garde les artefacts de
 
 Le plugin déduit seul du code : la méthode, le chemin, les paramètres de chemin, le corps de la requête (`call.receive<XxxRequest>()`), la réponse nominale et son corps (`call.respond(...)`), et les schémas JSON des classes `@Serializable` `XxxRequest` et `XxxResponse`.
 
-Le reste s'écrit en commentaires `//`, juste au-dessus de la route, dans le package `api` de la tranche. Exemple pour les routes du catalogue décrites dans [api-catalog.md](api-catalog.md#routes) :
+Le reste s'écrit avec `describe { }` (module `routing-openapi` de Ktor), appelé sur la route, dans le package `api` de la tranche. Le compilateur vérifie chaque champ : une faute de frappe ne passe pas. Exemple pour les routes du catalogue décrites dans [api-catalog.md](api-catalog.md#routes) :
 
 ```kotlin
-route("/catalog/v1") {
-    // Lists the published catalog files, with their version.
-    // OperationId: getCatalogManifest
-    // Tag: catalog
-    // Response: 503 text/plain No catalog file is generated yet.
-    get("/manifest") {
-        call.respond(getCatalogManifest().toResponse())
-    }
+@OptIn(ExperimentalKtorApi::class)
+fun Route.catalogRoutes(getCatalogManifest: GetCatalogManifest, downloadCatalogFile: DownloadCatalogFile) {
+    route("/catalog/v1") {
+        get("/manifest") {
+            call.respond(getCatalogManifest().toResponse())
+        }.describe {
+            summary = "Lists the published catalog files, with their version."
+            operationId = "getCatalogManifest"
+            tag("catalog")
+            responses {
+                HttpStatusCode.ServiceUnavailable {
+                    description = "No catalog file is generated yet."
+                    ContentType.Text.Plain()
+                }
+            }
+        }
 
-    // Downloads one published catalog file.
-    // OperationId: downloadCatalogFile
-    // Tag: catalog
-    // Response: 404 text/plain The name is not a published file.
-    get("/files/{fileName}") {
-        call.respondFile(downloadCatalogFile(call.parameters.getOrFail("fileName")))
+        get("/files/{fileName}") {
+            call.respondFile(downloadCatalogFile(call.parameters.getOrFail("fileName")))
+        }.describe {
+            summary = "Downloads one published catalog file."
+            operationId = "downloadCatalogFile"
+            tag("catalog")
+            responses {
+                HttpStatusCode.NotFound {
+                    description = "The name is not a published file."
+                    ContentType.Text.Plain()
+                }
+            }
+        }
     }
 }
 ```
 
-| Ligne | Rôle |
+| Champ | Rôle |
 |---|---|
-| Première ligne | Résumé de la route, une phrase en anglais |
-| `OperationId:` | Nom unique de l'opération, celui du cas d'usage (`getCatalogManifest`, `downloadCatalogFile`) : c'est le nom de la fonction que générera le code d'appel de mici_client |
-| `Tag:` | Nom de la tranche : regroupe ses routes dans la page Swagger |
-| `Response:` | Une ligne par code d'erreur : `Response: <code> <type de contenu> <raison>` |
+| `summary` | Résumé de la route, une phrase en anglais |
+| `operationId` | Nom unique de l'opération, celui du cas d'usage (`getCatalogManifest`, `downloadCatalogFile`) : c'est le nom de la fonction que générera le code d'appel de mici_client |
+| `tag(...)` | Nom de la tranche : regroupe ses routes dans la page Swagger |
+| `responses { }` | Un bloc par code d'erreur, `HttpStatusCode.Xxx { }`, avec sa `description` et son type de contenu |
 
-- **Exception à la règle des commentaires** : ces commentaires font plusieurs lignes et décrivent ce que fait la route. C'est permis uniquement pour eux, dans `api/`, car le plugin les lit pour produire la spécification.
-- Utiliser `//` : ktlint refuse un commentaire `/** */` à l'intérieur d'une fonction.
-- Écrire une ligne `Response:` par code. La forme en liste (`Responses:` puis `- 400 ...`) n'est pas reconnue par le plugin.
+- `describe` est marqué `@ExperimentalKtorApi` : mettre `@OptIn(ExperimentalKtorApi::class)` sur la fonction de routes de la tranche, pas sur chaque appel.
+- Ne pas redécrire la réponse de succès ni les schémas : le plugin les déduit déjà de `call.respond(...)`, et `describe` ne fait qu'ajouter ce qui manque. Vérifié sur Ktor 3.6.0 : l'opération garde le `200` déduit et y ajoute les erreurs, sans doublon.
+- Ne pas mettre `describe` sur une route technique (`/_health`) : `ApiDocsTest` vérifie qu'elle est absente de la spécification.
 
 Pour vérifier : `./gradlew run`, puis ouvrir `http://localhost:8080/swagger`. Ou lancer `./gradlew test`.
 
@@ -67,7 +82,7 @@ Pour vérifier : `./gradlew run`, puis ouvrir `http://localhost:8080/swagger`. O
 
 `ApiDocsTest` vérifie la spécification de toute l'application, sans citer de tranche : une nouvelle tranche est couverte sans test à écrire.
 
-- **Complétude** : il parcourt l'arbre de routage de l'application complète. Chaque route (méthode et chemin), sauf les routes techniques listées dans le test, doit être dans la spécification avec un résumé, un `Tag:` et un `OperationId:`. Sinon, le test échoue et liste les routes à documenter :
+- **Complétude** : il parcourt l'arbre de routage de l'application complète. Chaque route (méthode et chemin), sauf les routes techniques listées dans le test, doit être dans la spécification avec un `summary`, un tag et un `operationId`. Sinon, le test échoue et liste les routes à documenter :
 
   ```
   Routes not documented in the OpenAPI specification:

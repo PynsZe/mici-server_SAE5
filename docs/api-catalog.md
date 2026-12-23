@@ -247,7 +247,7 @@ Il cherche `{fileName}` dans la liste des fichiers qu'il a publiés et ne constr
 
 ### Documentation OpenAPI
 
-Chaque route est décrite avec `describe { }` (Ktor 3.6.0, module `routing-openapi`) : le compilateur vérifie la description, sans dépendance externe ni fichier `openapi.yaml` à garder d'accord avec le code.
+Chaque route est décrite avec `describe { }` (Ktor 3.6.0, module `routing-openapi`) : le compilateur vérifie la description, sans dépendance externe ni fichier `openapi.yaml` à garder d'accord avec le code. Essai validé sur la route du manifeste (#42) : `ApiDocsTest`, ktlint et detekt l'acceptent. La façon d'écrire une description est dans [Documenter une route](api-docs.md#documenter-une-route).
 
 ## Recherche sur le téléphone
 

@@ -143,8 +143,8 @@ class ApiDocsTest {
                 message = undocumented.entries.joinToString(
                     separator = "\n",
                     prefix = "Routes not documented in the OpenAPI specification:\n",
-                    postfix = "\nDocument each route with comments right above it, in the api package of its slice: " +
-                        "a summary line, then OperationId:, Tag: and one Response: per error code. See $DOC_URL",
+                    postfix = "\nDocument each route with describe { }, in the api package of its slice: " +
+                        "summary, operationId, tag(...) and one response per error code. See $DOC_URL",
                 ) { (route, missing) -> "  $route: missing ${missing.joinToString()}" },
             )
         }
@@ -164,7 +164,7 @@ class ApiDocsTest {
                     separator = "\n",
                     prefix = "Incomplete operations in the OpenAPI specification:\n",
                     postfix = "\nBodies come from the @Serializable XxxRequest and XxxResponse classes " +
-                        "(call.receive and call.respond), error descriptions from the Response: comments. See $DOC_URL",
+                        "(call.receive and call.respond), error descriptions from the responses { } of describe. See $DOC_URL",
                 ) { (operation, faultList) -> "  $operation: ${faultList.joinToString()}" },
             )
         }
