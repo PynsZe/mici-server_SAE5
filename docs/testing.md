@@ -25,7 +25,7 @@ testApplication {
         configureSerialization()
         configureStatusPages()
         routing {
-            catalogRoutes(getCatalogManifest = GetCatalogManifest(FakeCatalogFiles()))
+            catalogManifestRoute(getCatalogManifest = GetCatalogManifest(FakeCatalogFiles()))
         }
     }
     val response = client.get("/catalog/v1/manifest")

@@ -32,7 +32,7 @@ Le reste s'écrit avec `describe { }` (module `routing-openapi` de Ktor), appel�
 
 ```kotlin
 @OptIn(ExperimentalKtorApi::class)
-fun Route.catalogRoutes(getCatalogManifest: GetCatalogManifest, downloadCatalogFile: DownloadCatalogFile) {
+fun Route.catalogManifestRoute(getCatalogManifest: GetCatalogManifest) {
     route("/catalog/v1") {
         get("/manifest") {
             call.respond(getCatalogManifest().toResponse())
@@ -47,7 +47,12 @@ fun Route.catalogRoutes(getCatalogManifest: GetCatalogManifest, downloadCatalogF
                 }
             }
         }
+    }
+}
 
+@OptIn(ExperimentalKtorApi::class)
+fun Route.catalogFileRoute(downloadCatalogFile: DownloadCatalogFile) {
+    route("/catalog/v1") {
         get("/files/{fileName}") {
             call.respondFile(downloadCatalogFile(call.parameters.getOrFail("fileName")))
         }.describe {
@@ -65,6 +70,8 @@ fun Route.catalogRoutes(getCatalogManifest: GetCatalogManifest, downloadCatalogF
 }
 ```
 
+Chaque fonction ne contient que les routes d'une même limite par IP : `plugins/Routing.kt` l'entoure de `limitedPerIp(IpLimit.REQUESTS) { }` ou de `limitedPerIp(IpLimit.DOWNLOADS) { }`. La tranche ne peut pas l'appeler elle-même, car rien n'importe `plugins` (voir [Routes](api-catalog.md#routes)).
+
 | Champ | Rôle |
 |---|---|
 | `summary` | Résumé de la route, une phrase en anglais |
@@ -72,7 +79,7 @@ fun Route.catalogRoutes(getCatalogManifest: GetCatalogManifest, downloadCatalogF
 | `tag(...)` | Nom de la tranche : regroupe ses routes dans la page Swagger |
 | `responses { }` | Un bloc par code d'erreur, `HttpStatusCode.Xxx { }`, avec sa `description` et son type de contenu |
 
-- `describe` est marqué `@ExperimentalKtorApi` : mettre `@OptIn(ExperimentalKtorApi::class)` sur la fonction de routes de la tranche, pas sur chaque appel.
+- `describe` est marqué `@ExperimentalKtorApi` : mettre `@OptIn(ExperimentalKtorApi::class)` sur chaque fonction de routes de la tranche, pas sur chaque appel.
 - Ne pas redécrire la réponse de succès ni les schémas : le plugin les déduit déjà de `call.respond(...)`, et `describe` ne fait qu'ajouter ce qui manque. Vérifié sur Ktor 3.6.0 : l'opération garde le `200` déduit et y ajoute les erreurs, sans doublon.
 - Ne pas mettre `describe` sur une route technique (`/_health`) : `ApiDocsTest` vérifie qu'elle est absente de la spécification.
 
