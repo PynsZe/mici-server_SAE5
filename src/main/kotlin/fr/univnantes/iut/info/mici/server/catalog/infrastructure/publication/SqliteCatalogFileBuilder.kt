@@ -2,6 +2,7 @@ package fr.univnantes.iut.info.mici.server.catalog.infrastructure.publication
 
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.ImportId
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFile
+import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFile.Companion.FILE_FORMAT
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileBuilder
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileDraft
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileName
