@@ -14,15 +14,15 @@ import io.ktor.server.routing.route
 import io.ktor.utils.io.ExperimentalKtorApi
 
 /**
- * Serves the routes of the catalog under /catalog/v1: GET /manifest lists the published files. A cache must check
- * the manifest with the server before each use (no-cache).
+ * Serves GET /catalog/v1/manifest, the list of the published files. A cache must check the manifest with the server
+ * before each use (no-cache). Put under the requests limit per IP address by plugins/Routing.kt.
  *
  * @param getCatalogManifest reads the published files.
  */
 // Ignore the detekt LabeledExpression rule because return@get is the idiomatic early return in a Ktor route
 @Suppress("LabeledExpression")
 @OptIn(ExperimentalKtorApi::class)
-fun Route.catalogRoutes(getCatalogManifest: GetCatalogManifest) {
+fun Route.catalogManifestRoute(getCatalogManifest: GetCatalogManifest) {
     route("/catalog/v1") {
         get("/manifest") {
             val manifest = getCatalogManifest()
