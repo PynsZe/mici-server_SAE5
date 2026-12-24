@@ -1,6 +1,7 @@
 package fr.univnantes.iut.info.mici.server.catalog.api
 
 import fr.univnantes.iut.info.mici.server.catalog.application.GetCatalogManifest
+import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFile
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -14,6 +15,12 @@ import io.ktor.server.routing.route
 import io.ktor.utils.io.ExperimentalKtorApi
 
 /**
+ * Prefix of the catalog routes, also in the download path of each file of the manifest: its version is the format of
+ * the files (docs/api-catalog.md, « Fichiers publiés »).
+ */
+internal const val CATALOG_PATH = "/catalog/v${CatalogFile.FILE_FORMAT}"
+
+/**
  * Serves GET /catalog/v1/manifest, the list of the published files. A cache must check the manifest with the server
  * before each use (no-cache). Put under the requests limit per IP address by plugins/Routing.kt.
  *
@@ -23,7 +30,7 @@ import io.ktor.utils.io.ExperimentalKtorApi
 @Suppress("LabeledExpression")
 @OptIn(ExperimentalKtorApi::class)
 fun Route.catalogManifestRoute(getCatalogManifest: GetCatalogManifest) {
-    route("/catalog/v1") {
+    route(CATALOG_PATH) {
         get("/manifest") {
             val manifest = getCatalogManifest()
                 ?: return@get call.respondText(

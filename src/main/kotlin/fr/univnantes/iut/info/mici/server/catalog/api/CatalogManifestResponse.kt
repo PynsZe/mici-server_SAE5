@@ -43,7 +43,7 @@ private fun CatalogFile.toResponse() = CatalogFileResponse(
     name = name.value,
     version = version.value,
     sourceUpdatedOn = sourceUpdatedOn?.toString(),
-    path = "/catalog/v1/files/$fileName",
+    path = "$CATALOG_PATH/files/$fileName",
     sizeBytes = sizeBytes,
     sha256 = sha256.value,
 )
