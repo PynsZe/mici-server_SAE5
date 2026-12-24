@@ -1,5 +1,6 @@
 package fr.univnantes.iut.info.mici.server.plugins
 
+import fr.univnantes.iut.info.mici.server.testing.unreachableDatabase
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
@@ -10,13 +11,19 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.delay
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class RateLimitingTest {
+
+    @TempDir
+    lateinit var catalogFilesDirectory: Path
 
     private fun withLimits(vararg settings: Pair<String, String>, block: suspend (HttpClient) -> Unit) =
         testApplication {
@@ -86,10 +93,22 @@ class RateLimitingTest {
         repeat(3) { assertEquals(expected = HttpStatusCode.OK, actual = client.get(FREE).status) }
     }
 
+    @Test
+    fun `the manifest counts in the requests limit`() = testApplication {
+        environment { config = MapApplicationConfig("rateLimit.requests.limit" to "1") }
+        application { configureServer(unreachableDatabase(), catalogFilesDirectory = catalogFilesDirectory) }
+
+        // Not 429: the database is unreachable, but the request counts
+        assertNotEquals(illegal = HttpStatusCode.TooManyRequests, actual = client.get(MANIFEST).status)
+
+        assertEquals(expected = HttpStatusCode.TooManyRequests, actual = client.get(MANIFEST).status)
+    }
+
     private companion object {
         const val LIGHT = "/light"
         const val DOWNLOAD = "/download"
         const val FREE = "/free"
+        const val MANIFEST = "/catalog/v1/manifest"
         const val DEFAULT_WINDOW_SECONDS = 60
         val AFTER_ONE_SECOND = 1100.milliseconds
     }

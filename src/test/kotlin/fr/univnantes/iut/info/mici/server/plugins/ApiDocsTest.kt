@@ -15,12 +15,17 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ApiDocsTest {
+
+    @TempDir
+    lateinit var catalogFilesDirectory: Path
 
     private fun withApplication(
         vararg settings: Pair<String, String>,
@@ -30,7 +35,7 @@ class ApiDocsTest {
             environment { config = MapApplicationConfig(*settings) }
             lateinit var application: Application
             application {
-                configureServer(unreachableDatabase())
+                configureServer(unreachableDatabase(), catalogFilesDirectory = catalogFilesDirectory)
                 application = this
             }
             startApplication()
@@ -41,11 +46,11 @@ class ApiDocsTest {
     private suspend fun ApplicationTestBuilder.specification(): JsonObject =
         Json.parseToJsonElement(client.get(SPECIFICATION_URL).bodyAsText()).jsonObject
 
-    // "GET /_health" for each route of the routing tree of the application
+    // "GET /_health" for each route of the routing tree of the application, whatever wraps it (limitedPerIp)
     private fun Application.declaredRoutes(): List<String> = routingRoot
         .descendants()
         .mapNotNull { route ->
-            val path = route.toString().substringBeforeLast("/(method:").ifEmpty { "/" }
+            val path = route.toString().replace(NOT_IN_THE_PATH, "").ifEmpty { "/" }
             (route.selector as? HttpMethodRouteSelector)?.let { "${it.method.value} $path" }
         }.toList()
 
@@ -197,6 +202,8 @@ class ApiDocsTest {
     }
 
     private companion object {
+        // Selectors that are not in the URL, such as (method:GET) or (RateLimit requests)
+        val NOT_IN_THE_PATH = Regex("""/\([^)]*\)""")
         const val SWAGGER_URL = "/swagger"
         const val SPECIFICATION_URL = "/swagger/openapi.json"
         const val SPECIFICATION_ARTIFACT = "build/openapi/openapi.json"
