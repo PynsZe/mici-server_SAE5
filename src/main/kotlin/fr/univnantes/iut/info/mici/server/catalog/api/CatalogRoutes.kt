@@ -19,14 +19,23 @@ import io.ktor.utils.io.ExperimentalKtorApi
  *
  * @param getCatalogManifest reads the published files.
  */
+// Ignore the detekt LabeledExpression rule because return@get is the idiomatic early return in a Ktor route
+@Suppress("LabeledExpression")
 @OptIn(ExperimentalKtorApi::class)
 fun Route.catalogRoutes(getCatalogManifest: GetCatalogManifest) {
     route("/catalog/v1") {
         get("/manifest") {
-            call.response.header(name = HttpHeaders.CacheControl, value = "no-cache")
             val manifest = getCatalogManifest()
-            if (manifest == null) {
-                call.respondText(text = "No catalog file is generated yet", status = HttpStatusCode.ServiceUnavailable)
+                ?: return@get call.respondText(
+                    text = "No catalog file is generated yet",
+                    status = HttpStatusCode.ServiceUnavailable,
+                )
+
+            val etag = "\"${manifest.etag}\""
+            call.response.header(name = HttpHeaders.CacheControl, value = "no-cache")
+            call.response.header(name = HttpHeaders.ETag, value = etag)
+            if (call.request.headers[HttpHeaders.IfNoneMatch] == etag) {
+                call.respond(HttpStatusCode.NotModified)
             } else {
                 call.respond(manifest.toResponse())
             }

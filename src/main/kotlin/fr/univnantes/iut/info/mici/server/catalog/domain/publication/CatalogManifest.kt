@@ -13,4 +13,7 @@ data class CatalogManifest(val files: List<CatalogFile>) {
             "A manifest lists one version per file: ${files.map { it.fileName }}"
         }
     }
+
+    /** ETag: version and source date of each file, such as `42-2026-11-20`. */
+    val etag: String get() = files.joinToString("_") { "${it.version.value}-${it.sourceUpdatedOn ?: "unknown"}" }
 }
