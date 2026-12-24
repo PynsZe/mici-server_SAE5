@@ -16,9 +16,6 @@ internal data class PublishedTable(
     val rows: JdbcTransaction.() -> List<List<Any?>>,
 )
 
-/** Version of the schema of the files, in PRAGMA user_version and in the download path (/catalog/v1/). */
-internal const val FILE_FORMAT = 1
-
 /** catalog_info, the first table of every file, which tells what the file is. */
 internal const val CATALOG_INFO_DEFINITION = "catalog_info(name TEXT NOT NULL, format INTEGER NOT NULL, " +
     "version INTEGER NOT NULL, source_updated_on TEXT, generated_at TEXT NOT NULL)"
