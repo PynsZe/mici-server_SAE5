@@ -23,6 +23,8 @@ fun Application.configureRouting(database: AppDatabase, catalogFilesDirectory: P
             }
         }
 
-        catalogRoutes(getCatalogManifest = GetCatalogManifest(catalogFiles))
+        limitedPerIp(IpLimit.REQUESTS) {
+            catalogRoutes(getCatalogManifest = GetCatalogManifest(catalogFiles))
+        }
     }
 }
