@@ -15,12 +15,13 @@ import io.ktor.server.application.Application
  */
 fun Application.module() {
     val database = connectDatabase(environment.config.databaseSettings())
-    configureServer(database = database)
+    val catalogFilesDirectory = environment.config.catalogFilesDirectory()
+    configureServer(database = database, catalogFilesDirectory = catalogFilesDirectory)
     environment.config.catalogRefreshSettings()?.let { settings ->
         scheduleCatalogRefresh(
             database = database,
             settings = settings,
-            filesDirectory = environment.config.catalogFilesDirectory(),
+            filesDirectory = catalogFilesDirectory,
         )
     }
 }

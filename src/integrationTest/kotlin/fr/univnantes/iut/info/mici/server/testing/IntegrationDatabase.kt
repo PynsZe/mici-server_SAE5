@@ -9,10 +9,12 @@ import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.SQLException
+import kotlin.io.path.createTempDirectory
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 object IntegrationDatabase {
+    private val catalogFilesDirectory by lazy { createTempDirectory("mici-catalog-files") }
     private val schema = "test_${ProcessHandle.current().pid()}"
     private val baseUrl = System.getenv("TEST_DB_URL") ?: "jdbc:postgresql://localhost:5433/mici_test"
     private val url = "$baseUrl?currentSchema=$schema"
@@ -38,6 +40,8 @@ object IntegrationDatabase {
         "postgres.password" to password,
         // The tests never download the BDPM
         "catalogRefresh.enabled" to "false",
+        // Read by module() for the manifest route: never the catalog-files folder of the developer
+        "catalogFiles.directory" to catalogFilesDirectory.toString(),
     )
 
     // Clean is allowed only here, on the throwaway database of the tests

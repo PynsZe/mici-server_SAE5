@@ -23,7 +23,7 @@ application {
     mainClass = "io.ktor.server.netty.EngineMain"
 }
 
-// OpenAPI specification inferred from the routes at compile time, completed by the comments above each route
+// OpenAPI specification inferred from the routes at compile time, completed by describe { } on each route
 ktor {
     openApi {
         enabled = true

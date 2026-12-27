@@ -213,7 +213,7 @@ Sur un `429`, le téléphone attend le nombre de secondes de `Retry-After`, puis
 
 Le manifeste est envoyé avec `Cache-Control: no-cache` : un cache peut le garder, mais doit le revalider auprès du serveur avant chaque usage.
 
-Le téléphone envoie `If-None-Match` avec l'`ETag` de sa dernière réponse, par exemple `"42-318"` (version de `catalog`, puis de `availability`). Si rien n'a changé, le serveur répond `304` sans corps. Sinon :
+Le téléphone envoie `If-None-Match` avec l'`ETag` de sa dernière réponse, par exemple `"42-2026-11-20_318-2026-11-03"` : pour chaque fichier, sa version puis la date de sa source (`unknown` si elle est inconnue), séparés de ceux du fichier suivant par `_`. La date en fait partie car elle peut changer sans nouvelle version (#41) : avec les seules versions, le serveur répondrait `304` et le téléphone garderait l'ancienne date. Si rien n'a changé, le serveur répond `304` sans corps. Sinon :
 
 ```json
 {
@@ -247,7 +247,7 @@ Il cherche `{fileName}` dans la liste des fichiers qu'il a publiés et ne constr
 
 ### Documentation OpenAPI
 
-Chaque route est décrite avec `describe { }` (Ktor 3.6.0, module `routing-openapi`) : le compilateur vérifie la description, sans dépendance externe ni fichier `openapi.yaml` à garder d'accord avec le code.
+Chaque route est décrite avec `describe { }` (Ktor 3.6.0, module `routing-openapi`) : le compilateur vérifie la description, sans dépendance externe ni fichier `openapi.yaml` à garder d'accord avec le code. Essai validé sur la route du manifeste (#42) : `ApiDocsTest`, ktlint et detekt l'acceptent. La façon d'écrire une description est dans [Documenter une route](api-docs.md#documenter-une-route).
 
 ## Recherche sur le téléphone
 

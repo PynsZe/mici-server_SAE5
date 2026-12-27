@@ -1,6 +1,7 @@
 package fr.univnantes.iut.info.mici.server
 
 import fr.univnantes.iut.info.mici.server.plugins.AppDatabase
+import fr.univnantes.iut.info.mici.server.plugins.configureRateLimiting
 import fr.univnantes.iut.info.mici.server.plugins.configureRouting
 import fr.univnantes.iut.info.mici.server.testing.BusyDispatcher
 import fr.univnantes.iut.info.mici.server.testing.FrozenDatabase
@@ -8,6 +9,8 @@ import fr.univnantes.iut.info.mici.server.testing.unreachableDatabase
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -16,6 +19,9 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTimedValue
 
 class ServerTest {
+
+    @TempDir
+    lateinit var catalogFilesDirectory: Path
 
     @Test
     fun `health endpoint returns 503 when the database is unreachable`() =
@@ -45,7 +51,10 @@ class ServerTest {
     private fun healthCheck(database: AppDatabase, check: (status: HttpStatusCode, duration: Duration) -> Unit) {
         try {
             testApplication {
-                application { configureRouting(database) }
+                application {
+                    configureRateLimiting()
+                    configureRouting(database, catalogFilesDirectory = catalogFilesDirectory)
+                }
                 startApplication()
                 client.get("/warm-up")
                 val (status, duration) = measureTimedValue { client.get("/_health").status }

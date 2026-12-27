@@ -32,4 +32,10 @@ data class CatalogFile(
 
     /** Name of the file on the disk and in its download path, such as `catalog-42.db.gz`. */
     val fileName: String get() = "${name.value}-${version.value}.db.gz"
+
+    companion object {
+
+        /** Version of the schema of the files, in PRAGMA user_version and in the download path (/catalog/v1/). */
+        internal const val FILE_FORMAT = 1
+    }
 }

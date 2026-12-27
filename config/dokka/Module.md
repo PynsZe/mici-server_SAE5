@@ -9,6 +9,11 @@ described in the [docs/architecture.md, section Architecture](https://gitlab.uni
 Entry point of the server: the Ktor module named in application.yaml, which opens the database and installs the plugins
 and the slices.
 
+# Package fr.univnantes.iut.info.mici.server.catalog.api
+
+HTTP routes of the catalog, public and without authentication: they only serve the list of the published files. No
+route receives a query parameter, a cookie or a body, so the server never learns which medication a phone looks for.
+
 # Package fr.univnantes.iut.info.mici.server.catalog.application
 
 Use cases of the catalog. One imports it from a source: it records the import, stores what the source publishes, then
