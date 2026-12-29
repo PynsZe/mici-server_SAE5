@@ -64,7 +64,7 @@ Les logs disent ce qui s'est passé :
 ```
 [main] INFO  CatalogRefresh - Catalog refresh every 1d
 [DefaultDispatcher-worker-3] INFO  CatalogRefresh - Catalog imported from the BDPM: ImportSummary(importedProductCount=15884, importedPresentationCount=20943, newlyWithdrawnCount=0)
-[DefaultDispatcher-worker-3] INFO  CatalogRefresh - Published catalog-12.db.gz: … bytes, sha256 …
+[DefaultDispatcher-worker-3] INFO  CatalogRefresh - Published catalog-12-9f2c41ab.db.gz: … bytes, sha256 …
 [DefaultDispatcher-worker-8] INFO  CatalogRefresh - BDPM unchanged since the last import: nothing imported
 [DefaultDispatcher-worker-8] INFO  CatalogRefresh - Catalog files unchanged: no new version
 ```
@@ -86,7 +86,7 @@ La date est celle du bandeau de la page de téléchargement. La commande appliqu
 
 ```
 [main] INFO  CatalogImport - Catalog imported from …, BDPM of 2026-11-27: ImportSummary(importedProductCount=15884, importedPresentationCount=20945, newlyWithdrawnCount=0)
-[main] INFO  CatalogImport - Published catalog-1.db.gz: … bytes, sha256 …
+[main] INFO  CatalogImport - Published catalog-1-9f2c41ab.db.gz: … bytes, sha256 …
 ```
 
 - Si le contenu du fichier n'a pas changé depuis la dernière version, aucune version n'est créée (`Catalog files unchanged: no new version`). Seules les 3 dernières versions sont gardées.
