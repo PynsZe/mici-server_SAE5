@@ -9,9 +9,9 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFile
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.http.content.LocalPathContent
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondPath
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -84,7 +84,7 @@ fun Route.catalogFileRoute(downloadCatalogFile: DownloadCatalogFile) {
                 )
 
             call.response.header(name = HttpHeaders.CacheControl, value = FILE_CACHE_CONTROL)
-            call.respond(LocalPathContent(filePath, ContentType.Application.GZip))
+            call.respondPath(filePath)
         }.describe {
             summary = "Downloads a published catalog file."
             operationId = "downloadCatalogFile"
