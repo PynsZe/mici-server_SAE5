@@ -1,3 +1,6 @@
+// Ignore the detekt LabeledExpression rule because return@get is the idiomatic early return in a Ktor route
+@file:Suppress("LabeledExpression")
+
 package fr.univnantes.iut.info.mici.server.catalog.api
 
 import fr.univnantes.iut.info.mici.server.catalog.application.DownloadCatalogFile
@@ -32,8 +35,6 @@ private const val FILE_CACHE_CONTROL = "public, max-age=31536000, immutable"
  *
  * @param getCatalogManifest reads the published files.
  */
-// Ignore the detekt LabeledExpression rule because return@get is the idiomatic early return in a Ktor route
-@Suppress("LabeledExpression")
 @OptIn(ExperimentalKtorApi::class)
 fun Route.catalogManifestRoute(getCatalogManifest: GetCatalogManifest) {
     route(CATALOG_PATH) {
@@ -72,8 +73,6 @@ fun Route.catalogManifestRoute(getCatalogManifest: GetCatalogManifest) {
  *
  * @param downloadCatalogFile finds the published file that has the name received.
  */
-// Ignore the detekt LabeledExpression rule because return@get is the idiomatic early return in a Ktor route
-@Suppress("LabeledExpression")
 @OptIn(ExperimentalKtorApi::class)
 fun Route.catalogFileRoute(downloadCatalogFile: DownloadCatalogFile) {
     route(CATALOG_PATH) {
