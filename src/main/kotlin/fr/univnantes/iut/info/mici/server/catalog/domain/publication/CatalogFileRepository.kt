@@ -14,8 +14,9 @@ interface CatalogFileRepository {
     suspend fun published(name: CatalogFileName): List<CatalogFile>
 
     /**
-     * Makes a built file downloadable: moves it to its final place, then records it, replacing the record of the same
-     * version if there is one. Nothing is published if it throws.
+     * Makes a built file downloadable: moves it to its final place and records it, replacing the record of the same
+     * version if there is one. The former file of that version is deleted last, unless it has the same name. If the new
+     * file cannot be put in place, the former file and its record stay as they were.
      *
      * @param draft file built by a [CatalogFileBuilder].
      * @return the published version.

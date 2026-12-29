@@ -11,6 +11,7 @@ import fr.univnantes.iut.info.mici.server.shared.infrastructure.query
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -51,7 +52,12 @@ class ExposedCatalogFileRepository(
         val file = draft.file
         // The row is visible once committed, after the whole file is in place: the list never names a partial file.
         // If the move fails, the row is rolled back. The same version is replaced when its file is published again.
-        database.query {
+        val former = database.query {
+            val replaced = CatalogFileTable
+                .selectAll()
+                .where { sameVersionAs(file) }
+                .singleOrNull()
+                ?.toCatalogFile()
             CatalogFileTable.upsert { row ->
                 row[name] = file.name.value
                 row[version] = file.version.value
@@ -67,25 +73,24 @@ class ExposedCatalogFileRepository(
                 StandardCopyOption.ATOMIC_MOVE,
                 StandardCopyOption.REPLACE_EXISTING,
             )
+            replaced
         }
+        // Once the new file is listed. The same content has the same name: that file is the one just published.
+        if (former != null && former.fileName != file.fileName) deleteFileOf(former)
         return file
     }
 
     override suspend fun remove(file: CatalogFile) {
         // Leaves the list first: a version being deleted is never offered to a phone
         database.query {
-            CatalogFileTable.deleteWhere {
-                CatalogFileTable.name.eq(file.name.value) and CatalogFileTable.version.eq(file.version.value)
-            }
+            CatalogFileTable.deleteWhere { sameVersionAs(file) }
         }
-        withContext(ioDispatcher) { Files.deleteIfExists(pathOf(file)) }
+        deleteFileOf(file)
     }
 
     override suspend fun updateSourceDate(file: CatalogFile, sourceUpdatedOn: LocalDate?) {
         database.query {
-            CatalogFileTable.update({
-                CatalogFileTable.name.eq(file.name.value) and CatalogFileTable.version.eq(file.version.value)
-            }) { row ->
+            CatalogFileTable.update({ sameVersionAs(file) }) { row ->
                 row[CatalogFileTable.sourceUpdatedOn] = sourceUpdatedOn
             }
         }
@@ -95,6 +100,13 @@ class ExposedCatalogFileRepository(
         withContext(ioDispatcher) { Files.isRegularFile(pathOf(file)) }
 
     override fun pathOf(file: CatalogFile): Path = directory.resolve(file.fileName)
+
+    private suspend fun deleteFileOf(file: CatalogFile) {
+        withContext(ioDispatcher) { Files.deleteIfExists(pathOf(file)) }
+    }
+
+    private fun sameVersionAs(file: CatalogFile): Op<Boolean> =
+        CatalogFileTable.name.eq(file.name.value) and CatalogFileTable.version.eq(file.version.value)
 
     private fun ResultRow.toCatalogFile() = CatalogFile(
         name = CatalogFileName.entries.single { it.value == this[CatalogFileTable.name] },
