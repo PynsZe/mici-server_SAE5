@@ -223,7 +223,7 @@ Le téléphone envoie `If-None-Match` avec l'`ETag` de sa dernière réponse, pa
       "name": "catalog",
       "version": 42,
       "sourceUpdatedOn": "2026-11-20",
-      "path": "/catalog/v1/files/catalog-42.db.gz",
+      "path": "/catalog/v1/files/catalog-42-9f2c41ab.db.gz",
       "sizeBytes": 1260000,
       "sha256": "…"
     },
@@ -231,7 +231,7 @@ Le téléphone envoie `If-None-Match` avec l'`ETag` de sa dernière réponse, pa
       "name": "availability",
       "version": 318,
       "sourceUpdatedOn": "2026-11-03",
-      "path": "/catalog/v1/files/availability-318.db.gz",
+      "path": "/catalog/v1/files/availability-318-07d5e6b8.db.gz",
       "sizeBytes": 15000,
       "sha256": "…"
     }
@@ -242,6 +242,8 @@ Le téléphone envoie `If-None-Match` avec l'`ETag` de sa dernière réponse, pa
 ### Fichiers
 
 Le serveur répond avec `Content-Type: application/gzip` et `Cache-Control: public, max-age=31536000, immutable`, et garde les 3 dernières versions de chaque fichier.
+
+Le nom d'un fichier contient sa version et les 8 premiers caractères de son `sha256` : `catalog-42-9f2c41ab.db.gz`. Un autre contenu, même republié sous la même version, a donc une autre adresse, et un cache peut garder chaque fichier un an.
 
 Il cherche `{fileName}` dans la liste des fichiers qu'il a publiés et ne construit jamais de chemin à partir de ce paramètre : un nom comme `../.env` reçoit `404` sans lecture du disque.
 
@@ -286,7 +288,7 @@ L'index trigramme se compresse mal : le publier multiplierait le téléchargemen
 
 La construction prend 0,2 s sur un PC. Sur un téléphone Android 7, elle prendrait 2 à 5 s : c'est une estimation au jugé, pour un PC 5 à 10 fois plus rapide. Elle se fait en arrière-plan, jamais sur le thread de l'interface, une fois par version.
 
-Méthode de mesure : le fichier `catalog-<version>.db.gz` produit par `importCatalog` est décompressé, puis les index et `product_fts` ci-dessus y sont construits avec `sqlite3` (temps donné par `.timer on`). La ligne « Publiés dans `catalog` » ajoute un `VACUUM` et une compression gzip de niveau 6, celle du serveur.
+Méthode de mesure : le fichier `catalog-<version>-<sha256>.db.gz` produit par `importCatalog` est décompressé, puis les index et `product_fts` ci-dessus y sont construits avec `sqlite3` (temps donné par `.timer on`). La ligne « Publiés dans `catalog` » ajoute un `VACUUM` et une compression gzip de niveau 6, celle du serveur.
 
 Le tokenizer `trigram` avec `remove_diacritics` demande SQLite 3.45 ou plus. Le SQLite d'Android 7 (`minSdk = 24`) est en 3.9. Le catalogue est donc ouvert avec SQLCipher, que l'application embarque déjà, et une passphrase vide : il n'est pas chiffré, puisque ses données sont publiques. Il reste dans un fichier séparé de `mici.db`.
 
@@ -297,7 +299,7 @@ SQLCipher 4.20.0 (`net.zetetic:sqlcipher-android`) embarque SQLite 3.54.1, avec 
 Le catalogue n'est pas livré dans l'APK : l'application le télécharge au premier lancement. Sans réseau, elle ne bloque pas. Seules la recherche et la fiche d'un médicament affichent « Catalogue pas encore téléchargé », avec un bouton « Réessayer ».
 
 1. Au plus une fois par 24 heures, avec du réseau, l'application demande le manifeste.
-2. Elle télécharge chaque fichier dont la version est plus récente que la sienne.
+2. Elle télécharge chaque fichier dont le `sha256` dans le manifeste n'est pas celui du fichier qu'elle a déjà, même si la version est la même. Elle suit le `path` du manifeste et ne construit jamais le nom du fichier.
 3. Elle vérifie la taille et le `sha256`, décompresse dans un fichier temporaire, vérifie `PRAGMA user_version` et `PRAGMA quick_check`, puis construit les index et `product_fts` dans ce fichier. Elle ferme ensuite la connexion SQLCipher au catalogue, remplace l'ancien fichier par un renommage, puis rouvre la connexion. Pendant ce temps, une recherche attend la réouverture. Au moindre échec, y compris par manque de place, elle supprime le fichier temporaire et garde l'ancien catalogue.
 4. Elle affiche la date de la source, par exemple « Catalogue mis à jour le 20/11/2026 ».
 
@@ -307,9 +309,10 @@ Pendant la mise à jour, le téléphone garde à la fois l'ancien catalogue, le 
 
 - Après chaque import réussi, le serveur génère les fichiers SQLite depuis PostgreSQL avec `org.xerial:sqlite-jdbc`, sans index de recherche, puis calcule leur `sha256` (`GenerateCatalogFiles`). Les lignes sont lues en une transaction `REPEATABLE READ` depuis le dernier import réussi : un import qui se termine pendant la génération n'y apparaît pas.
 - La génération est lancée par `./gradlew importCatalog`, juste après l'import, et par chaque mise à jour automatique (#59), même quand la BDPM n'a pas changé : une génération qui a échoué après un import est ainsi refaite à la mise à jour suivante, et un contenu identique ne crée pas de version.
-- Il calcule aussi une empreinte du contenu, sur les lignes triées par clé, sans `generated_at`. Si elle est la même que celle de la dernière version, le fichier généré est effacé et aucune version n'est créée. Exception : si le fichier de la dernière version a disparu du disque, il est republié. Sans nouvel import, il garde la même version et sa ligne est remplacée. Sinon, il prend la version du nouvel import et l'ancienne ligne est retirée.
+- Il calcule aussi une empreinte du contenu, sur les lignes triées par clé, sans `generated_at`. Si elle est la même que celle de la dernière version, le fichier généré est effacé et aucune version n'est créée. Exception : si le fichier de la dernière version a disparu du disque, il est republié. Sans nouvel import, il garde la même version et sa ligne est remplacée ; si son contenu a changé, l'ancien fichier de cette version est effacé une fois le nouveau en place. Sinon, il prend la version du nouvel import et l'ancienne ligne est retirée.
 - Si seule la date de la source a changé, `source_updated_on` est mis à jour sur la dernière version, sans nouveau fichier. Le manifeste donne donc la bonne date sans faire retélécharger le fichier : c'est elle que le téléphone affiche, pas celle de `catalog_info`.
-- Un fichier est construit dans le dossier `CATALOG_FILES_DIR` sous un nom temporaire (`.catalog-….db.gz.part`), puis renommé en `catalog-<version>.db.gz` et ajouté à la table `catalog_file`. Un fichier à moitié écrit n'est donc jamais proposé. Les versions au-delà des 3 dernières sont retirées de la table, puis effacées du disque.
+- Un fichier est construit dans le dossier `CATALOG_FILES_DIR` sous un nom temporaire (`.catalog-….db.gz.part`), puis renommé en `catalog-<version>-<sha256>.db.gz`, avec les 8 premiers caractères de son `sha256`, et ajouté à la table `catalog_file`. Un fichier à moitié écrit n'est donc jamais proposé. Les versions au-delà des 3 dernières sont retirées de la table, puis effacées du disque.
+- Avant #66, le nom ne contenait pas le `sha256` (`catalog-42.db.gz`). La génération suivante republie la dernière version sous son nouveau nom, mais ne supprime pas ces anciens fichiers : les effacer une fois à la main dans `CATALOG_FILES_DIR`.
 - Si la génération échoue, l'import reste réussi et les versions déjà publiées ne changent pas.
 - `availability` n'est pas encore généré : sa table n'existe pas encore (voir [data-model.md](data-model.md#évolutions-prévues)).
 - Le serveur ne journalise pas les deux routes.

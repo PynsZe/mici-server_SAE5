@@ -26,7 +26,8 @@ import io.ktor.utils.io.ExperimentalKtorApi
  */
 internal const val CATALOG_PATH = "/catalog/v${CatalogFile.FILE_FORMAT}"
 
-// The name of a file holds its version, so its content never changes: a cache keeps it for a year
+// The name of a file holds its version and the start of its sha256, so its content never changes: a cache keeps it for
+// a year
 private const val FILE_CACHE_CONTROL = "public, max-age=31536000, immutable"
 
 /**

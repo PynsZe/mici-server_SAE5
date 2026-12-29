@@ -20,10 +20,6 @@ data class CatalogManifest(val files: List<CatalogFile>) {
      */
     val etag: String
         get() = files.joinToString("_") { file ->
-            "${file.version.value}-${file.sourceUpdatedOn ?: "unknown"}-${file.sha256.value.take(ETAG_SHA256_LENGTH)}"
+            "${file.version.value}-${file.sourceUpdatedOn ?: "unknown"}-${file.sha256.prefix}"
         }
-
-    private companion object {
-        const val ETAG_SHA256_LENGTH = 8
-    }
 }

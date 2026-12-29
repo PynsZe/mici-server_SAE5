@@ -12,7 +12,11 @@ value class Sha256(val value: String) {
         require(value.matches(FORMAT)) { "A SHA-256 digest is 64 lowercase hexadecimal characters: '$value'" }
     }
 
+    /** Start of the digest, enough to tell apart two contents of the same version in a file name or an ETag. */
+    val prefix: String get() = value.take(PREFIX_LENGTH)
+
     private companion object {
+        const val PREFIX_LENGTH = 8
         val FORMAT = Regex("[0-9a-f]{64}")
     }
 }

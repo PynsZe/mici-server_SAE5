@@ -142,7 +142,7 @@ Le schéma complet est écrit dans les migrations de `src/main/resources/db/migr
 - `status` : `running`, `succeeded` ou `failed`. Seuls les imports réussis comptent pour la date affichée.
 - `source_fingerprint` (migration `V007`) : empreinte SHA-256 des fichiers de la source, en hexadécimal minuscule. L'import automatique (#59) télécharge les fichiers, calcule leur empreinte et ne lance l'import que si elle diffère de celle du dernier import réussi. Ainsi, une source inchangée ne crée ni import ni nouvelle version des fichiers du téléphone. On compare le contenu plutôt que les dates, parce que les dates ne suffisent pas : le 17/12/2026, le bandeau de la BDPM indiquait le 30/11 alors que `CIS_CIP_bdpm.txt` (les prix) datait du 17/12, et les réponses de téléchargement n'ont ni `Last-Modified` ni `ETag`. La colonne vaut `NULL` pour les imports antérieurs à `V007`.
 
-**`catalog_file`** : une ligne par version publiée d'un fichier que le téléphone télécharge (voir [Fichiers publiés](api-catalog.md#fichiers-publiés)). Le fichier lui-même est dans le dossier `CATALOG_FILES_DIR`, sous le nom `<name>-<version>.db.gz`, jamais dans la base.
+**`catalog_file`** : une ligne par version publiée d'un fichier que le téléphone télécharge (voir [Fichiers publiés](api-catalog.md#fichiers-publiés)). Le fichier lui-même est dans le dossier `CATALOG_FILES_DIR`, sous le nom `<name>-<version>-<sha256>.db.gz` (les 8 premiers caractères du `sha256`), jamais dans la base.
 
 - Clé : (`name`, `version`). `version` est l'import qui a produit le fichier.
 - `size_bytes` et `sha256` : ceux du fichier compressé, que le téléphone vérifie après le téléchargement.
