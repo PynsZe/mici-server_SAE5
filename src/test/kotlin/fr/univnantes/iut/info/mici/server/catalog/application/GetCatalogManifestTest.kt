@@ -7,6 +7,7 @@ import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFile
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogManifest
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.catalogFile
 import kotlinx.coroutines.runBlocking
+import java.nio.file.Path
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,6 +58,8 @@ class GetCatalogManifestTest {
             versions.filter { it.name == name }.sortedByDescending { it.version.value }
 
         override suspend fun isAvailable(file: CatalogFile) = file !in missing
+
+        override fun pathOf(file: CatalogFile): Path = Path.of(file.fileName)
 
         override suspend fun publish(draft: CatalogFileDraft): CatalogFile = error("Not used by the manifest")
 

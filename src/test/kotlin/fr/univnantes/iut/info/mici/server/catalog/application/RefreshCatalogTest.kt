@@ -166,6 +166,8 @@ class RefreshCatalogTest {
 
         override suspend fun isAvailable(file: CatalogFile) = true
 
+        override fun pathOf(file: CatalogFile): Path = Path.of(file.fileName)
+
         override suspend fun updateSourceDate(file: CatalogFile, sourceUpdatedOn: LocalDate?) {
             versions[versions.indexOf(file)] = file.copy(sourceUpdatedOn = sourceUpdatedOn)
         }
