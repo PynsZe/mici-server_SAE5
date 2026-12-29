@@ -1,5 +1,6 @@
 package fr.univnantes.iut.info.mici.server.catalog.domain.publication
 
+import java.nio.file.Path
 import java.time.LocalDate
 
 /** Published versions of the catalog files: the files the phone can download, and the list the manifest reads. */
@@ -43,4 +44,12 @@ interface CatalogFileRepository {
      * @param sourceUpdatedOn new date of the source; null when it is unknown.
      */
     suspend fun updateSourceDate(file: CatalogFile, sourceUpdatedOn: LocalDate?)
+
+    /**
+     * Gives where the file of a published version is on the disk, without checking if it exists.
+     *
+     * @param file published version.
+     * @return the place of its gzipped file.
+     */
+    fun pathOf(file: CatalogFile): Path
 }
