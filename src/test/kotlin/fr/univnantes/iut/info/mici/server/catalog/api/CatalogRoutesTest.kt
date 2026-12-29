@@ -148,16 +148,18 @@ class CatalogRoutesTest {
             rootLogger.detachAppender(logs)
         }
 
-        assertTrue(logs.list.isEmpty(), "Log lines: ${logs.list.map { it.loggerName to it.formattedMessage }}")
+        // Ktor writes this line in the background when the test server starts, sometimes after the first request
+        val requestLogs = logs.list.filterNot { it.formattedMessage.startsWith("Responding at ") }
+        assertTrue(requestLogs.isEmpty(), "Log lines: ${requestLogs.map { it.loggerName to it.formattedMessage }}")
     }
 
     @Test
     fun `sends a published file with its headers`() {
         val content = byteArrayOf(0x1f, 0x8b.toByte(), 1, 2, 3)
-        Files.write(directory.resolve("catalog-42.db.gz"), content)
+        Files.write(directory.resolve("catalog-42-aaaaaaaa.db.gz"), content)
 
         withFileRoute(FakeCatalogFiles(catalogFile(version = 42), directory = directory)) { client ->
-            val response = client.get("$FILES/catalog-42.db.gz")
+            val response = client.get("$FILES/catalog-42-aaaaaaaa.db.gz")
 
             assertEquals(expected = HttpStatusCode.OK, actual = response.status)
             assertContentEquals(expected = content, actual = response.bodyAsBytes())
@@ -171,19 +173,27 @@ class CatalogRoutesTest {
 
     @Test
     fun `answers 404 for any name that is not a published file`() {
-        Files.write(directory.resolve("catalog-42.db.gz"), byteArrayOf(1))
+        Files.write(directory.resolve("catalog-42-aaaaaaaa.db.gz"), byteArrayOf(1))
         Files.write(directory.resolve(".env"), byteArrayOf(1))
 
         withFileRoute(FakeCatalogFiles(catalogFile(version = 42), directory = directory)) { client ->
-            // A version no longer kept, an unknown name, then attempts to leave the folder of the files
-            listOf("catalog-39.db.gz", "unknown.db.gz", "../.env", "catalog-42.db.gz/..", "%2e%2e%2f.env")
-                .forEach { name ->
-                    assertEquals(
-                        expected = HttpStatusCode.NotFound,
-                        actual = client.get("$FILES/$name").status,
-                        message = "for $name",
-                    )
-                }
+            // A version no longer kept, without its sha256 or with another one, an unknown name, then attempts to leave
+            // the folder of the files
+            listOf(
+                "catalog-39-aaaaaaaa.db.gz",
+                "catalog-42.db.gz",
+                "catalog-42-bbbbbbbb.db.gz",
+                "unknown.db.gz",
+                "../.env",
+                "catalog-42-aaaaaaaa.db.gz/..",
+                "%2e%2e%2f.env",
+            ).forEach { name ->
+                assertEquals(
+                    expected = HttpStatusCode.NotFound,
+                    actual = client.get("$FILES/$name").status,
+                    message = "for $name",
+                )
+            }
         }
     }
 
@@ -218,7 +228,7 @@ class CatalogRoutesTest {
                   "name": "catalog",
                   "version": 42,
                   "sourceUpdatedOn": "2026-11-20",
-                  "path": "/catalog/v1/files/catalog-42.db.gz",
+                  "path": "/catalog/v1/files/catalog-42-aaaaaaaa.db.gz",
                   "sizeBytes": 1260000,
                   "sha256": "${"a".repeat(64)}"
                 }

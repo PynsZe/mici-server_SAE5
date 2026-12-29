@@ -5,7 +5,9 @@ import fr.univnantes.iut.info.mici.server.catalog.application.ImportCatalog
 import fr.univnantes.iut.info.mici.server.catalog.application.RefreshCatalog
 import fr.univnantes.iut.info.mici.server.catalog.domain.ingestion.CatalogRefresh
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFile
+import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileDraft
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileName
+import fr.univnantes.iut.info.mici.server.catalog.domain.publication.Sha256
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSource
 import fr.univnantes.iut.info.mici.server.catalog.domain.source.CatalogueSourceFetcher
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.CatalogFileTable
@@ -26,6 +28,7 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.sql.Connection
@@ -41,6 +44,8 @@ import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 
 // From a small import to the files the phone downloads (docs/api-catalog.md, « Fichiers publiés »)
 class CatalogFileGenerationIntegrationTest {
@@ -51,6 +56,8 @@ class CatalogFileGenerationIntegrationTest {
     private val importRepository = ExposedCatalogImportRepository(IntegrationDatabase.database)
 
     private val importCatalog = ImportCatalog(importRepository)
+
+    private val filesRepository = ExposedCatalogFileRepository(IntegrationDatabase.database, directory)
 
     @BeforeEach
     fun emptyCatalog() {
@@ -68,8 +75,8 @@ class CatalogFileGenerationIntegrationTest {
 
         val file = generate().single()
 
-        val path = directory.resolve(FIRST_FILE)
-        assertEquals(expected = listOf(FIRST_FILE), actual = directory.listDirectoryEntries().map { it.name })
+        val path = directory.resolve(file.fileName)
+        assertEquals(expected = listOf(file.fileName), actual = filesOnDisk())
         assertEquals(expected = Files.size(path), actual = file.sizeBytes)
         assertEquals(expected = sha256Of(path), actual = file.sha256.value)
         assertEquals(expected = listOf(file), actual = publishedRows())
@@ -89,9 +96,9 @@ class CatalogFileGenerationIntegrationTest {
     fun `the sample import publishes the ATC class and the dispensing of adalimumab`() {
         import(BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = null))
 
-        generate()
+        val file = generate().single()
 
-        withSqlite(directory.resolve(FIRST_FILE)) {
+        withSqlite(directory.resolve(file.fileName)) {
             assertEquals(
                 expected = listOf(listOf<Any?>("L04AB04", "Anti-TNF alpha", 1, 0, 1)),
                 actual = rows(
@@ -111,9 +118,9 @@ class CatalogFileGenerationIntegrationTest {
     fun `a product without dispensing condition has neither hospital_only nor prescription_only`() {
         import(InMemoryCatalogueSource(products = listOf(product(cisCode = CIS))))
 
-        generate()
+        val file = generate().single()
 
-        withSqlite(directory.resolve(FIRST_FILE)) {
+        withSqlite(directory.resolve(file.fileName)) {
             assertEquals(
                 expected = listOf(listOf(null, null)),
                 actual = rows("SELECT hospital_only, prescription_only FROM medicinal_product"),
@@ -138,9 +145,9 @@ class CatalogFileGenerationIntegrationTest {
             ),
         )
 
-        generate()
+        val file = generate().single()
 
-        withSqlite(directory.resolve(SECOND_FILE)) {
+        withSqlite(directory.resolve(file.fileName)) {
             assertEquals(
                 expected = listOf(listOf<Any?>(20, 1)),
                 actual = rows("SELECT count(*), count(withdrawn_at) FROM medicinal_product"),
@@ -158,9 +165,9 @@ class CatalogFileGenerationIntegrationTest {
             listOf(composition(cisCode = CIS), composition(cisCode = CIS).copy(dosage = "1 g", linkNumber = 2))
         import(InMemoryCatalogueSource(products = listOf(product(cisCode = CIS)), compositions = twoDosages))
 
-        generate()
+        val file = generate().single()
 
-        withSqlite(directory.resolve(FIRST_FILE)) {
+        withSqlite(directory.resolve(file.fileName)) {
             assertEquals(
                 expected = listOf(listOf<Any?>(CIS, "01", "SA")),
                 actual = rows("SELECT * FROM product_substance"),
@@ -180,35 +187,76 @@ class CatalogFileGenerationIntegrationTest {
         assertEquals(expected = 1, actual = first.size)
         assertEquals(expected = emptyList(), actual = second)
         assertEquals(expected = first, actual = publishedRows())
-        assertEquals(expected = listOf(FIRST_FILE), actual = directory.listDirectoryEntries().map { it.name })
+        assertEquals(expected = first.map { it.fileName }, actual = filesOnDisk())
     }
 
     @Test
     fun `a file deleted from the disk is published again under the same version`() {
         import(BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = null))
         val first = generate()
-        Files.delete(directory.resolve(FIRST_FILE))
+        Files.delete(directory.resolve(first.single().fileName))
 
         val again = generate()
 
         assertEquals(expected = first, actual = again)
         assertEquals(expected = first, actual = publishedRows())
-        assertEquals(expected = listOf(FIRST_FILE), actual = directory.listDirectoryEntries().map { it.name })
+        assertEquals(expected = first.map { it.fileName }, actual = filesOnDisk())
+    }
+
+    @Test
+    fun `a version published again with another content replaces its former file`() {
+        import(BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = null))
+        val first = generate().single()
+
+        val again = publishAgain(generatedAt = GENERATED_AT.plusSeconds(1))
+
+        assertEquals(expected = first.version, actual = again.version)
+        assertNotEquals(illegal = first.fileName, actual = again.fileName)
+        assertEquals(expected = listOf(again), actual = publishedRows())
+        assertEquals(expected = listOf(again.fileName), actual = filesOnDisk())
+        assertEquals(expected = again.sha256.value, actual = sha256Of(directory.resolve(again.fileName)))
+    }
+
+    @Test
+    fun `a version published again with the same content keeps its file`() {
+        import(BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = null))
+        val first = generate().single()
+
+        val again = publishAgain(generatedAt = GENERATED_AT)
+
+        assertEquals(expected = first, actual = again)
+        assertEquals(expected = listOf(first), actual = publishedRows())
+        assertEquals(expected = listOf(first.fileName), actual = filesOnDisk())
+        assertEquals(expected = first.sha256.value, actual = sha256Of(directory.resolve(first.fileName)))
+    }
+
+    @Test
+    fun `a new file that cannot be put in place leaves the former file and its row`() {
+        import(BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = null))
+        val first = generate().single()
+        val lost = CatalogFileDraft(
+            file = first.copy(sha256 = Sha256("c".repeat(64))),
+            path = directory.resolve("lost.db.gz.part"),
+        )
+
+        assertFailsWith<NoSuchFileException> { runBlocking { filesRepository.publish(lost) } }
+
+        assertEquals(expected = listOf(first), actual = publishedRows())
+        assertEquals(expected = listOf(first.fileName), actual = filesOnDisk())
     }
 
     @Test
     fun `a file deleted from the disk is replaced by the next unchanged import`() {
         val source = BdpmCatalogueSource(directory = SAMPLE_FILES, updatedOn = null)
         import(source)
-        generate()
-        Files.delete(directory.resolve(FIRST_FILE))
+        Files.delete(directory.resolve(generate().single().fileName))
         import(source)
 
         val again = generate()
 
         assertEquals(expected = listOf(2L), actual = again.map { it.version.value })
         assertEquals(expected = again, actual = publishedRows())
-        assertEquals(expected = listOf(SECOND_FILE), actual = directory.listDirectoryEntries().map { it.name })
+        assertEquals(expected = again.map { it.fileName }, actual = filesOnDisk())
     }
 
     @Test
@@ -223,7 +271,7 @@ class CatalogFileGenerationIntegrationTest {
 
         assertEquals(expected = emptyList(), actual = second)
         assertEquals(expected = listOf(first.copy(sourceUpdatedOn = newDate)), actual = publishedRows())
-        assertEquals(expected = listOf(FIRST_FILE), actual = directory.listDirectoryEntries().map { it.name })
+        assertEquals(expected = listOf(first.fileName), actual = filesOnDisk())
     }
 
     @Test
@@ -249,11 +297,9 @@ class CatalogFileGenerationIntegrationTest {
             generate()
         }
 
-        assertEquals(expected = listOf(4L, 3L, 2L), actual = publishedRows().map { it.version.value })
-        assertEquals(
-            expected = listOf(SECOND_FILE, "catalog-3.db.gz", "catalog-4.db.gz"),
-            actual = directory.listDirectoryEntries().map { it.name }.sorted(),
-        )
+        val kept = publishedRows()
+        assertEquals(expected = listOf(4L, 3L, 2L), actual = kept.map { it.version.value })
+        assertEquals(expected = kept.map { it.fileName }.sorted(), actual = filesOnDisk())
     }
 
     @Test
@@ -268,13 +314,18 @@ class CatalogFileGenerationIntegrationTest {
 
     private fun generate(): List<CatalogFile> = runBlocking { generateCatalogFiles()() }
 
-    private fun generateCatalogFiles(): GenerateCatalogFiles {
-        val database = IntegrationDatabase.database
-        return GenerateCatalogFiles(
-            builder = SqliteCatalogFileBuilder(database, directory, Clock.fixed(GENERATED_AT, ZoneOffset.UTC)),
-            filesRepository = ExposedCatalogFileRepository(database, directory),
-        )
+    private fun generateCatalogFiles() =
+        GenerateCatalogFiles(builder = builder(GENERATED_AT), filesRepository = filesRepository)
+
+    private fun builder(generatedAt: Instant) =
+        SqliteCatalogFileBuilder(IntegrationDatabase.database, directory, Clock.fixed(generatedAt, ZoneOffset.UTC))
+
+    // The file holds the date of its generation: a new date gives another content under the same version
+    private fun publishAgain(generatedAt: Instant): CatalogFile = runBlocking {
+        filesRepository.publish(checkNotNull(builder(generatedAt).build(CatalogFileName.CATALOG)))
     }
+
+    private fun filesOnDisk(): List<String> = directory.listDirectoryEntries().map { it.name }.sorted()
 
     // The sample files, fetched with the given date: what the automatic refresh does, without the network
     private fun refresh(updatedOn: LocalDate): CatalogRefresh {
@@ -288,10 +339,7 @@ class CatalogFileGenerationIntegrationTest {
     }
 
     private fun publishedRows(): List<CatalogFile> = runBlocking {
-        ExposedCatalogFileRepository(
-            IntegrationDatabase.database,
-            directory,
-        ).published(CatalogFileName.CATALOG)
+        filesRepository.published(CatalogFileName.CATALOG)
     }.also { files ->
         assertEquals(
             expected = files.size.toLong(),
@@ -339,8 +387,6 @@ class CatalogFileGenerationIntegrationTest {
         const val HUMIRA = "60234100"
         const val SAMPLE_WITHOUT_ATC = "62000002"
         const val CIS = "60000001"
-        const val FIRST_FILE = "catalog-1.db.gz"
-        const val SECOND_FILE = "catalog-2.db.gz"
         val SOURCE_DATE: LocalDate = LocalDate.of(2026, 11, 27)
         val GENERATED_AT: Instant = Instant.parse("2026-12-18T03:00:00Z")
 

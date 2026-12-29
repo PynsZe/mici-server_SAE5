@@ -30,8 +30,11 @@ data class CatalogFile(
         require(sizeBytes > 0) { "A catalog file is never empty: $sizeBytes bytes" }
     }
 
-    /** Name of the file on the disk and in its download path, such as `catalog-42.db.gz`. */
-    val fileName: String get() = "${name.value}-${version.value}.db.gz"
+    /**
+     * Name of the file on the disk and in its download path, such as `catalog-42-9f2c41ab.db.gz`: two contents
+     * published under the same version have two names.
+     */
+    val fileName: String get() = "${name.value}-${version.value}-${sha256.prefix}.db.gz"
 
     companion object {
 

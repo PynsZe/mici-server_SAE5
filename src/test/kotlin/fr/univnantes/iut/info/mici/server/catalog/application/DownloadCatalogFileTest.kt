@@ -22,14 +22,17 @@ class DownloadCatalogFileTest {
     fun `gives the place of a kept version`() {
         files.versions += listOf(catalogFile(version = 41), catalogFile(version = 42))
 
-        assertEquals(expected = Path.of("published", "catalog-41.db.gz"), actual = download("catalog-41.db.gz"))
+        assertEquals(
+            expected = Path.of("published", "catalog-41-aaaaaaaa.db.gz"),
+            actual = download("catalog-41-aaaaaaaa.db.gz"),
+        )
     }
 
     @Test
     fun `finds nothing for a version no longer kept`() {
         files.versions += catalogFile(version = 42)
 
-        assertNull(download("catalog-39.db.gz"))
+        assertNull(download("catalog-39-aaaaaaaa.db.gz"))
     }
 
     @Test
@@ -37,14 +40,22 @@ class DownloadCatalogFileTest {
         files.versions += catalogFile(version = 42)
         files.missing += catalogFile(version = 42)
 
-        assertNull(download("catalog-42.db.gz"))
+        assertNull(download("catalog-42-aaaaaaaa.db.gz"))
     }
 
     @Test
     fun `finds nothing for a name that is not a published file`() {
         files.versions += catalogFile(version = 42)
 
-        listOf("unknown.db.gz", "../.env", "catalog-42.db.gz/..", "./catalog-42.db.gz", "").forEach { name ->
+        listOf("unknown.db.gz", "../.env", "catalog-42-aaaaaaaa.db.gz/..", "./catalog-42-aaaaaaaa.db.gz", "")
+            .forEach { name -> assertNull(download(name), "for \"$name\"") }
+    }
+
+    @Test
+    fun `finds nothing for a published version without its sha256 or with another one`() {
+        files.versions += catalogFile(version = 42)
+
+        listOf("catalog-42.db.gz", "catalog-42-bbbbbbbb.db.gz").forEach { name ->
             assertNull(download(name), "for \"$name\"")
         }
     }
