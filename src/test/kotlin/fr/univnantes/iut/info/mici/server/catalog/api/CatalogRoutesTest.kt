@@ -77,7 +77,7 @@ class CatalogRoutesTest {
                 actual = Json.parseToJsonElement(response.bodyAsText()),
             )
             assertEquals(expected = "no-cache", actual = response.headers[HttpHeaders.CacheControl])
-            assertEquals(expected = "\"42-2026-11-20\"", actual = response.headers[HttpHeaders.ETag])
+            assertEquals(expected = "\"42-2026-11-20-aaaaaaaa\"", actual = response.headers[HttpHeaders.ETag])
         }
 
     @Test

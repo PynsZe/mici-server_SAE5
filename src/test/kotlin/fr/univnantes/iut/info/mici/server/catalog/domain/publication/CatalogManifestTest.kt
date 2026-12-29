@@ -17,14 +17,17 @@ class CatalogManifestTest {
     }
 
     @Test
-    fun `the etag holds the version and the source date of the file`() {
-        assertEquals(expected = "42-2026-11-20", actual = CatalogManifest(listOf(catalogFile(version = 42))).etag)
+    fun `the etag holds the version, the source date and the start of the sha256 of the file`() {
+        assertEquals(
+            expected = "42-2026-11-20-aaaaaaaa",
+            actual = CatalogManifest(listOf(catalogFile(version = 42))).etag,
+        )
     }
 
     @Test
     fun `the etag tells an unknown source date`() {
         assertEquals(
-            expected = "42-unknown",
+            expected = "42-unknown-aaaaaaaa",
             actual = CatalogManifest(listOf(catalogFile(version = 42, sourceUpdatedOn = null))).etag,
         )
     }
@@ -36,6 +39,14 @@ class CatalogManifestTest {
             actual = CatalogManifest(
                 listOf(catalogFile(version = 42, sourceUpdatedOn = LocalDate.of(2026, 12, 1))),
             ).etag,
+        )
+    }
+
+    @Test
+    fun `the etag changes when only the sha256 changes`() {
+        assertNotEquals(
+            illegal = CatalogManifest(listOf(catalogFile(version = 42))).etag,
+            actual = CatalogManifest(listOf(catalogFile(version = 42, sha256 = "c".repeat(64)))).etag,
         )
     }
 
