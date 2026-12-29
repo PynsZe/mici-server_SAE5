@@ -54,14 +54,20 @@ fun Route.catalogManifestRoute(getCatalogManifest: GetCatalogManifest) {
 fun Route.catalogFileRoute(downloadCatalogFile: DownloadCatalogFile) {
     route("/catalog/v1") {
         get("/files/{fileName}") {
-            call.respondFile(downloadCatalogFile(call.parameters.getOrFail("fileName")))
+            val path = downloadCatalogFile(call.parameters.getOrFail("fileName"))
+                ?: return@get call.respondText(text = "No published catalog file has this name", status = HttpStatusCode.NotFound)
+            call.respondPath(path)
         }.describe {
-            summary = "Downloads one published catalog file."
+            summary = "Downloads a published catalog file."
             operationId = "downloadCatalogFile"
             tag("catalog")
             responses {
+                HttpStatusCode.OK {
+                    description = "The gzipped catalog file."
+                    ContentType.Application.GZip()
+                }
                 HttpStatusCode.NotFound {
-                    description = "The name is not a published file."
+                    description = "No published file has this name."
                     ContentType.Text.Plain()
                 }
             }
@@ -69,6 +75,8 @@ fun Route.catalogFileRoute(downloadCatalogFile: DownloadCatalogFile) {
     }
 }
 ```
+
+Un fichier s'envoie avec `call.respondPath(path)`, qui déduit son type de l'extension (`.gz` : `application/gzip`). Avec `call.respond(LocalPathContent(...))`, le plugin chercherait un schéma JSON pour `LocalPathContent` et `ApiDocsTest` échouerait (`response 200: empty JSON schema`).
 
 Chaque fonction ne contient que les routes d'une même limite par IP : `plugins/Routing.kt` l'entoure de `limitedPerIp(IpLimit.REQUESTS) { }` ou de `limitedPerIp(IpLimit.DOWNLOADS) { }`. La tranche ne peut pas l'appeler elle-même, car rien n'importe `plugins` (voir [Routes](api-catalog.md#routes)).
 

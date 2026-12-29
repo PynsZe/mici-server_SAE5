@@ -63,7 +63,7 @@ class ExposedCatalogFileRepository(
             }
             Files.move(
                 draft.path,
-                directory.resolve(file.fileName),
+                pathOf(file),
                 StandardCopyOption.ATOMIC_MOVE,
                 StandardCopyOption.REPLACE_EXISTING,
             )
@@ -78,7 +78,7 @@ class ExposedCatalogFileRepository(
                 CatalogFileTable.name.eq(file.name.value) and CatalogFileTable.version.eq(file.version.value)
             }
         }
-        withContext(ioDispatcher) { Files.deleteIfExists(directory.resolve(file.fileName)) }
+        withContext(ioDispatcher) { Files.deleteIfExists(pathOf(file)) }
     }
 
     override suspend fun updateSourceDate(file: CatalogFile, sourceUpdatedOn: LocalDate?) {
@@ -92,7 +92,9 @@ class ExposedCatalogFileRepository(
     }
 
     override suspend fun isAvailable(file: CatalogFile): Boolean =
-        withContext(ioDispatcher) { Files.isRegularFile(directory.resolve(file.fileName)) }
+        withContext(ioDispatcher) { Files.isRegularFile(pathOf(file)) }
+
+    override fun pathOf(file: CatalogFile): Path = directory.resolve(file.fileName)
 
     private fun ResultRow.toCatalogFile() = CatalogFile(
         name = CatalogFileName.entries.single { it.value == this[CatalogFileTable.name] },

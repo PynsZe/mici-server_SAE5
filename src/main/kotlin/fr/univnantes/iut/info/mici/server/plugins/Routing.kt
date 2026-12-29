@@ -1,6 +1,8 @@
 package fr.univnantes.iut.info.mici.server.plugins
 
+import fr.univnantes.iut.info.mici.server.catalog.api.catalogFileRoute
 import fr.univnantes.iut.info.mici.server.catalog.api.catalogManifestRoute
+import fr.univnantes.iut.info.mici.server.catalog.application.DownloadCatalogFile
 import fr.univnantes.iut.info.mici.server.catalog.application.GetCatalogManifest
 import fr.univnantes.iut.info.mici.server.catalog.infrastructure.publication.ExposedCatalogFileRepository
 import io.ktor.http.HttpStatusCode
@@ -25,6 +27,10 @@ fun Application.configureRouting(database: AppDatabase, catalogFilesDirectory: P
 
         limitedPerIp(IpLimit.REQUESTS) {
             catalogManifestRoute(getCatalogManifest = GetCatalogManifest(catalogFiles))
+        }
+
+        limitedPerIp(IpLimit.DOWNLOADS) {
+            catalogFileRoute(downloadCatalogFile = DownloadCatalogFile(catalogFiles))
         }
     }
 }

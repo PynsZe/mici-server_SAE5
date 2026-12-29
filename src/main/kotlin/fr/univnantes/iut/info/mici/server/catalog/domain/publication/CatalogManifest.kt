@@ -14,6 +14,16 @@ data class CatalogManifest(val files: List<CatalogFile>) {
         }
     }
 
-    /** ETag: version and source date of each file, such as `42-2026-11-20`. */
-    val etag: String get() = files.joinToString("_") { "${it.version.value}-${it.sourceUpdatedOn ?: "unknown"}" }
+    /**
+     * ETag: version, source date and start of the sha256 of each file, such as `42-2026-11-20-9f2c41ab`. The sha256
+     * tells apart two contents published under the same version.
+     */
+    val etag: String
+        get() = files.joinToString("_") { file ->
+            "${file.version.value}-${file.sourceUpdatedOn ?: "unknown"}-${file.sha256.value.take(ETAG_SHA256_LENGTH)}"
+        }
+
+    private companion object {
+        const val ETAG_SHA256_LENGTH = 8
+    }
 }

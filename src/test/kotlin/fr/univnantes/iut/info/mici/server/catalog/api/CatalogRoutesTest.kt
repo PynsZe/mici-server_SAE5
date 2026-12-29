@@ -3,6 +3,7 @@ package fr.univnantes.iut.info.mici.server.catalog.api
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import fr.univnantes.iut.info.mici.server.catalog.application.DownloadCatalogFile
 import fr.univnantes.iut.info.mici.server.catalog.application.GetCatalogManifest
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFile
 import fr.univnantes.iut.info.mici.server.catalog.domain.publication.CatalogFileDraft
@@ -15,6 +16,7 @@ import fr.univnantes.iut.info.mici.server.plugins.configureStatusPages
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -25,14 +27,21 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.io.TempDir
 import org.slf4j.LoggerFactory
+import java.nio.file.Files
+import java.nio.file.Path
 import java.time.LocalDate
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class CatalogRoutesTest {
+
+    @TempDir
+    lateinit var directory: Path
 
     // The route mounted as in plugins/Routing.kt, with the plugins it needs, on files the test can change
     private fun withManifest(files: FakeCatalogFiles, block: suspend (HttpClient) -> Unit) = testApplication {
@@ -41,6 +50,17 @@ class CatalogRoutesTest {
             configureSerialization()
             configureStatusPages()
             routing { catalogManifestRoute(getCatalogManifest = GetCatalogManifest(files)) }
+        }
+        startApplication()
+        block(client)
+    }
+
+    // The file route mounted as in plugins/Routing.kt, on files published in a temporary folder
+    private fun withFileRoute(files: FakeCatalogFiles, block: suspend (HttpClient) -> Unit) = testApplication {
+        application {
+            configureMonitoring()
+            configureStatusPages()
+            routing { catalogFileRoute(downloadCatalogFile = DownloadCatalogFile(files)) }
         }
         startApplication()
         block(client)
@@ -57,7 +77,7 @@ class CatalogRoutesTest {
                 actual = Json.parseToJsonElement(response.bodyAsText()),
             )
             assertEquals(expected = "no-cache", actual = response.headers[HttpHeaders.CacheControl])
-            assertEquals(expected = "\"42-2026-11-20\"", actual = response.headers[HttpHeaders.ETag])
+            assertEquals(expected = "\"42-2026-11-20-aaaaaaaa\"", actual = response.headers[HttpHeaders.ETag])
         }
 
     @Test
@@ -131,8 +151,45 @@ class CatalogRoutesTest {
         assertTrue(logs.list.isEmpty(), "Log lines: ${logs.list.map { it.loggerName to it.formattedMessage }}")
     }
 
-    // Only what the manifest reads: the published versions, all on the disk
-    private class FakeCatalogFiles(vararg versions: CatalogFile) : CatalogFileRepository {
+    @Test
+    fun `sends a published file with its headers`() {
+        val content = byteArrayOf(0x1f, 0x8b.toByte(), 1, 2, 3)
+        Files.write(directory.resolve("catalog-42.db.gz"), content)
+
+        withFileRoute(FakeCatalogFiles(catalogFile(version = 42), directory = directory)) { client ->
+            val response = client.get("$FILES/catalog-42.db.gz")
+
+            assertEquals(expected = HttpStatusCode.OK, actual = response.status)
+            assertContentEquals(expected = content, actual = response.bodyAsBytes())
+            assertEquals(expected = "application/gzip", actual = response.headers[HttpHeaders.ContentType])
+            assertEquals(
+                expected = "public, max-age=31536000, immutable",
+                actual = response.headers[HttpHeaders.CacheControl],
+            )
+        }
+    }
+
+    @Test
+    fun `answers 404 for any name that is not a published file`() {
+        Files.write(directory.resolve("catalog-42.db.gz"), byteArrayOf(1))
+        Files.write(directory.resolve(".env"), byteArrayOf(1))
+
+        withFileRoute(FakeCatalogFiles(catalogFile(version = 42), directory = directory)) { client ->
+            // A version no longer kept, an unknown name, then attempts to leave the folder of the files
+            listOf("catalog-39.db.gz", "unknown.db.gz", "../.env", "catalog-42.db.gz/..", "%2e%2e%2f.env")
+                .forEach { name ->
+                    assertEquals(
+                        expected = HttpStatusCode.NotFound,
+                        actual = client.get("$FILES/$name").status,
+                        message = "for $name",
+                    )
+                }
+        }
+    }
+
+    // Only what the routes read: the published versions, all on the disk, in [directory]
+    private class FakeCatalogFiles(vararg versions: CatalogFile, private val directory: Path = Path.of("")) :
+        CatalogFileRepository {
         var versions: List<CatalogFile> = versions.toList()
 
         override suspend fun published(name: CatalogFileName) =
@@ -140,16 +197,19 @@ class CatalogRoutesTest {
 
         override suspend fun isAvailable(file: CatalogFile) = true
 
-        override suspend fun publish(draft: CatalogFileDraft): CatalogFile = error("Not used by the manifest")
+        override fun pathOf(file: CatalogFile): Path = directory.resolve(file.fileName)
 
-        override suspend fun remove(file: CatalogFile): Unit = error("Not used by the manifest")
+        override suspend fun publish(draft: CatalogFileDraft): CatalogFile = error("Not used by the routes")
+
+        override suspend fun remove(file: CatalogFile): Unit = error("Not used by the routes")
 
         override suspend fun updateSourceDate(file: CatalogFile, sourceUpdatedOn: LocalDate?): Unit =
-            error("Not used by the manifest")
+            error("Not used by the routes")
     }
 
     private companion object {
         const val MANIFEST = "/catalog/v1/manifest"
+        const val FILES = "/catalog/v1/files"
         val EXPECTED_MANIFEST = """
             {
               "format": 1,

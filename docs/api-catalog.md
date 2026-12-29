@@ -213,7 +213,7 @@ Sur un `429`, le téléphone attend le nombre de secondes de `Retry-After`, puis
 
 Le manifeste est envoyé avec `Cache-Control: no-cache` : un cache peut le garder, mais doit le revalider auprès du serveur avant chaque usage.
 
-Le téléphone envoie `If-None-Match` avec l'`ETag` de sa dernière réponse, par exemple `"42-2026-11-20_318-2026-11-03"` : pour chaque fichier, sa version puis la date de sa source (`unknown` si elle est inconnue), séparés de ceux du fichier suivant par `_`. La date en fait partie car elle peut changer sans nouvelle version (#41) : avec les seules versions, le serveur répondrait `304` et le téléphone garderait l'ancienne date. Si rien n'a changé, le serveur répond `304` sans corps. Sinon :
+Le téléphone envoie `If-None-Match` avec l'`ETag` de sa dernière réponse, par exemple `"42-2026-11-20-9f2c41ab_318-2026-11-03-07d5e6b8"` : pour chaque fichier, sa version, la date de sa source (`unknown` si elle est inconnue) et les 8 premiers caractères de son `sha256`, séparés de ceux du fichier suivant par `_`. La date en fait partie car elle peut changer sans nouvelle version (#41) : avec les seules versions, le serveur répondrait `304` et le téléphone garderait l'ancienne date. Le `sha256` en fait partie car une même version peut être republiée avec un autre contenu, par exemple si la base du serveur est recréée. Si rien n'a changé, le serveur répond `304` sans corps. Sinon :
 
 ```json
 {

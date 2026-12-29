@@ -37,7 +37,7 @@ Voir aussi `src/test/kotlin/fr/univnantes/iut/info/mici/server/ServerTest.kt`, q
 
 ## Tests de mutation
 
-PIT modifie le code (chaque modification est un mutant) et relance les tests unitaires et d'intégration sur chaque mutant : un mutant qu'aucun test ne fait échouer révèle un test manquant. Les classes de `plugins/` ne sont pas mutées.
+PIT modifie le code (chaque modification est un mutant) et relance les tests unitaires et d'intégration sur chaque mutant : un mutant qu'aucun test ne fait échouer révèle un test manquant. Les classes de `plugins/` ne sont pas mutées, ni les lignes qui appellent `kotlin.ResultKt` (vérifications ajoutées par le compilateur dans les fonctions `suspend`) ou `io.ktor.openapi` (description des routes, que `ApiDocsTest` vérifie).
 
 ```bash
 docker compose up -d postgres-test
